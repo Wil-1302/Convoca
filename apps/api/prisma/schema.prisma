@@ -1,0 +1,675 @@
+// Modelo de datos de Convoca. Explicacion de tablas y decisiones: docs/modelo-datos.md
+//
+// Convenciones:
+// - Modelos en PascalCase singular; tablas y columnas en snake_case (@@map / @map),
+//   para que el SQL escrito a mano (reportes, respaldos) no necesite comillas.
+// - Los montos son Decimal, nunca Float.
+// - Un usuario no se borra: se desactiva (activo = false). Por eso casi todas las
+//   relaciones hacia usuarios son Restrict.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum RolUsuario {
+  ESTUDIANTE
+  PROMOTOR
+  DOCENTE
+  TUTOR
+  DIRECTOR
+  DECANO
+  SECRETARIA
+  ADMIN
+}
+
+enum TipoEvento {
+  HACKATON
+  CONGRESO
+  CONCURSO
+  BECA
+  TALLER
+  FERIA
+  OTRO
+}
+
+enum ModalidadEvento {
+  PRESENCIAL
+  VIRTUAL
+  HIBRIDO
+}
+
+enum EstadoEvento {
+  BORRADOR
+  PENDIENTE
+  VERIFICADO
+  RECHAZADO
+  ARCHIVADO
+}
+
+enum EstadoSolicitud {
+  BORRADOR
+  ENVIADA
+  EN_REVISION
+  OBSERVADA
+  RECHAZADA
+  APROBADA
+  EN_CURSO
+  CERRADA
+}
+
+enum Decision {
+  APROBADA
+  OBSERVADA
+  RECHAZADA
+}
+
+enum Canal {
+  PUSH
+  CORREO
+  TELEGRAM
+}
+
+// Enums de soporte para los campos "estado" / "tipo" que la especificacion
+// deja abiertos. Se prefieren a String para que la base rechace valores invalidos.
+
+enum EstadoMatricula {
+  ACTIVA
+  RETIRADA
+}
+
+enum EstadoInscripcion {
+  PENDIENTE
+  CONFIRMADA
+  CANCELADA
+}
+
+enum EstadoEquipo {
+  FORMANDO
+  COMPLETO
+  INSCRITO
+  DISUELTO
+}
+
+enum EstadoMiembro {
+  ACTIVO
+  RETIRADO
+}
+
+enum EstadoPostulacion {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+  RETIRADA
+}
+
+enum TipoFuente {
+  API
+  RSS
+  HTML
+}
+
+enum RolParticipante {
+  RESPONSABLE // quien encabeza la solicitud (normalmente el solicitante)
+  INTEGRANTE
+  DOCENTE_ACOMPANANTE
+}
+
+enum EstadoNotificacionClase {
+  PENDIENTE
+  ENVIADA
+  FALLIDA
+}
+
+enum TipoDocumento {
+  GENERADO // producido por el worker desde una plantilla
+  ADJUNTO // subido por un usuario (carta de aceptacion, cotizacion, etc.)
+}
+
+enum ResultadoEvento {
+  PARTICIPO
+  FINALISTA
+  GANADOR
+  NO_ASISTIO
+}
+
+enum TipoSuscripcion {
+  TIPO_EVENTO // valor = un TipoEvento
+  ETIQUETA // valor = nombre de etiqueta
+  ORGANIZADOR // valor = nombre del organizador
+}
+
+// ============================================================================
+// PERSONAS Y ACADEMICO
+// ============================================================================
+
+model Usuario {
+  id            Int      @id @default(autoincrement())
+  codigoAlumno  String?  @unique @map("codigo_alumno") @db.VarChar(20) // null para no estudiantes
+  nombres       String   @db.VarChar(100)
+  apellidos     String   @db.VarChar(100)
+  email         String   @unique @db.VarChar(150)
+  passwordHash  String   @map("password_hash")
+  telefono      String?  @db.VarChar(20)
+  ciclo         Int?     @db.SmallInt
+  fotoUrl       String?  @map("foto_url")
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  roles                  RolAsignado[]
+  cursosDictados         Curso[]         @relation("CursoDocente")
+  matriculas             Matricula[]
+  eventosCreados         Evento[]        @relation("EventoCreador")
+  eventosVerificados     Evento[]        @relation("EventoVerificador")
+  inscripciones          Inscripcion[]
+  equiposLiderados       Equipo[]        @relation("EquipoLider")
+  membresias             EquipoMiembro[]
+  postulaciones          Postulacion[]
+  solicitudes            Solicitud[]     @relation("SolicitudSolicitante")
+  participaciones        Participante[]
+  aprobaciones           Aprobacion[]
+  clasesAfectadas        ClaseAfectada[] @relation("ClaseAfectadaEstudiante")
+  clasesAfectadasDocente ClaseAfectada[] @relation("ClaseAfectadaDocente")
+  constancias            Constancia[]
+  notificaciones         Notificacion[]
+  suscripciones          Suscripcion[]
+  auditoria              Auditoria[]
+
+  @@map("usuarios")
+}
+
+// Un usuario puede tener varios roles y cada uno con vigencia
+// (p. ej. un docente que es director solo durante su periodo).
+model RolAsignado {
+  usuarioId    Int        @map("usuario_id")
+  rol          RolUsuario
+  vigenteDesde DateTime   @map("vigente_desde") @db.Date
+  vigenteHasta DateTime?  @map("vigente_hasta") @db.Date // null = vigente
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@id([usuarioId, rol, vigenteDesde])
+  @@index([rol])
+  @@map("roles_usuario")
+}
+
+model Curso {
+  id        Int    @id @default(autoincrement())
+  codigo    String @db.VarChar(20)
+  nombre    String @db.VarChar(150)
+  ciclo     Int    @db.SmallInt
+  creditos  Int    @db.SmallInt
+  docenteId Int    @map("docente_id")
+  periodo   String @db.VarChar(10) // p. ej. "2026-II"
+
+  docente         Usuario         @relation("CursoDocente", fields: [docenteId], references: [id], onDelete: Restrict)
+  horarios        Horario[]
+  matriculas      Matricula[]
+  clasesAfectadas ClaseAfectada[]
+
+  @@unique([codigo, periodo])
+  @@index([docenteId])
+  @@map("cursos")
+}
+
+model Horario {
+  id         Int      @id @default(autoincrement())
+  cursoId    Int      @map("curso_id")
+  diaSemana  Int      @map("dia_semana") @db.SmallInt // ISO 8601: 1 = lunes ... 7 = domingo
+  horaInicio DateTime @map("hora_inicio") @db.Time(0)
+  horaFin    DateTime @map("hora_fin") @db.Time(0)
+  aula       String   @db.VarChar(50)
+
+  curso Curso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@unique([cursoId, diaSemana, horaInicio])
+  @@map("horarios")
+}
+
+model Matricula {
+  id        Int             @id @default(autoincrement())
+  usuarioId Int             @map("usuario_id")
+  cursoId   Int             @map("curso_id")
+  periodo   String          @db.VarChar(10)
+  estado    EstadoMatricula @default(ACTIVA)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  curso   Curso   @relation(fields: [cursoId], references: [id], onDelete: Restrict)
+
+  @@unique([usuarioId, cursoId, periodo])
+  @@index([cursoId])
+  @@map("matriculas")
+}
+
+// ============================================================================
+// EVENTOS Y EQUIPOS
+// ============================================================================
+
+model Evento {
+  id                Int             @id @default(autoincrement())
+  titulo            String          @db.VarChar(200)
+  tipo              TipoEvento
+  descripcion       String          @db.Text
+  organizador       String          @db.VarChar(200)
+  modalidad         ModalidadEvento
+  sede              String?         @db.VarChar(200)
+  ciudad            String?         @db.VarChar(100)
+  pais              String          @default("Peru") @db.VarChar(100)
+  fechaInicio       DateTime        @map("fecha_inicio")
+  fechaFin          DateTime        @map("fecha_fin")
+  inscripcionCierra DateTime?       @map("inscripcion_cierra")
+  costo             Decimal?        @db.Decimal(10, 2) // null o 0 = gratuito
+  moneda            String          @default("PEN") @db.Char(3) // ISO 4217
+  urlOficial        String?         @map("url_oficial")
+  aficheUrl         String?         @map("afiche_url")
+  otorgaCertificado Boolean         @default(false) @map("otorga_certificado")
+  premio            String?         @db.VarChar(300)
+  requiereViaje     Boolean         @default(false) @map("requiere_viaje")
+  estado            EstadoEvento    @default(BORRADOR)
+  verificadoPorId   Int?            @map("verificado_por_id")
+  fuenteId          Int?            @map("fuente_id") // null = creado a mano en Convoca
+  fuenteExternaRef  String?         @map("fuente_externa_ref") @db.VarChar(200)
+  creadoPorId       Int?            @map("creado_por_id") // null = importado por el agregador
+  creadoEn          DateTime        @default(now()) @map("creado_en")
+  actualizadoEn     DateTime        @updatedAt @map("actualizado_en")
+
+  verificadoPor Usuario?         @relation("EventoVerificador", fields: [verificadoPorId], references: [id], onDelete: Restrict)
+  fuente        FuenteExterna?   @relation(fields: [fuenteId], references: [id], onDelete: Restrict)
+  creadoPor     Usuario?         @relation("EventoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  etiquetas     EventoEtiqueta[]
+  inscripciones Inscripcion[]
+  equipos       Equipo[]
+  // Restrict: borrar un evento con solicitudes debe fallar, nunca arrastrarlas
+  // ni dejarlas huerfanas (el default de una relacion opcional seria SetNull).
+  solicitudes   Solicitud[]
+
+  // Evita que el agregador importe dos veces el mismo evento. Los eventos manuales
+  // (fuente_id NULL) no chocan entre si porque en Postgres NULL <> NULL.
+  @@unique([fuenteId, fuenteExternaRef])
+  @@index([estado, fechaInicio])
+  @@index([tipo])
+  @@map("eventos")
+}
+
+model Etiqueta {
+  id     Int     @id @default(autoincrement())
+  nombre String  @unique @db.VarChar(50)
+  color  String? @db.Char(7) // hex, p. ej. "#2563eb"
+
+  eventos EventoEtiqueta[]
+
+  @@map("etiquetas")
+}
+
+model EventoEtiqueta {
+  eventoId   Int @map("evento_id")
+  etiquetaId Int @map("etiqueta_id")
+
+  evento   Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  etiqueta Etiqueta @relation(fields: [etiquetaId], references: [id], onDelete: Cascade)
+
+  @@id([eventoId, etiquetaId])
+  @@index([etiquetaId])
+  @@map("evento_etiquetas")
+}
+
+model Inscripcion {
+  id        Int               @id @default(autoincrement())
+  eventoId  Int               @map("evento_id")
+  usuarioId Int               @map("usuario_id")
+  equipoId  Int?              @map("equipo_id")
+  estado    EstadoInscripcion @default(PENDIENTE)
+  creadaEn  DateTime          @default(now()) @map("creada_en")
+
+  evento  Evento  @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  equipo  Equipo? @relation(fields: [equipoId], references: [id], onDelete: SetNull)
+
+  @@unique([eventoId, usuarioId])
+  @@index([usuarioId])
+  @@map("inscripciones")
+}
+
+model Equipo {
+  id       Int          @id @default(autoincrement())
+  eventoId Int          @map("evento_id")
+  nombre   String       @db.VarChar(100)
+  liderId  Int          @map("lider_id")
+  cupo     Int          @db.SmallInt // maximo de integrantes, lider incluido
+  abierto  Boolean      @default(true) // acepta postulaciones
+  estado   EstadoEquipo @default(FORMANDO)
+
+  evento        Evento          @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  lider         Usuario         @relation("EquipoLider", fields: [liderId], references: [id], onDelete: Restrict)
+  miembros      EquipoMiembro[]
+  postulaciones Postulacion[]
+  inscripciones Inscripcion[]
+
+  @@unique([eventoId, nombre])
+  @@map("equipos")
+}
+
+model EquipoMiembro {
+  equipoId   Int           @map("equipo_id")
+  usuarioId  Int           @map("usuario_id")
+  rolTecnico String?       @map("rol_tecnico") @db.VarChar(50) // frontend, backend, diseno...
+  estado     EstadoMiembro @default(ACTIVO)
+  unidoEn    DateTime      @default(now()) @map("unido_en")
+
+  equipo  Equipo  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@id([equipoId, usuarioId])
+  @@index([usuarioId])
+  @@map("equipo_miembros")
+}
+
+model Postulacion {
+  id        Int               @id @default(autoincrement())
+  equipoId  Int               @map("equipo_id")
+  usuarioId Int               @map("usuario_id")
+  mensaje   String?           @db.Text
+  estado    EstadoPostulacion @default(PENDIENTE)
+  creadaEn  DateTime          @default(now()) @map("creada_en")
+
+  equipo  Equipo  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([equipoId, estado])
+  @@index([usuarioId])
+  @@map("postulaciones")
+}
+
+model FuenteExterna {
+  id            Int        @id @default(autoincrement())
+  nombre        String     @unique @db.VarChar(100)
+  tipo          TipoFuente
+  url           String
+  config        Json       @default("{}") // selectores, credenciales referenciadas, mapeo de campos
+  activa        Boolean    @default(true)
+  ultimaCorrida DateTime?  @map("ultima_corrida")
+
+  eventos Evento[]
+
+  @@map("fuentes_externas")
+}
+
+// ============================================================================
+// TRAMITES
+// Un tipo de tramite es DATO: su formulario (esquemaCampos), su cadena de
+// aprobacion (pasosAprobacion) y sus documentos (plantillas) viven en tablas.
+// Agregar un tramite = insertar filas, nunca escribir un modulo nuevo.
+// ============================================================================
+
+model TipoTramite {
+  id               Int      @id @default(autoincrement())
+  codigo           String   @unique @db.VarChar(40)
+  nombre           String   @db.VarChar(150)
+  descripcion      String   @db.Text
+  // Lista de campos del formulario: [{ clave, etiqueta, tipo, obligatorio, opciones? }]
+  // tipo: texto | numero | fecha | seleccion | archivo. Contra este esquema se valida
+  // Solicitud.datos.
+  esquemaCampos    Json     @map("esquema_campos")
+  requiereEvento   Boolean  @default(false) @map("requiere_evento")
+  esGrupal         Boolean  @default(false) @map("es_grupal") // admite mas de un participante
+  permiteMonto     Boolean  @default(false) @map("permite_monto")
+  generaConstancia Boolean  @default(false) @map("genera_constancia")
+  activo           Boolean  @default(true)
+  creadoEn         DateTime @default(now()) @map("creado_en")
+  actualizadoEn    DateTime @updatedAt @map("actualizado_en")
+
+  pasos       PasoAprobacion[]
+  plantillas  Plantilla[]
+  solicitudes Solicitud[]
+
+  @@map("tipos_tramite")
+}
+
+model PasoAprobacion {
+  id            Int        @id @default(autoincrement())
+  tipoTramiteId Int        @map("tipo_tramite_id")
+  orden         Int        @db.SmallInt // 1, 2, 3... corresponde a Solicitud.pasoActual
+  rolAprobador  RolUsuario @map("rol_aprobador")
+  obligatorio   Boolean    @default(true)
+  diasLimite    Int?       @map("dias_limite") @db.SmallInt // dias habiles para decidir
+
+  tipoTramite TipoTramite @relation(fields: [tipoTramiteId], references: [id], onDelete: Cascade)
+
+  @@unique([tipoTramiteId, orden])
+  @@map("pasos_aprobacion")
+}
+
+model Solicitud {
+  id              Int             @id @default(autoincrement())
+  codigo          String          @unique @db.VarChar(30) // legible: HACKATON-2026-000123
+  tipoTramiteId   Int             @map("tipo_tramite_id")
+  eventoId        Int?            @map("evento_id") // obligatorio si tipoTramite.requiereEvento
+  solicitanteId   Int             @map("solicitante_id")
+  // Respuestas al formulario, validadas contra tipoTramite.esquemaCampos.
+  datos           Json            @default("{}")
+  estado          EstadoSolicitud @default(BORRADOR)
+  pasoActual      Int?            @map("paso_actual") @db.SmallInt // null mientras es BORRADOR
+  montoSolicitado Decimal?        @map("monto_solicitado") @db.Decimal(10, 2)
+  montoAprobado   Decimal?        @map("monto_aprobado") @db.Decimal(10, 2)
+  enviadaEn       DateTime?       @map("enviada_en")
+  cerradaEn       DateTime?       @map("cerrada_en")
+  creadaEn        DateTime        @default(now()) @map("creada_en")
+  actualizadaEn   DateTime        @updatedAt @map("actualizada_en")
+
+  tipoTramite     TipoTramite     @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
+  evento          Evento?         @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  solicitante     Usuario         @relation("SolicitudSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict)
+  participantes   Participante[]
+  aprobaciones    Aprobacion[]
+  clasesAfectadas ClaseAfectada[]
+  documentos      Documento[]
+  reporte         Reporte?
+  constancias     Constancia[]
+
+  @@index([estado])
+  @@index([solicitanteId])
+  @@index([tipoTramiteId])
+  @@index([eventoId])
+  @@map("solicitudes")
+}
+
+// Todo tramite tiene al menos un participante (el solicitante, como RESPONSABLE),
+// aunque sea individual. Asi la logica de constancias, clases afectadas y
+// notificaciones es siempre la misma: "para cada participante...".
+model Participante {
+  solicitudId Int             @map("solicitud_id")
+  usuarioId   Int             @map("usuario_id")
+  rol         RolParticipante @default(INTEGRANTE)
+  confirmado  Boolean         @default(false) // el integrante acepto ser incluido
+
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@id([solicitudId, usuarioId])
+  @@index([usuarioId])
+  @@map("participantes")
+}
+
+// SOLO INSERCION: nunca UPDATE, nunca DELETE. Por eso no tiene actualizadoEn.
+// Cada decision es una fila nueva; una correccion o un re-envio tras OBSERVADA
+// genera otra fila para el mismo paso. El estado vigente de un paso es su ultima
+// fila. onDelete Restrict impide que borrar una solicitud se lleve su historial.
+model Aprobacion {
+  id          Int      @id @default(autoincrement())
+  solicitudId Int      @map("solicitud_id")
+  paso        Int      @db.SmallInt
+  aprobadorId Int      @map("aprobador_id")
+  decision    Decision
+  comentario  String?  @db.Text
+  firmadaEn   DateTime @default(now()) @map("firmada_en")
+  hashFirma   String   @map("hash_firma") @db.VarChar(128) // hash de (solicitud, paso, aprobador, decision, datos, firmadaEn)
+
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  aprobador Usuario   @relation(fields: [aprobadorId], references: [id], onDelete: Restrict)
+
+  @@index([solicitudId, paso])
+  @@index([aprobadorId])
+  @@map("aprobaciones")
+}
+
+model ClaseAfectada {
+  id                 Int                     @id @default(autoincrement())
+  solicitudId        Int                     @map("solicitud_id")
+  usuarioId          Int                     @map("usuario_id") // estudiante que faltara
+  cursoId            Int                     @map("curso_id")
+  docenteId          Int                     @map("docente_id") // copiado del curso al calcular
+  fecha              DateTime                @db.Date
+  horaInicio         DateTime                @map("hora_inicio") @db.Time(0)
+  estadoNotificacion EstadoNotificacionClase @default(PENDIENTE) @map("estado_notificacion")
+
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  usuario   Usuario   @relation("ClaseAfectadaEstudiante", fields: [usuarioId], references: [id], onDelete: Restrict)
+  curso     Curso     @relation(fields: [cursoId], references: [id], onDelete: Restrict)
+  docente   Usuario   @relation("ClaseAfectadaDocente", fields: [docenteId], references: [id], onDelete: Restrict)
+
+  @@unique([solicitudId, usuarioId, cursoId, fecha, horaInicio])
+  @@index([docenteId, fecha])
+  @@map("clases_afectadas")
+}
+
+model Presupuesto {
+  id                Int     @id @default(autoincrement())
+  periodo           String  @unique @db.VarChar(10)
+  montoTotal        Decimal @map("monto_total") @db.Decimal(12, 2)
+  montoComprometido Decimal @default(0) @map("monto_comprometido") @db.Decimal(12, 2)
+
+  @@map("presupuestos")
+}
+
+// ============================================================================
+// DOCUMENTOS Y CIERRE
+// ============================================================================
+
+model Plantilla {
+  id            Int      @id @default(autoincrement())
+  tipoTramiteId Int      @map("tipo_tramite_id")
+  codigo        String   @db.VarChar(40)
+  nombre        String   @db.VarChar(150)
+  cuerpoHtml    String   @map("cuerpo_html") @db.Text
+  orden         Int      @default(1) @db.SmallInt
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  tipoTramite TipoTramite @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
+  documentos  Documento[]
+
+  @@unique([tipoTramiteId, codigo])
+  @@map("plantillas")
+}
+
+model Documento {
+  id          Int           @id @default(autoincrement())
+  solicitudId Int           @map("solicitud_id")
+  plantillaId Int?          @map("plantilla_id") // null para ADJUNTO
+  tipo        TipoDocumento
+  archivoUrl  String        @map("archivo_url") // clave del objeto en MinIO
+  hash        String        @db.VarChar(128) // SHA-256 del archivo
+  generadoEn  DateTime      @default(now()) @map("generado_en")
+
+  solicitud Solicitud  @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  plantilla Plantilla? @relation(fields: [plantillaId], references: [id], onDelete: Restrict)
+
+  @@index([solicitudId])
+  @@map("documentos")
+}
+
+model Reporte {
+  id                 Int             @id @default(autoincrement())
+  solicitudId        Int             @unique @map("solicitud_id")
+  resumen            String          @db.Text
+  resultado          ResultadoEvento
+  certificadoUrl     String?         @map("certificado_url")
+  calificacionEvento Int?            @map("calificacion_evento") @db.SmallInt // 1 a 5
+  enviadoEn          DateTime        @default(now()) @map("enviado_en")
+
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+
+  @@map("reportes")
+}
+
+model Constancia {
+  id                 Int      @id @default(autoincrement())
+  usuarioId          Int      @map("usuario_id")
+  solicitudId        Int      @map("solicitud_id")
+  codigoVerificacion String   @unique @map("codigo_verificacion") @db.VarChar(40) // publico, va en el QR
+  hash               String   @db.VarChar(128)
+  archivoUrl         String   @map("archivo_url")
+  emitidaEn          DateTime @default(now()) @map("emitida_en")
+
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+
+  @@unique([solicitudId, usuarioId]) // una constancia por participante
+  @@index([usuarioId])
+  @@map("constancias")
+}
+
+// ============================================================================
+// SOPORTE
+// ============================================================================
+
+model Notificacion {
+  id        Int       @id @default(autoincrement())
+  usuarioId Int       @map("usuario_id")
+  canal     Canal
+  titulo    String    @db.VarChar(200)
+  cuerpo    String    @db.Text
+  enlace    String?
+  leida     Boolean   @default(false)
+  creadaEn  DateTime  @default(now()) @map("creada_en")
+  enviadaEn DateTime? @map("enviada_en") // null = en cola
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, leida])
+  @@map("notificaciones")
+}
+
+model Suscripcion {
+  id        Int             @id @default(autoincrement())
+  usuarioId Int             @map("usuario_id")
+  tipo      TipoSuscripcion
+  valor     String          @db.VarChar(100)
+  canal     Canal
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, tipo, valor, canal])
+  @@index([tipo, valor])
+  @@map("suscripciones")
+}
+
+// SOLO INSERCION: nunca UPDATE, nunca DELETE. Por eso no tiene actualizadoEn.
+// Registro de toda accion relevante; "antes" y "despues" son instantaneas JSON.
+model Auditoria {
+  id        BigInt   @id @default(autoincrement())
+  usuarioId Int?     @map("usuario_id") // null = accion del sistema (worker, agregador)
+  accion    String   @db.VarChar(50) // CREAR, ENVIAR, APROBAR, LOGIN...
+  entidad   String   @db.VarChar(50) // nombre de tabla
+  entidadId String   @map("entidad_id") @db.VarChar(50) // texto: soporta PKs compuestas
+  antes     Json?
+  despues   Json?
+  ip        String?  @db.VarChar(45) // cabe IPv6
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([entidad, entidadId])
+  @@index([usuarioId])
+  @@index([creadoEn])
+  @@map("auditoria")
+}

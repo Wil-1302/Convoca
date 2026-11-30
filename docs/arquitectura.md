@@ -29,4 +29,5 @@ routes  ->  validar(schema zod)  ->  controller  ->  service  ->  Prisma
 ## Estado actual
 
 Solo existe el modulo `salud` (`GET /api/salud`), que verifica postgres, redis y minio.
-El esquema de Prisma, los modulos del dominio y las pantallas se crean en sesiones posteriores.
+El modelo de datos completo y su semilla estan listos (ver [modelo-datos.md](modelo-datos.md));
+los modulos del dominio y las pantallas se crean en sesiones posteriores.

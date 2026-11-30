@@ -1,6 +1,9 @@
 # Dependencias
 node_modules/
 
+# Cliente de Prisma generado (make install / make migrate lo regeneran)
+apps/api/src/generated/
+
 # Builds
 dist/
 build/

@@ -49,7 +49,14 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 - **Cualquier tramite puede ser grupal**: usar siempre la tabla `participantes`, incluso cuando hay
   un solo estudiante.
 - **Nunca generar un PDF dentro de un request**: se encola (Redis) y lo genera el worker.
-- No editar `prisma/migrations/` a mano: siempre `make migrate`.
+- No editar `prisma/migrations/` a mano: siempre `make migrate NAME=descripcion`.
+- Modelo de datos explicado en `docs/modelo-datos.md`. Tablas y columnas en snake_case
+  (`@@map` / `@map`), modelos en PascalCase singular.
+- El cliente de Prisma se genera en `apps/api/src/generated/prisma` (no versionado) y se
+  importa desde `generated/prisma/client.js`. Prisma 7 usa el adaptador `@prisma/adapter-pg`.
+- Lo que gobierna el flujo de un tramite (estado, paso, montos, fechas, FKs) va en columnas;
+  `solicitudes.datos` (Json) solo guarda las respuestas al formulario de `esquemaCampos`.
+- Contrasenas: solo con `src/lib/password.ts` (scrypt).
 
 ### Proceso
 
