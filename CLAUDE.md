@@ -1,0 +1,60 @@
+# Convoca
+
+Plataforma web de la Escuela de Ingenieria de Sistemas (UNDAC) para:
+
+1. Publicar y descubrir hackatones, congresos, concursos y convocatorias.
+2. Tramitar en linea los permisos institucionales para participar, ademas de
+   visitas tecnicas, movilidad estudiantil y practicas pre-profesionales.
+
+## Estructura
+
+```
+apps/api          Node.js 20 + TypeScript + Express 5 + Prisma
+apps/web          React 18 + Vite + TypeScript + TailwindCSS
+apps/agregador    Importador de convocatorias externas
+infra/            nginx, respaldo y despliegue
+docs/             Documentacion del proyecto
+```
+
+Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typecheck`, `make test`.
+
+## Reglas del proyecto (obligatorias)
+
+### Codigo
+
+- TypeScript estricto. **Prohibido `any`** (explicito o implicito). Usa `unknown` y estrecha el tipo.
+- Nombres del dominio en espanol (`solicitudes`, `aprobaciones`, `tramites`, `participantes`);
+  terminos tecnicos en ingles (`routes`, `controller`, `service`, `schema`, `middleware`).
+
+### Modulos de la API
+
+- Cada modulo vive en `apps/api/src/modulos/<nombre>/` y tiene **exactamente cuatro archivos**:
+  `<nombre>.routes.ts`, `<nombre>.controller.ts`, `<nombre>.service.ts`, `<nombre>.schema.ts`.
+- Los **controladores no llevan logica de negocio**: leen la solicitud ya validada, llaman al
+  servicio y responden.
+- Los **servicios son los unicos que pueden usar Prisma** (ESLint lo hace cumplir).
+- **Toda entrada se valida con zod** en `*.schema.ts` y se aplica en la ruta con
+  `validar({ body, query, params })` de `middleware/validacion.ts`.
+- Los errores se lanzan como **`AppError`** (`lib/app-error.ts`) y los traduce
+  **`middleware/error.ts`**. Nunca responder errores a mano desde un controlador.
+- Formato de respuesta: exito `{ data }` (usar `responder()` de `lib/respuesta.ts`);
+  fallo `{ error: { codigo, mensaje } }`.
+
+### Datos
+
+- Las tablas **`aprobaciones` y `auditoria` son solo de insercion**: nunca `update`, nunca `delete`.
+  Una correccion es una fila nueva.
+- **Los tipos de tramite son datos, no codigo**: un tramite nuevo es una fila en la base mas una
+  plantilla, nunca un modulo nuevo.
+- **Cualquier tramite puede ser grupal**: usar siempre la tabla `participantes`, incluso cuando hay
+  un solo estudiante.
+- **Nunca generar un PDF dentro de un request**: se encola (Redis) y lo genera el worker.
+- No editar `prisma/migrations/` a mano: siempre `make migrate`.
+
+### Proceso
+
+- **No agregar dependencias sin preguntar primero.**
+- No subir `.env` al repositorio. Toda variable nueva va en `.env.example` y en
+  `apps/api/src/config/env.ts` (zod); si falta, la API no arranca.
+- Mensajes de commit **en espanol, en imperativo, una sola linea**
+  (ej.: `Agrega modulo de solicitudes`).
