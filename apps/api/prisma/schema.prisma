@@ -20,6 +20,14 @@ generator agregador {
   moduleFormat = "esm"
 }
 
+// @convoca/compartido re-exporta solo enums.ts (para web, agregador y api), asi los
+// enums tienen una sola fuente: este archivo.
+generator compartido {
+  provider     = "prisma-client"
+  output       = "../../../packages/compartido/src/generated/prisma"
+  moduleFormat = "esm"
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -80,7 +88,10 @@ enum Decision {
   RECHAZADA
 }
 
+// APP es el aviso dentro de la aplicacion: toda notificacion nace asi. PUSH, CORREO y
+// TELEGRAM son formas de entregarlo ademas, segun las suscripciones del usuario.
 enum Canal {
+  APP
   PUSH
   CORREO
   TELEGRAM
@@ -652,7 +663,7 @@ model Constancia {
 model Notificacion {
   id        Int       @id @default(autoincrement())
   usuarioId Int       @map("usuario_id")
-  canal     Canal
+  canal     Canal     @default(APP)
   titulo    String    @db.VarChar(200)
   cuerpo    String    @db.Text
   enlace    String?

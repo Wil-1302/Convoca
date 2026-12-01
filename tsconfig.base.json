@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
+    // En desarrollo, @convoca/compartido se resuelve a su codigo fuente (src/*.ts); al
+    // compilar para produccion, a su dist/. Ver packages/compartido/package.json.
+    "customConditions": ["convoca-fuente"],
     "target": "ES2022",
     "strict": true,
     "noUncheckedIndexedAccess": true,

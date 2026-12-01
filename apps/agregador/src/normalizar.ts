@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ModalidadEvento, TipoEvento } from './generated/prisma/enums.js';
-import { normalizarEtiqueta } from './texto.js';
+import { normalizarEtiqueta, type ModalidadEvento, type TipoEvento } from '@convoca/compartido';
 import type { EventoCrudo } from './tipos.js';
 
 /** Lo que se guarda en eventos (mas fuenteId, estado y fuenteHash, que pone guardar.ts). */

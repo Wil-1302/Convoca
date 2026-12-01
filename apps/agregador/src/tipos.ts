@@ -1,4 +1,4 @@
-import type { TipoEvento } from './generated/prisma/enums.js';
+import type { TipoEvento } from '@convoca/compartido';
 
 /**
  * Lo que entrega una fuente, ya extraido de su formato (JSON, RSS, iCal, HTML) pero

@@ -6,10 +6,7 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node"],
     "outDir": "dist",
-    "noEmit": true,
-    // test/texto.test.ts compara con apps/api/src/lib/texto.ts. El build
-    // (tsconfig.build.json) vuelve a rootDir src.
-    "rootDir": "../.."
+    "noEmit": true
   },
   "include": ["src", "test", "vitest.config.ts"]
 }

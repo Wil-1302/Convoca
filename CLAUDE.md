@@ -12,6 +12,7 @@ Plataforma web de la Escuela de Ingenieria de Sistemas (UNDAC) para:
 apps/api          Node.js 20 + TypeScript + Express 5 + Prisma
 apps/web          React 18 + Vite + TypeScript + TailwindCSS
 apps/agregador    Importador de convocatorias externas
+packages/compartido  Enums, tipos, esquemas zod y utilidades puras que usan api, agregador y web
 infra/            nginx, respaldo y despliegue
 docs/             Documentacion del proyecto
 ```
@@ -39,6 +40,15 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
   **`middleware/error.ts`**. Nunca responder errores a mano desde un controlador.
 - Formato de respuesta: exito `{ data }` (usar `responder()` de `lib/respuesta.ts`);
   fallo `{ error: { codigo, mensaje } }`.
+
+### Codigo compartido
+
+- Lo que api, agregador y web necesitan por igual va en `@convoca/compartido`
+  (`packages/compartido`): enums (generados desde `schema.prisma`, nunca escritos a mano),
+  tipos de respuesta, esquemas zod de entrada y funciones puras. Nunca duplicarlo en una app.
+- Solo codigo puro: sin Prisma, sin Node, sin red (la web lo empaqueta para el navegador).
+- En desarrollo se resuelve a su fuente con la condicion `convoca-fuente` (tsx, vitest y vite
+  ya la usan); para produccion se compila a `dist/`.
 
 ### Datos
 

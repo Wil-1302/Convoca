@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file=../../.env src/index.ts",
+    "dev": "tsx watch --conditions=convoca-fuente --env-file=../../.env src/index.ts",
+    "prebuild": "npm run build --workspace @convoca/compartido",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file=../../.env dist/index.js",
     "typecheck": "tsc --noEmit",
@@ -15,6 +16,7 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@convoca/compartido": "*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "express": "^5.3.0",

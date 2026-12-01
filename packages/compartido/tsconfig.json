@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.config.ts"],
+  // El cliente de Prisma que se genera aqui no se usa: solo enums.ts (lo importa src).
+  "exclude": ["src/generated"]
+}

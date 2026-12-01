@@ -32,6 +32,7 @@ function imprimirResumen(resumenes: ResumenFuente[], dryRun: boolean): void {
     console.log(`  ${fila.map((celda, i) => celda.padEnd(anchos[i] ?? 0)).join('  ')}`);
   }
   for (const r of resumenes) {
+    if (r.avisados > 0) console.log(`  * ${r.codigo}: ${r.avisados} avisos a inscritos`);
     if (r.fallo) console.log(`  ! ${r.codigo}: ${r.fallo}`);
     for (const detalle of r.detalles) console.log(`  - ${r.codigo}: ${detalle}`);
   }

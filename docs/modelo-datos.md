@@ -69,12 +69,12 @@ trámite (ver `clases_afectadas`).
 
 ### Soporte
 
-| Tabla            | Qué guarda                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| `notificaciones` | Mensajes a usuarios por `PUSH`, `CORREO` o `TELEGRAM`. `enviada_en` nulo significa que todavía está en cola. |
-| `suscripciones`  | Qué quiere seguir cada usuario (un tipo de evento, una etiqueta o un organizador) y por qué canal.           |
-| `auditoria`      | Registro de toda acción relevante con instantáneas `antes` / `despues`. **Solo inserción.**                  |
-| `tokens_refresh` | Refresh tokens de sesión, guardados como SHA-256. Rotan en cada uso; ver "Sesiones" más abajo.               |
+| Tabla            | Qué guarda                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `notificaciones` | Avisos a usuarios. Todo aviso nace con canal `APP` (se ve en la aplicación); `PUSH`, `CORREO` y `TELEGRAM` son formas de entregarlo además, no alternativas. `enviada_en` nulo significa que todavía está en cola. |
+| `suscripciones`  | Qué quiere seguir cada usuario (un tipo de evento, una etiqueta o un organizador) y por qué canal.                                                                                                                 |
+| `auditoria`      | Registro de toda acción relevante con instantáneas `antes` / `despues`. **Solo inserción.**                                                                                                                        |
+| `tokens_refresh` | Refresh tokens de sesión, guardados como SHA-256. Rotan en cada uso; ver "Sesiones" más abajo.                                                                                                                     |
 
 ### Enums añadidos
 

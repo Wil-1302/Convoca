@@ -7,6 +7,7 @@ cd "$RAIZ"
 
 echo "==> Verificando calidad"
 npm ci
+npm run db:generate --workspace @convoca/api
 npx eslint .
 npm run typecheck
 npm test

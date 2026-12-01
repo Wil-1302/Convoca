@@ -178,6 +178,75 @@ describe('deduplicacion y actualizacion', () => {
   });
 });
 
+describe('aviso a inscritos cuando la fuente cambia las fechas', () => {
+  async function eventoConInscritos(estado: 'VERIFICADO' | 'PENDIENTE', inscritos: number) {
+    await fuente('prueba', estado === 'VERIFICADO');
+    contenido = [crudo('1')];
+    await corrida();
+    const evento = await prisma.evento.findFirstOrThrow();
+    for (let i = 0; i < inscritos; i++) {
+      const usuario = await prisma.usuario.create({
+        data: { email: `i${i}@convoca.test`, nombres: 'I', apellidos: 'N', passwordHash: 'x' },
+      });
+      await prisma.inscripcion.create({ data: { eventoId: evento.id, usuarioId: usuario.id } });
+    }
+    return evento;
+  }
+
+  it('VERIFICADO con inscritos: auditoria y un aviso APP por inscrito', async () => {
+    const evento = await eventoConInscritos('VERIFICADO', 2);
+    contenido = [crudo('1', { inicio: '2027-05-03', fin: '2027-05-04' })];
+
+    const [resumen] = await corrida();
+    expect(resumen).toMatchObject({ actualizados: 1, avisados: 2 });
+
+    const avisos = await prisma.notificacion.findMany();
+    expect(avisos).toHaveLength(2);
+    expect(avisos[0]).toMatchObject({
+      canal: 'APP',
+      enviadaEn: null,
+      titulo: 'Cambio en "Evento 1"',
+      enlace: `/eventos/${evento.id}`,
+    });
+    expect(avisos[0]?.cuerpo).toMatch(/Inicio: .* -> .*/);
+
+    const registro = await prisma.auditoria.findFirstOrThrow({
+      where: { accion: 'EVENTO_CAMBIO_LOGISTICA', entidadId: String(evento.id) },
+    });
+    expect(registro).toMatchObject({
+      usuarioId: null, // accion del sistema
+      despues: { camposModificados: ['fechaInicio', 'fechaFin'], inscritosAvisados: 2 },
+    });
+  });
+
+  it('sin inscritos, o si solo cambia la descripcion, no hay aviso', async () => {
+    await eventoConInscritos('VERIFICADO', 0);
+    contenido = [crudo('1', { inicio: '2027-05-03', fin: '2027-05-04' })];
+    expect((await corrida())[0]?.avisados).toBe(0);
+
+    await limpiarBase();
+    await eventoConInscritos('VERIFICADO', 1);
+    contenido = [crudo('1', { descripcion: 'Version 2' })];
+    const [resumen] = await corrida();
+    expect(resumen).toMatchObject({ actualizados: 1, avisados: 0 });
+    expect(await prisma.notificacion.count()).toBe(0);
+    expect(await prisma.auditoria.count({ where: { accion: 'EVENTO_CAMBIO_LOGISTICA' } })).toBe(0);
+  });
+
+  it('un evento PENDIENTE no avisa', async () => {
+    await eventoConInscritos('PENDIENTE', 1);
+    contenido = [crudo('1', { inicio: '2027-05-03', fin: '2027-05-04' })];
+    expect((await corrida())[0]?.avisados).toBe(0);
+  });
+
+  it('en --dry-run cuenta los avisos pero no los escribe', async () => {
+    await eventoConInscritos('VERIFICADO', 1);
+    contenido = [crudo('1', { inicio: '2027-05-03', fin: '2027-05-04' })];
+    expect((await corrida({ dryRun: true }))[0]?.avisados).toBe(1);
+    expect(await prisma.notificacion.count()).toBe(0);
+  });
+});
+
 describe('respeto de lo editado a mano', () => {
   it('un evento editado por la API (editadoAManoEn) no se vuelve a tocar', async () => {
     await fuente('prueba');

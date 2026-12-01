@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // Igual que la API: unitarios sin servicios e integracion contra una base propia,
@@ -20,6 +21,8 @@ function urlBaseDePruebas(): string {
 }
 
 export default defineConfig({
+  resolve: { conditions: ['convoca-fuente', ...defaultServerConditions] },
+  ssr: { resolve: { conditions: ['convoca-fuente', ...defaultServerConditions] } },
   test: {
     environment: 'node',
     env: {

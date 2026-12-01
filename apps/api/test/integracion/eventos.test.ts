@@ -701,7 +701,7 @@ describe('reglas de negocio', () => {
       expect(avisos).toHaveLength(1);
       expect(avisos[0]).toMatchObject({
         usuarioId: personas.estudiante.id,
-        canal: 'PUSH',
+        canal: 'APP',
         enviadaEn: null, // en cola
         titulo: 'Cambio en "Hackaton de prueba"',
       });

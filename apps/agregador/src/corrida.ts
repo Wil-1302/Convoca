@@ -16,6 +16,8 @@ export interface ResumenFuente {
   /** Incluidos en sinCambios: existian pero una persona los creo o edito. */
   editadosAMano: number;
   errores: number;
+  /** Avisos encolados a inscritos por cambios de fecha en eventos VERIFICADOS. */
+  avisados: number;
   /** La fuente entera fallo (red, formato, robots...). */
   fallo: string | null;
   /** Primeros errores de eventos sueltos, para el log. */
@@ -66,6 +68,7 @@ export async function correr(opciones: OpcionesCorrida): Promise<ResumenFuente[]
       sinCambios: 0,
       editadosAMano: 0,
       errores: 0,
+      avisados: 0,
       fallo: null,
       detalles: [],
     };
@@ -80,7 +83,14 @@ export async function correr(opciones: OpcionesCorrida): Promise<ResumenFuente[]
       for (const crudo of crudos) {
         try {
           const evento = normalizar(crudo, fila);
-          const resultado = await guardarEvento(prisma, fila, evento, hashContenido(crudo), dryRun);
+          const { resultado, avisados } = await guardarEvento(
+            prisma,
+            fila,
+            evento,
+            hashContenido(crudo),
+            dryRun,
+          );
+          resumen.avisados += avisados;
           if (resultado === 'nuevo') resumen.nuevos += 1;
           else if (resultado === 'actualizado') resumen.actualizados += 1;
           else {

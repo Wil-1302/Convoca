@@ -1,3 +1,8 @@
+import {
+  ACCION_CAMBIO_LOGISTICA,
+  avisoCambioLogistica,
+  camposLogisticaCambiados,
+} from '@convoca/compartido';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import { obtenerContexto } from '../../lib/contexto.js';
@@ -320,42 +325,12 @@ export async function crearEvento(
   return obtenerFicha(id, usuario);
 }
 
-/** Lo que un inscrito necesita saber si cambia: cuando y donde. */
-const CAMPOS_LOGISTICA = {
-  fechaInicio: 'Inicio',
-  fechaFin: 'Fin',
-  inscripcionCierra: 'Cierre de inscripciones',
-  sede: 'Sede',
-  ciudad: 'Ciudad',
-} as const;
-type CampoLogistica = keyof typeof CAMPOS_LOGISTICA;
-const NOMBRES_LOGISTICA = Object.keys(CAMPOS_LOGISTICA) as CampoLogistica[];
-
-type ValorCampo = Date | string | null | undefined;
-
-function mismoValor(a: ValorCampo, b: ValorCampo): boolean {
-  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
-  return a === b;
-}
-
-const aJson = (valor: ValorCampo): string | null =>
-  valor instanceof Date ? valor.toISOString() : (valor ?? null);
-
-const formatoFecha = new Intl.DateTimeFormat('es-PE', {
-  timeZone: 'America/Lima',
-  dateStyle: 'long',
-  timeStyle: 'short',
-});
-
-const legible = (valor: ValorCampo): string =>
-  valor instanceof Date ? formatoFecha.format(valor) : (valor ?? 'sin definir');
-
 /**
  * El creador edita solo mientras el evento esta PENDIENTE; DIRECTOR edita siempre y el
  * evento conserva su estado. Si en un evento VERIFICADO cambia la fecha o el lugar,
  * queda una fila EVENTO_CAMBIO_LOGISTICA en auditoria y se encola un aviso para cada
  * inscrito (fila en notificaciones con enviadaEn nulo; el envio lo hara el modulo de
- * notificaciones).
+ * notificaciones). El agregador hace lo mismo con avisoCambioLogistica (compartido).
  */
 export async function editarEvento(
   id: number,
@@ -404,40 +379,25 @@ export async function editarEvento(
       },
     });
 
-    const cambiados = NOMBRES_LOGISTICA.filter(
-      (campo) => campos[campo] !== undefined && !mismoValor(campos[campo], actual[campo]),
-    );
+    const cambiados = camposLogisticaCambiados(actual, campos);
     if (actual.estado !== 'VERIFICADO' || cambiados.length === 0) return;
 
     const inscritos = await tx.inscripcion.findMany({
       where: { eventoId: id, estado: { not: 'CANCELADA' } },
       select: { usuarioId: true },
     });
-    const detalle = cambiados
-      .map((c) => `${CAMPOS_LOGISTICA[c]}: ${legible(actual[c])} -> ${legible(campos[c])}`)
-      .join('\n');
+    const aviso = avisoCambioLogistica(actual, actual, campos, cambiados, inscritos.length);
     await tx.notificacion.createMany({
-      data: inscritos.map(({ usuarioId }) => ({
-        usuarioId,
-        canal: 'PUSH' as const,
-        titulo: `Cambio en "${actual.titulo}"`.slice(0, 200),
-        cuerpo: `El evento en el que estas inscrito cambio:\n${detalle}`,
-        enlace: `/eventos/${id}`,
-      })),
+      // canal APP por defecto: el aviso en la app; push, correo o Telegram van aparte.
+      data: inscritos.map(({ usuarioId }) => ({ usuarioId, ...aviso.notificacion })),
     });
-
     await tx.auditoria.create({
       data: {
         usuarioId: usuario.id,
-        accion: 'EVENTO_CAMBIO_LOGISTICA',
+        accion: ACCION_CAMBIO_LOGISTICA,
         entidad: 'eventos',
         entidadId: String(id),
-        antes: Object.fromEntries(cambiados.map((c) => [c, aJson(actual[c])])),
-        despues: {
-          ...Object.fromEntries(cambiados.map((c) => [c, aJson(campos[c])])),
-          camposModificados: cambiados,
-          inscritosAvisados: inscritos.length,
-        },
+        ...aviso.auditoria,
         ip: obtenerContexto()?.ip ?? null,
       },
     });

@@ -4,6 +4,8 @@ node_modules/
 # Cliente de Prisma generado (make install / make migrate lo regeneran)
 apps/api/src/generated/
 apps/agregador/src/generated/
+packages/compartido/src/generated/
+packages/compartido/dist/
 
 # Builds
 dist/

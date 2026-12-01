@@ -2,6 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",
+    // Para produccion @convoca/compartido se toma compilado (su dist/), no su fuente.
+    "customConditions": [],
     "outDir": "dist"
   },
   "include": ["src"]

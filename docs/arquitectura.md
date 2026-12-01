@@ -60,6 +60,19 @@ el creador del evento. Ningun rol, ni ADMIN, salta las reglas: si debe pasar, se
 `autenticarOpcional` sirve para rutas publicas que muestran mas con sesion (`GET /api/eventos`):
 sin `Authorization` sigue como anonimo, pero un token invalido o vencido responde 401.
 
+## Codigo compartido
+
+`packages/compartido` (`@convoca/compartido`) reune lo que api, agregador y web usan por igual:
+enums del dominio (re-exportados del cliente que Prisma genera ahi, asi la unica fuente es
+`schema.prisma`), tipos de respuesta (`RespuestaExito`, `EventoResumen<TFecha>`…), esquemas zod
+de entrada (login, eventos, formularios de tramite con `validadorDeDatos`) y funciones puras
+(`normalizarEtiqueta`, `avisoCambioLogistica`). Los tipos de salida reciben el tipo de fecha:
+`string` para lo que llega por JSON a la web, `Date` dentro de la API.
+
+El paquete exporta su fuente bajo la condicion `convoca-fuente` (la usan tsx, vitest, vite y
+el typecheck) y su `dist/` compilado en otro caso: `npm run build` de la API lo compila antes
+(`prebuild`) y en produccion `node dist/...` lo toma de ahi.
+
 ## Tests
 
 `make test` corre los unitarios (sin servicios) y los de integracion (`test/integracion`), que
@@ -107,8 +120,9 @@ El modelo de datos y su semilla estan en [modelo-datos.md](modelo-datos.md).
 - Solo DIRECTOR edita un evento VERIFICADO, y el evento sigue VERIFICADO. Si cambia la fecha
   (`fechaInicio`, `fechaFin`, `inscripcionCierra`) o el lugar (`sede`, `ciudad`), queda una
   fila `EVENTO_CAMBIO_LOGISTICA` en auditoria y se encola un aviso por cada inscrito (una fila
-  en `notificaciones`, canal PUSH, con `enviada_en` nulo; la enviara el modulo de
-  notificaciones).
+  en `notificaciones`, canal APP, con `enviada_en` nulo; la entregara el modulo de
+  notificaciones). El agregador hace lo mismo si la fuente cambia las fechas de un evento
+  VERIFICADO con inscritos; ambos usan `avisoCambioLogistica` de `@convoca/compartido`.
 - Todo PATCH marca `editado_a_mano_en`: desde ese momento el agregador no vuelve a tocar el
   evento.
 
@@ -140,7 +154,8 @@ docker compose run --rm agregador              en contenedor (perfil "tareas"; p
   (JSON) se le pasa a su fabrica.
 - La clave es (`fuente_id`, `fuente_externa_ref`): una corrida nunca duplica. Si el evento ya
   existe y el contenido de origen cambio (`fuente_hash`), actualiza solo fechas, cierre y
-  descripcion. No toca lo que creo una persona (`creado_por_id`) ni lo que se edito por la
+  descripcion; si cambian fechas de un evento VERIFICADO con inscritos, deja la fila en
+  auditoria (como accion del sistema) y un aviso por inscrito. No toca lo que creo una persona (`creado_por_id`) ni lo que se edito por la
   API (`editado_a_mano_en`).
 - Con `auto_verificar` (lo decide un ADMIN, solo para fuentes confiables) los eventos nacen
   VERIFICADO; si no, PENDIENTE.

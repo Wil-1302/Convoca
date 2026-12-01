@@ -15,6 +15,7 @@ export default tseslint.config(
       '**/prisma/migrations/**',
       'apps/api/src/generated/**',
       'apps/agregador/src/generated/**',
+      'packages/compartido/src/generated/**',
     ],
   },
 
@@ -59,14 +60,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              // generated/prisma/enums.js queda permitido: solo son constantes (los
-              // valores de los enums para zod), no hay cliente ni consultas.
-              group: [
-                '@prisma/client',
-                '**/lib/prisma*',
-                '**/generated/prisma/*',
-                '!**/generated/prisma/enums*',
-              ],
+              // Los enums se importan de @convoca/compartido.
+              group: ['@prisma/client', '**/lib/prisma*', '**/generated/prisma*'],
               // `import type` si se permite (p. ej. el tipo RolUsuario en middleware):
               // un tipo no puede consultar la base.
               allowTypeImports: true,

@@ -13,6 +13,7 @@ help: ## Muestra esta ayuda
 install: ## Instala dependencias del monorepo y genera el cliente de Prisma
 	npm install
 	$(API) db:generate
+	npm run build --workspace @convoca/compartido
 
 env: ## Crea .env desde .env.example si no existe
 	@test -f .env || (cp .env.example .env && echo ".env creado desde .env.example")

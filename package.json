@@ -5,6 +5,7 @@
   "description": "Convoca: convocatorias y tramites institucionales de la EIS - UNDAC",
   "type": "module",
   "workspaces": [
+    "packages/*",
     "apps/*"
   ],
   "engines": {

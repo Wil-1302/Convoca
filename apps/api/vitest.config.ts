@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // Los tests unitarios no se conectan a nada. Los de integracion (test/integracion)
@@ -20,6 +21,9 @@ function urlBaseDePruebas(): string {
 }
 
 export default defineConfig({
+  // @convoca/compartido desde su fuente (ver packages/compartido/package.json).
+  resolve: { conditions: ['convoca-fuente', ...defaultServerConditions] },
+  ssr: { resolve: { conditions: ['convoca-fuente', ...defaultServerConditions] } },
   test: {
     environment: 'node',
     env: {

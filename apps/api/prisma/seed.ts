@@ -14,7 +14,7 @@ import {
   TipoFuente,
 } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/password.js';
-import { normalizarEtiqueta } from '../src/lib/texto.js';
+import { normalizarEtiqueta, type Campo } from '@convoca/compartido';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
@@ -37,22 +37,6 @@ const INICIO_VIGENCIA = new Date('2026-01-01');
 // ---------------------------------------------------------------------------
 // 1. Tipos de tramite
 // ---------------------------------------------------------------------------
-
-type TipoCampo = 'texto' | 'numero' | 'fecha' | 'seleccion' | 'archivo';
-
-// `type` y no `interface`: Prisma exige que los valores Json tengan firma de indice.
-type Opcion = {
-  valor: string;
-  etiqueta: string;
-};
-
-type Campo = {
-  clave: string;
-  etiqueta: string;
-  tipo: TipoCampo;
-  obligatorio: boolean;
-  opciones?: Opcion[];
-};
 
 interface DefinicionTramite {
   codigo: string;
@@ -509,7 +493,7 @@ async function sembrarCursos(usuarios: Map<RolUsuario, number>): Promise<void> {
 // ---------------------------------------------------------------------------
 
 // Los nombres se guardan normalizados (minuscula, sin tildes), igual que los que
-// crea la API (src/lib/texto.ts).
+// crea la API (normalizarEtiqueta de @convoca/compartido).
 const ETIQUETAS = [
   { nombre: 'Inteligencia Artificial', color: '#7c3aed' },
   { nombre: 'Mineria', color: '#b45309' },

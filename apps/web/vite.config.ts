@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defaultClientConditions, defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
   // El .env vive en la raiz del monorepo.
@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    // @convoca/compartido desde su fuente (ver packages/compartido/package.json).
+    resolve: { conditions: ['convoca-fuente', ...defaultClientConditions] },
     envDir: '../../',
     server: {
       port: Number(env.WEB_PORT ?? '5173'),
