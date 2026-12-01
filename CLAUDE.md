@@ -49,7 +49,9 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 - **Cualquier tramite puede ser grupal**: usar siempre la tabla `participantes`, incluso cuando hay
   un solo estudiante.
 - **Nunca generar un PDF dentro de un request**: se encola (Redis) y lo genera el worker.
-- No editar `prisma/migrations/` a mano: siempre `make migrate NAME=descripcion`.
+- Migraciones: siempre con `make migrate NAME=descripcion`. No editar migraciones ya aplicadas;
+  si hace falta SQL propio, crear una migracion nueva con `--create-only`
+  (`make migrate NAME=descripcion CREATE_ONLY=1`), escribir el SQL y aplicarla con `make migrate`.
 - Modelo de datos explicado en `docs/modelo-datos.md`. Tablas y columnas en snake_case
   (`@@map` / `@map`), modelos en PascalCase singular.
 - El cliente de Prisma se genera en `apps/api/src/generated/prisma` (no versionado) y se
@@ -57,6 +59,17 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 - Lo que gobierna el flujo de un tramite (estado, paso, montos, fechas, FKs) va en columnas;
   `solicitudes.datos` (Json) solo guarda las respuestas al formulario de `esquemaCampos`.
 - Contrasenas: solo con `src/lib/password.ts` (scrypt).
+- La auditoria la escriben triggers de la base (ver `docs/modelo-datos.md`, "Auditoria
+  automatica"). **Toda tabla nueva lleva su trigger `auditoria_cambios`** en su migracion (un test
+  lo verifica). Las transacciones interactivas se abren con `transaccion()` de `lib/prisma.ts`,
+  nunca con `prisma.$transaction`, para que la auditoria sepa quien hizo el cambio.
+
+### Seguridad
+
+- Rutas protegidas: `autenticar` (`middleware/auth.ts`) y despues `exige(...roles)` o
+  `permite(...reglas)` (`middleware/rbac.ts`). Las reglas de pertenencia viven en
+  `modulos/auth/auth.service.ts`.
+- Nunca guardar ni registrar contrasenas ni tokens; los refresh tokens solo como hash.
 
 ### Proceso
 

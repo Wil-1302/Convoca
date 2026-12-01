@@ -251,8 +251,10 @@ const TRAMITES: DefinicionTramite[] = [
     codigo: 'APOYO_ECONOMICO',
     nombre: 'Apoyo economico para participacion',
     descripcion:
-      'Solicitud de financiamiento (pasajes, inscripcion, hospedaje o viaticos) para participar en un evento.',
-    requiereEvento: true,
+      'Solicitud de financiamiento (pasajes, inscripcion, hospedaje o viaticos) para participar en un evento, una visita tecnica o una movilidad.',
+    // Sin evento obligatorio: tambien se pide apoyo para visitas tecnicas y movilidad,
+    // que no tienen un evento asociado.
+    requiereEvento: false,
     esGrupal: true,
     permiteMonto: true,
     generaConstancia: false,

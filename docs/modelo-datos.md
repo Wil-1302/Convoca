@@ -14,7 +14,9 @@ Este documento explica qué guarda cada tabla y por qué el modelo tiene la form
   horaria; los `TIMESTAMP` se guardan en UTC.
 - Los usuarios no se borran, se desactivan (`activo = false`). Por eso casi todas las claves
   foráneas hacia `usuarios` son `RESTRICT`.
-- Las migraciones solo se generan con `make migrate NAME=descripcion`; nunca se editan a mano.
+- Las migraciones se generan con `make migrate NAME=descripcion`. Una migración ya aplicada no se
+  edita; si hace falta SQL propio (triggers, funciones), se crea una migración nueva con
+  `--create-only` (`make migrate NAME=descripcion CREATE_ONLY=1`) y se escribe ahí.
 
 ## Tablas
 
@@ -72,6 +74,7 @@ trámite (ver `clases_afectadas`).
 | `notificaciones` | Mensajes a usuarios por `PUSH`, `CORREO` o `TELEGRAM`. `enviada_en` nulo significa que todavía está en cola. |
 | `suscripciones`  | Qué quiere seguir cada usuario (un tipo de evento, una etiqueta o un organizador) y por qué canal.           |
 | `auditoria`      | Registro de toda acción relevante con instantáneas `antes` / `despues`. **Solo inserción.**                  |
+| `tokens_refresh` | Refresh tokens de sesión, guardados como SHA-256. Rotan en cada uso; ver "Sesiones" más abajo.               |
 
 ### Enums añadidos
 
@@ -135,9 +138,41 @@ valor de firma: si se pudiera editar, no habría forma de probar qué se aprobó
   de auditoría editable no sirve como registro de auditoría.
 
 Por eso ninguna de las dos tiene columna `actualizado_en`, y la regla está escrita en
-`CLAUDE.md` y en el propio `schema.prisma`. Hoy la garantía depende del código (los servicios
-solo hacen `create` sobre estas tablas). Se puede reforzar en la base con un trigger que rechace
-`UPDATE` y `DELETE`, o retirando esos permisos al usuario de la aplicación.
+`CLAUDE.md` y en el propio `schema.prisma`. Además la base la hace cumplir: la migración
+`aprobaciones_auditoria_solo_insercion` agrega triggers que rechazan cualquier `UPDATE` o `DELETE`
+sobre las dos tablas, aunque venga de SQL manual. `TRUNCATE` no está cubierto: en producción el
+usuario de la aplicación no debe tener ese privilegio.
+
+### 4. Auditoría automática
+
+La migración `auditoria_automatica` pone un trigger `AFTER INSERT OR UPDATE OR DELETE` en cada
+tabla del dominio. El trigger inserta en `auditoria` dentro de la misma transacción que el
+cambio: acción (`CREAR`, `ACTUALIZAR`, `ELIMINAR`), tabla, clave primaria (las compuestas se unen
+con `:`), instantáneas `antes` / `despues` e IP. Así no depende de que cada servicio se acuerde de
+auditar, cubre las escrituras anidadas de Prisma y las masivas, y nunca queda un cambio confirmado
+sin su fila (ni una fila de un cambio que se deshizo).
+
+Para saber quién hizo el cambio, `src/lib/prisma.ts` ejecuta cada escritura hecha durante una
+petición en una transacción que antes fija `convoca.usuario_id` y `convoca.ip` (con
+`set_config(..., true)`, local a esa transacción). Sin petición (semilla, worker, psql) quedan en
+`NULL`: es una acción del sistema. Las transacciones interactivas se abren con `transaccion()`
+de ese mismo archivo, que también fija el contexto.
+
+Nunca se guardan contraseñas ni tokens: `password_hash` se quita de las instantáneas y
+`tokens_refresh` no tiene trigger. Los eventos de sesión (`LOGIN`, `LOGOUT`,
+`REFRESH_REUTILIZADO`) se registran de forma explícita desde el módulo `auth`. **Una tabla nueva
+debe recibir su trigger en su propia migración**; un test falla si alguna queda sin él.
+
+### 5. Sesiones
+
+El access token es un JWT HS256 de 15 minutos que solo lleva el id del usuario. Los roles se
+leen de `roles_usuario` en cada petición, de modo que un rol vencido o una cuenta desactivada
+dejan de valer al instante. El refresh es un valor aleatorio opaco que dura 7 días y viaja en una
+cookie `httpOnly`; en `tokens_refresh` se guarda solo su SHA-256. Cada login abre una `familia`
+(una sesión). Cada uso del refresh lo marca como usado (`usado_en`) y emite otro de la misma
+familia. Si alguien presenta un refresh ya usado es señal de robo, y se revoca la familia entera
+(`revocado_en`): tanto el atacante como el usuario legítimo deben volver a iniciar sesión. Las
+demás sesiones del usuario siguen activas.
 
 ## Datos semilla
 
@@ -152,7 +187,7 @@ solo hacen `create` sobre estas tablas). Se puede reforzar en la base con un tri
   | `VISITA_TECNICA`  | sí     | no     | no    | DOCENTE → DIRECTOR → DECANO |
   | `MOVILIDAD`       | no     | no     | no    | TUTOR → DIRECTOR → DECANO   |
   | `PRACTICAS`       | no     | no     | no    | TUTOR → DIRECTOR            |
-  | `APOYO_ECONOMICO` | sí     | sí     | sí    | DIRECTOR → DECANO           |
+  | `APOYO_ECONOMICO` | sí     | no     | sí    | DIRECTOR → DECANO           |
   | `JUSTIFICACION`   | no     | no     | no    | DOCENTE                     |
 
 - **8 usuarios**, uno por rol: `<rol>@convoca.test` (por ejemplo `estudiante@convoca.test`), con

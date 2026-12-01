@@ -46,7 +46,12 @@ export default tseslint.config(
   {
     // Prisma solo se usa desde *.service.ts (regla de CLAUDE.md).
     files: ['apps/api/src/**/*.ts'],
-    ignores: ['apps/api/src/**/*.service.ts', 'apps/api/src/lib/prisma.ts'],
+    // index.ts solo lo importa para desconectar al apagar.
+    ignores: [
+      'apps/api/src/**/*.service.ts',
+      'apps/api/src/lib/prisma.ts',
+      'apps/api/src/index.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -54,6 +59,9 @@ export default tseslint.config(
           patterns: [
             {
               group: ['@prisma/client', '**/lib/prisma*', '**/generated/prisma*'],
+              // `import type` si se permite (p. ej. el tipo RolUsuario en middleware):
+              // un tipo no puede consultar la base.
+              allowTypeImports: true,
               message: 'Prisma solo puede usarse dentro de *.service.ts',
             },
           ],

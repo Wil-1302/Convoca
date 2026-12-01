@@ -30,8 +30,8 @@ dev-api:
 dev-web:
 	npm run --workspace @convoca/web dev
 
-migrate: ## Crea/aplica migraciones y regenera el cliente (NAME=descripcion para una nueva)
-	cd apps/api && npx prisma migrate dev $(if $(NAME),--name $(NAME))
+migrate: ## Crea/aplica migraciones y regenera el cliente (NAME=descripcion, CREATE_ONLY=1 para SQL propio)
+	cd apps/api && npx prisma migrate dev $(if $(NAME),--name $(NAME)) $(if $(CREATE_ONLY),--create-only)
 	$(API) db:generate
 
 seed: ## Carga datos semilla (idempotente)
