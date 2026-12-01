@@ -58,7 +58,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@prisma/client', '**/lib/prisma*', '**/generated/prisma*'],
+              // generated/prisma/enums.js queda permitido: solo son constantes (los
+              // valores de los enums para zod), no hay cliente ni consultas.
+              group: [
+                '@prisma/client',
+                '**/lib/prisma*',
+                '**/generated/prisma/*',
+                '!**/generated/prisma/enums*',
+              ],
               // `import type` si se permite (p. ej. el tipo RolUsuario en middleware):
               // un tipo no puede consultar la base.
               allowTypeImports: true,

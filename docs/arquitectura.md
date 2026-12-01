@@ -48,9 +48,14 @@ router.get(
 ```
 
 `esAprobadorDe` solo deja pasar a quien debe firmar el paso actual (solicitud `ENVIADA` o
-`EN_REVISION`, con el rol del paso vigente). Un DOCENTE, ademas, solo alcanza solicitudes donde
-algun estudiante participante esta matriculado en un curso suyo. Ningun rol, ni ADMIN, salta las
-reglas: si debe pasar, se agrega `tieneRol('ADMIN')` a la lista.
+`EN_REVISION`, con el rol del paso vigente). Los pasos TUTOR y DOCENTE los firma solo el
+`docente_responsable_id` de la solicitud, no cualquiera con el rol; en un paso DOCENTE, ademas,
+algun estudiante participante debe estar matriculado en un curso suyo. `esCreadorDe(evento)` es
+el creador del evento. Ningun rol, ni ADMIN, salta las reglas: si debe pasar, se agrega
+`tieneRol('ADMIN')` a la lista.
+
+`autenticarOpcional` sirve para rutas publicas que muestran mas con sesion (`GET /api/eventos`):
+sin `Authorization` sigue como anonimo, pero un token invalido o vencido responde 401.
 
 ## Tests
 
@@ -60,7 +65,40 @@ migra sola antes de correrlos y se vacia al inicio de cada archivo.
 
 ## Estado actual
 
-Modulos: `salud` (`GET /api/salud`) y `auth` (`/api/auth/login`, `refresh`, `logout`, `yo`).
-`temporal` (`GET /api/temporal/solicitudes/:id`) existe solo para verificar rbac de punta a punta
-y se elimina cuando exista el modulo de solicitudes. El modelo de datos y su semilla estan en
-[modelo-datos.md](modelo-datos.md).
+Modulos:
+
+- `salud`: `GET /api/salud`.
+- `auth`: `/api/auth/login`, `refresh`, `logout`, `yo`.
+- `eventos`: listado con filtros y paginado por cursor, ficha, alta, edicion,
+  verificacion/rechazo, inscripcion y equipos (ver "Eventos" mas abajo).
+
+El modelo de datos y su semilla estan en [modelo-datos.md](modelo-datos.md).
+
+## Eventos
+
+| Ruta                                         | Quien                                        |
+| -------------------------------------------- | -------------------------------------------- |
+| `GET /api/eventos`                           | publico                                      |
+| `GET /api/eventos/:id`, `/:id/equipos`       | publico si esta VERIFICADO                   |
+| `POST /api/eventos`                          | cualquier autenticado                        |
+| `PATCH /api/eventos/:id`                     | el creador mientras esta PENDIENTE; DIRECTOR |
+| `POST /api/eventos/:id/verificar`            | DOCENTE o DIRECTOR                           |
+| `POST /api/eventos/:id/rechazar`             | DOCENTE o DIRECTOR, con `motivo`             |
+| `POST`/`DELETE /api/eventos/:id/inscribirse` | cualquier autenticado                        |
+
+- Un evento nace PENDIENTE, o VERIFICADO si lo crea un PROMOTOR, DOCENTE o DIRECTOR. Los no
+  verificados solo los ven su creador y DOCENTE/DIRECTOR; para el resto responden 404.
+- Listado: `tipo`, `modalidad`, `gratuito` (costo nulo o 0), `etiqueta`, `requiereViaje`,
+  `otorgaCertificado`, `desde` (eventos que terminan ese dia o despues), `hasta` (que empiezan ese
+  dia o antes), `q` (titulo u organizador), `soloVerificados` (true por defecto). Se ordena por
+  `fechaInicio` o por `inscripcionCierra` (los que no tienen cierre van al final), con el id
+  como desempate. Paginado por cursor (`limite`, `cursor`, `siguienteCursor`): el cursor
+  codifica (valor de orden, id) del ultimo elemento, asi que no repite ni salta elementos.
+- Inscripcion: solo en eventos VERIFICADOS, antes de `inscripcionCierra` (o, si no hay cierre,
+  antes de que termine el evento) y una vez por usuario. Cancelar deja la inscripcion
+  CANCELADA, y volver a inscribirse la reactiva.
+- Las etiquetas se guardan en minuscula y sin tildes (`src/lib/texto.ts`) y se crean si no
+  existen.
+- Si un DIRECTOR cambia la fecha (`fechaInicio`, `fechaFin`, `inscripcionCierra`) o el lugar
+  (`sede`, `ciudad`) de un evento VERIFICADO, este vuelve a PENDIENTE y queda una fila
+  `EVENTO_VUELVE_A_PENDIENTE` en auditoria con los campos cambiados.

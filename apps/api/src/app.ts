@@ -3,8 +3,8 @@ import { contextoAuditoria } from './middleware/audit.js';
 import { manejarErrores, noEncontrado } from './middleware/error.js';
 import { limitarPeticiones } from './middleware/rateLimit.js';
 import { authRouter } from './modulos/auth/auth.routes.js';
+import { eventosRouter } from './modulos/eventos/eventos.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
-import { temporalRouter } from './modulos/temporal/temporal.routes.js';
 
 export interface OpcionesApp {
   /** Peticiones por minuto e IP. Los tests las suben para no chocar con el limite. */
@@ -38,7 +38,7 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   // Modulos
   app.use('/api/salud', saludRouter);
   app.use('/api/auth', authRouter);
-  app.use('/api/temporal', temporalRouter); // TEMPORAL: verificacion de rbac
+  app.use('/api/eventos', eventosRouter);
 
   // Siempre al final: 404 y traduccion de errores
   app.use(noEncontrado);
