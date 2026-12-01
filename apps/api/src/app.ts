@@ -1,16 +1,44 @@
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
+import { contextoAuditoria } from './middleware/audit.js';
 import { manejarErrores, noEncontrado } from './middleware/error.js';
+import { limitarPeticiones } from './middleware/rateLimit.js';
+import { authRouter } from './modulos/auth/auth.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
+import { temporalRouter } from './modulos/temporal/temporal.routes.js';
 
-export function crearApp(): Express {
+export interface OpcionesApp {
+  /** Peticiones por minuto e IP. Los tests las suben para no chocar con el limite. */
+  limites?: { auth: number; general: number };
+}
+
+const UN_MINUTO = 60_000;
+
+export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback'); // detras de nginx
+
+  // Rate limit antes de parsear nada: /api/auth y el resto de /api con limites propios.
+  const limiteAuth = limitarPeticiones({ max: limites.auth, ventanaMs: UN_MINUTO });
+  const limiteGeneral = limitarPeticiones({ max: limites.general, ventanaMs: UN_MINUTO });
+  const limiteResto: RequestHandler = (req, res, next) => {
+    if (req.path === '/auth' || req.path.startsWith('/auth/')) {
+      next();
+      return;
+    }
+    limiteGeneral(req, res, next);
+  };
+  app.use('/api/auth', limiteAuth);
+  app.use('/api', limiteResto);
+
   app.use(express.json({ limit: '1mb' }));
+  app.use(contextoAuditoria);
 
   // Modulos
   app.use('/api/salud', saludRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/temporal', temporalRouter); // TEMPORAL: verificacion de rbac
 
   // Siempre al final: 404 y traduccion de errores
   app.use(noEncontrado);
