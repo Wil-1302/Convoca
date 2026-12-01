@@ -49,6 +49,8 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 - Solo codigo puro: sin Prisma, sin Node, sin red (la web lo empaqueta para el navegador).
 - En desarrollo se resuelve a su fuente con la condicion `convoca-fuente` (tsx, vitest y vite
   ya la usan); para produccion se compila a `dist/`.
+- Logica de dominio pura (sin Prisma ni reloj) de la API va en `apps/api/src/dominio/`, p. ej.
+  la maquina de estados de solicitudes; los servicios la usan y persisten el resultado.
 
 ### Datos
 

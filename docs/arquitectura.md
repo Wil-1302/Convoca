@@ -73,6 +73,37 @@ El paquete exporta su fuente bajo la condicion `convoca-fuente` (la usan tsx, vi
 el typecheck) y su `dist/` compilado en otro caso: `npm run build` de la API lo compila antes
 (`prebuild`) y en produccion `node dist/...` lo toma de ahi.
 
+## Maquina de estados de una solicitud
+
+`apps/api/src/dominio/solicitudes/maquina-estados.ts` es un modulo puro: sin Prisma, sin red y
+sin reloj propio. `transicion(situacion, accion, contexto)` recibe la situacion
+`{ estado, pasoActual, firmas }`, devuelve la siguiente o lanza un `AppError` con un codigo
+especifico. El servicio de solicitudes persistira el resultado.
+
+```
+BORRADOR    --enviar-->    ENVIADA
+ENVIADA     --aprobar-->   EN_REVISION (quedan niveles) | APROBADA (era el unico)
+EN_REVISION --aprobar-->   EN_REVISION (quedan niveles) | APROBADA (era el ultimo)
+ENVIADA, EN_REVISION --observar--> OBSERVADA
+OBSERVADA   --reenviar-->  ENVIADA (sin firmas) | EN_REVISION (con firmas), al nivel que observo
+ENVIADA, EN_REVISION --rechazar--> RECHAZADA (terminal)
+APROBADA    --iniciar-->   EN_CURSO (si ya llego fechaInicio)
+EN_CURSO    --cerrar-->    CERRADA (terminal, con reporte)
+```
+
+- `pasoActual` es el nivel pendiente de firma (en OBSERVADA, el que observo) y `firmas` son
+  los niveles que ya aprobaron. Reenviar conserva las firmas y vuelve al nivel que observo.
+- Los niveles no obligatorios de la cadena no se esperan.
+- Al enviar se exige: datos validos contra `esquemaCampos`; docente responsable con rol DOCENTE
+  o TUTOR vigente si la cadena tiene esos pasos; al menos un participante si el tramite es
+  grupal; monto si `permiteMonto` y se pidio apoyo.
+- Observar y rechazar exigen comentario.
+- Codigos: `TRANSICION_INVALIDA` y `ESTADO_TERMINAL` (409); `DATOS_INVALIDOS`,
+  `DOCENTE_RESPONSABLE_REQUERIDO`, `DOCENTE_RESPONSABLE_SIN_ROL`, `PARTICIPANTES_REQUERIDOS`,
+  `MONTO_REQUERIDO`, `COMENTARIO_REQUERIDO` (400); `CADENA_VACIA`, `ANTES_DE_INICIO`,
+  `REPORTE_PENDIENTE`, `ESTADO_INCONSISTENTE` (409).
+- Quien puede ejecutar cada accion no lo decide la maquina sino `middleware/rbac.ts`.
+
 ## Tests
 
 `make test` corre los unitarios (sin servicios) y los de integracion (`test/integracion`), que
