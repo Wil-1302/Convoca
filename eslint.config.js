@@ -14,6 +14,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/prisma/migrations/**',
       'apps/api/src/generated/**',
+      'apps/agregador/src/generated/**',
     ],
   },
 

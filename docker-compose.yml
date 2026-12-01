@@ -72,6 +72,28 @@ services:
       "
     restart: 'no'
 
+  # Agregador de convocatorias externas. No arranca con `docker compose up` (perfil
+  # "tareas"): es una tarea que se lanza y termina. Pensado para un cron del host
+  # cada 6 horas (todavia no programado):
+  #   0 */6 * * *  cd /ruta/convoca && docker compose run --rm agregador
+  # Monta el repositorio: requiere `make install` hecho en el host.
+  agregador:
+    image: node:22-alpine
+    profiles: ['tareas']
+    working_dir: /app
+    command: ['npm', 'run', 'agregador']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Dentro de la red de compose, postgres se llama "postgres" y escucha en 5432.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      # Sin :? a proposito: romperia todo docker compose; el agregador valida que exista.
+      AGREGADOR_CONTACTO: ${AGREGADOR_CONTACTO:-}
+    volumes:
+      - .:/app
+    restart: 'no'
+
 volumes:
   postgres_data:
   redis_data:

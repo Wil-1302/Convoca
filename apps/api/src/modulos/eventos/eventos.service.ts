@@ -385,16 +385,12 @@ export async function editarEvento(
           : campos.inscripcionCierra,
     });
 
-    const sensibles = CAMPOS_REVERIFICACION.filter(
-      (campo) => campos[campo] !== undefined && !mismoValor(campos[campo], actual[campo]),
-    );
-    const vuelveAPendiente = actual.estado === 'VERIFICADO' && sensibles.length > 0;
-
     await tx.evento.update({
       where: { id },
       data: {
         ...campos,
-        ...(vuelveAPendiente ? { estado: 'PENDIENTE', verificadoPorId: null } : {}),
+        // Lo edito una persona: si vino del agregador, este ya no lo sobrescribe.
+        editadoAManoEn: new Date(),
         ...(etiquetas
           ? {
               etiquetas: {

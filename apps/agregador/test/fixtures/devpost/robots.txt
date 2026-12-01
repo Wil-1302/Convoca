@@ -1,0 +1,17 @@
+User-agent: *
+Disallow:
+
+User-agent: BLEXBot
+Disallow: /
+
+User-agent: Omgilibot
+Disallow: /
+
+User-agent: Omgili
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /

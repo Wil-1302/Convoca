@@ -11,6 +11,7 @@ import {
   PrismaClient,
   RolUsuario,
   TipoEvento,
+  TipoFuente,
 } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/password.js';
 import { normalizarEtiqueta } from '../src/lib/texto.js';
@@ -674,6 +675,30 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
 }
 
 // ---------------------------------------------------------------------------
+// 6. Fuentes del agregador
+// ---------------------------------------------------------------------------
+
+async function sembrarFuentes(): Promise<void> {
+  // Devpost publica hackatones en JSON y su robots.txt lo permite. Se marca confiable
+  // (autoVerificar) para que la cartelera de desarrollo no nazca vacia; en produccion
+  // lo decide un ADMIN.
+  const devpost = {
+    nombre: 'Devpost',
+    tipo: TipoFuente.API,
+    url: 'https://devpost.com/api/hackathons',
+    config: { estados: ['upcoming', 'open'], maxPaginas: 15 },
+    activa: true,
+    autoVerificar: true,
+  };
+  await prisma.fuenteExterna.upsert({
+    where: { codigo: 'devpost' },
+    create: { codigo: 'devpost', ...devpost },
+    update: devpost,
+  });
+  console.log('  fuentes del agregador: 1 (devpost)');
+}
+
+// ---------------------------------------------------------------------------
 
 function idDe(usuarios: Map<RolUsuario, number>, rol: RolUsuario): number {
   const id = usuarios.get(rol);
@@ -688,6 +713,7 @@ async function main(): Promise<void> {
   await sembrarCursos(usuarios);
   await sembrarEventos(usuarios);
   await sembrarSolicitudes(usuarios);
+  await sembrarFuentes();
   console.log('Semilla completa.');
 }
 

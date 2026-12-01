@@ -6,7 +6,7 @@
 | ---------------- | ------------------------ | ---------------------------------------------------- |
 | `apps/web`       | React 18, Vite, Tailwind | Interfaz para estudiantes, docentes y administracion |
 | `apps/api`       | Express 5, Prisma, zod   | API REST bajo `/api`                                 |
-| `apps/agregador` | Node.js                  | Importa convocatorias externas (pendiente)           |
+| `apps/agregador` | Node.js, Prisma          | Importa convocatorias externas (ver "Agregador")     |
 | PostgreSQL 16    |                          | Datos del dominio                                    |
 | Redis 7          |                          | Colas de trabajo (PDFs, notificaciones) y cache      |
 | MinIO            | S3 compatible            | Adjuntos de solicitudes y PDFs generados             |
@@ -48,9 +48,12 @@ router.get(
 ```
 
 `esAprobadorDe` solo deja pasar a quien debe firmar el paso actual (solicitud `ENVIADA` o
-`EN_REVISION`, con el rol del paso vigente). Los pasos TUTOR y DOCENTE los firma solo el
-`docente_responsable_id` de la solicitud, no cualquiera con el rol; en un paso DOCENTE, ademas,
-algun estudiante participante debe estar matriculado en un curso suyo. `esCreadorDe(evento)` es
+`EN_REVISION`). Los pasos TUTOR y DOCENTE los firma solo el `docente_responsable_id` de la
+solicitud, con rol DOCENTE o TUTOR vigente (cualquiera de los dos, sea cual sea el paso). No se
+exige que los participantes sean sus alumnos: en una visita tecnica el responsable lleva
+estudiantes de otros cursos. La excepcion sera la justificacion de inasistencia, donde el docente
+saldra del curso de la clase perdida. Los demas pasos los firma quien tenga vigente el rol del
+paso. `esCreadorDe(evento)` es
 el creador del evento. Ningun rol, ni ADMIN, salta las reglas: si debe pasar, se agrega
 `tieneRol('ADMIN')` a la lista.
 
@@ -71,6 +74,8 @@ Modulos:
 - `auth`: `/api/auth/login`, `refresh`, `logout`, `yo`.
 - `eventos`: listado con filtros y paginado por cursor, ficha, alta, edicion,
   verificacion/rechazo, inscripcion y equipos (ver "Eventos" mas abajo).
+
+Ademas, `apps/agregador` importa convocatorias externas (ver "Agregador").
 
 El modelo de datos y su semilla estan en [modelo-datos.md](modelo-datos.md).
 
@@ -95,10 +100,60 @@ El modelo de datos y su semilla estan en [modelo-datos.md](modelo-datos.md).
   como desempate. Paginado por cursor (`limite`, `cursor`, `siguienteCursor`): el cursor
   codifica (valor de orden, id) del ultimo elemento, asi que no repite ni salta elementos.
 - Inscripcion: solo en eventos VERIFICADOS, antes de `inscripcionCierra` (o, si no hay cierre,
-  antes de que termine el evento) y una vez por usuario. Cancelar deja la inscripcion
+  antes de que empiece el evento) y una vez por usuario. Cancelar deja la inscripcion
   CANCELADA, y volver a inscribirse la reactiva.
 - Las etiquetas se guardan en minuscula y sin tildes (`src/lib/texto.ts`) y se crean si no
   existen.
-- Si un DIRECTOR cambia la fecha (`fechaInicio`, `fechaFin`, `inscripcionCierra`) o el lugar
-  (`sede`, `ciudad`) de un evento VERIFICADO, este vuelve a PENDIENTE y queda una fila
-  `EVENTO_VUELVE_A_PENDIENTE` en auditoria con los campos cambiados.
+- Solo DIRECTOR edita un evento VERIFICADO, y el evento sigue VERIFICADO. Si cambia la fecha
+  (`fechaInicio`, `fechaFin`, `inscripcionCierra`) o el lugar (`sede`, `ciudad`), queda una
+  fila `EVENTO_CAMBIO_LOGISTICA` en auditoria y se encola un aviso por cada inscrito (una fila
+  en `notificaciones`, canal PUSH, con `enviada_en` nulo; la enviara el modulo de
+  notificaciones).
+- Todo PATCH marca `editado_a_mano_en`: desde ese momento el agregador no vuelve a tocar el
+  evento.
+
+## Agregador
+
+`apps/agregador` llena la cartelera con convocatorias externas.
+
+```
+src/fuentes/<codigo>.ts   una fuente por archivo: codigo, nombre, obtener() -> EventoCrudo[]
+src/fuentes/index.ts      registro de fuentes por codigo
+src/normalizar.ts         EventoCrudo -> fila de eventos (mismas reglas que la API)
+src/guardar.ts            alta o actualizacion idempotente de un evento
+src/corrida.ts            corre las fuentes activas y arma el resumen
+src/http.ts, robots.ts    cliente HTTP: User-Agent con contacto, robots.txt, pausas
+src/index.ts              linea de comandos
+```
+
+```
+npm run agregador                              todas las fuentes activas
+npm run agregador -- --fuente=devpost          solo una
+npm run agregador -- --dry-run                 muestra lo que haria, sin escribir
+make agregador ARGS="--dry-run"                lo mismo
+docker compose run --rm agregador              en contenedor (perfil "tareas"; para el cron)
+```
+
+(El `--` es necesario: sin el, npm se queda con `--dry-run` como bandera propia).
+
+- Una fuente corre solo si tiene fila en `fuentes_externas` con `activa = true`; `config`
+  (JSON) se le pasa a su fabrica.
+- La clave es (`fuente_id`, `fuente_externa_ref`): una corrida nunca duplica. Si el evento ya
+  existe y el contenido de origen cambio (`fuente_hash`), actualiza solo fechas, cierre y
+  descripcion. No toca lo que creo una persona (`creado_por_id`) ni lo que se edito por la
+  API (`editado_a_mano_en`).
+- Con `auto_verificar` (lo decide un ADMIN, solo para fuentes confiables) los eventos nacen
+  VERIFICADO; si no, PENDIENTE.
+- Si una fuente falla entera, su error queda en `ultimo_error` y se sigue con las demas. Un
+  evento que no se puede normalizar cuenta como error y no frena a los otros. Se sale con
+  codigo 1 si alguna fuente fallo, para que el cron lo note.
+- Cada peticion lleva `User-Agent: ConvocaAgregador/0.1 (+mailto:<AGREGADOR_CONTACTO>)`. Se
+  respeta el robots.txt de cada sitio (si no responde, no se pide nada) y hay al menos 2 s entre
+  peticiones a un mismo sitio, o mas si el sitio pide un `Crawl-delay` mayor.
+- Los tests usan respuestas guardadas en `test/fixtures` y la base `convoca_agregador_test`;
+  nunca tocan la red.
+
+Primera fuente: **Devpost** (`devpost`). Usa el JSON de su buscador (`/api/hackathons`, que no
+esta documentado; su robots.txt lo permite). Importa los hackatones en linea, los hibridos y los
+presenciales en Peru, y omite los que son solo por invitacion. Sus temas se traducen a etiquetas
+en espanol y los que no aportan se omiten.

@@ -74,7 +74,8 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 ### Proceso
 
 - **No agregar dependencias sin preguntar primero.**
-- No subir `.env` al repositorio. Toda variable nueva va en `.env.example` y en
-  `apps/api/src/config/env.ts` (zod); si falta, la API no arranca.
+- No subir `.env` al repositorio. Toda variable nueva va en `.env.example` y en el
+  `src/config/env.ts` (zod) de la app que la usa (`apps/api` o `apps/agregador`); si falta,
+  esa app no arranca.
 - Mensajes de commit **en espanol, en imperativo, una sola linea**
   (ej.: `Agrega modulo de solicitudes`).

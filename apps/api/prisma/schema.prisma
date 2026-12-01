@@ -13,6 +13,13 @@ generator client {
   moduleFormat = "esm"
 }
 
+// El agregador (apps/agregador) usa el mismo modelo con su propio cliente generado.
+generator agregador {
+  provider     = "prisma-client"
+  output       = "../../agregador/src/generated/prisma"
+  moduleFormat = "esm"
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -282,6 +289,11 @@ model Evento {
   motivoRechazo     String?         @map("motivo_rechazo") @db.Text // obligatorio al rechazar
   fuenteId          Int?            @map("fuente_id") // null = creado a mano en Convoca
   fuenteExternaRef  String?         @map("fuente_externa_ref") @db.VarChar(200)
+  // SHA-256 del contenido de origen la ultima vez que el agregador lo guardo: si no
+  // cambio, la corrida lo salta.
+  fuenteHash        String?         @map("fuente_hash") @db.Char(64)
+  // Una persona lo edito por la API (PATCH). El agregador ya no lo vuelve a tocar.
+  editadoAManoEn    DateTime?       @map("editado_a_mano_en")
   creadoPorId       Int?            @map("creado_por_id") // null = importado por el agregador
   creadoEn          DateTime        @default(now()) @map("creado_en")
   actualizadoEn     DateTime        @updatedAt @map("actualizado_en")
@@ -393,14 +405,20 @@ model Postulacion {
   @@map("postulaciones")
 }
 
+// Una fila por fuente configurada. `codigo` enlaza con su archivo en
+// apps/agregador/src/fuentes/<codigo>.ts; sin fila (o con activa = false) no se corre.
 model FuenteExterna {
   id            Int        @id @default(autoincrement())
+  codigo        String     @unique @db.VarChar(40)
   nombre        String     @unique @db.VarChar(100)
   tipo          TipoFuente
   url           String
   config        Json       @default("{}") // selectores, credenciales referenciadas, mapeo de campos
   activa        Boolean    @default(true)
+  // Solo un ADMIN la activa, para fuentes confiables: sus eventos nacen VERIFICADO.
+  autoVerificar Boolean    @default(false) @map("auto_verificar")
   ultimaCorrida DateTime?  @map("ultima_corrida")
+  ultimoError   String?    @map("ultimo_error") @db.Text // null si la ultima corrida salio bien
 
   eventos Evento[]
 

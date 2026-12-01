@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "agregador": "npm run --silent --workspace @convoca/agregador start --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

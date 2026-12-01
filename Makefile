@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: help install env infra dev dev-api dev-web migrate seed test logs down lint format typecheck
+.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ migrate: ## Crea/aplica migraciones y regenera el cliente (NAME=descripcion, CRE
 
 seed: ## Carga datos semilla (idempotente)
 	cd apps/api && npx prisma db seed
+
+agregador: ## Importa convocatorias externas (ARGS="--fuente=devpost --dry-run")
+	npm run agregador -- $(ARGS)
 
 test: ## Ejecuta los tests de todo el monorepo
 	npm test

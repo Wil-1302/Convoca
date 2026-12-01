@@ -485,6 +485,15 @@ describe('crear, ver, editar, verificar y rechazar', () => {
       expect(res.body.data).toMatchObject({ premio: 'S/ 500', estado: 'VERIFICADO' });
     });
 
+    it('marca editadoAManoEn para que el agregador no lo vuelva a tocar', async () => {
+      const id = await crearId('estudiante');
+      expect((await prisma.evento.findUniqueOrThrow({ where: { id } })).editadoAManoEn).toBeNull();
+      await pedir('patch', `/api/eventos/${id}`, 'estudiante').send({ titulo: 'Corregido' });
+      expect(
+        (await prisma.evento.findUniqueOrThrow({ where: { id } })).editadoAManoEn,
+      ).not.toBeNull();
+    });
+
     it('un PATCH vacio da 400', async () => {
       const id = await crearId('estudiante');
       expect((await pedir('patch', `/api/eventos/${id}`, 'estudiante').send({})).status).toBe(400);
