@@ -1,12 +1,14 @@
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { EstadoSolicitud, RolUsuario } from '../../src/generated/prisma/client.js';
 import { responder } from '../../src/lib/respuesta.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { autenticar } from '../../src/middleware/auth.js';
 import { manejarErrores } from '../../src/middleware/error.js';
 import {
+  esAprobadorDe,
   esDocenteDe,
   esDuenoDe,
   esMiembroDe,
@@ -15,10 +17,14 @@ import {
   permite,
   tieneRol,
 } from '../../src/middleware/rbac.js';
-import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
+import { validar } from '../../src/middleware/validacion.js';
+import { crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
 /**
- * Cadena del tramite de prueba: paso 1 DOCENTE -> paso 2 TUTOR -> paso 3 DIRECTOR.
+ * Dos tramites de prueba:
+ *   CON_DOCENTE  paso 1 DOCENTE -> paso 2 DIRECTOR
+ *   CON_TUTOR    paso 1 TUTOR   -> paso 2 DIRECTOR
+ * Los pasos DOCENTE y TUTOR los firma solo el docente responsable de cada solicitud.
  *
  *   estudiante   matriculado (ACTIVA) en el curso de `docente`, RETIRADA del de `docenteRetiro`
  *   estudiante2  matriculado en el curso de `docente2`
@@ -30,6 +36,7 @@ type Persona =
   | 'docente2'
   | 'docenteRetiro'
   | 'tutor'
+  | 'tutor2'
   | 'tutorVencido'
   | 'director'
   | 'decano'
@@ -39,11 +46,22 @@ type Persona =
   | 'docenteDirector';
 
 type NombreSolicitud =
-  'paso1' | 'paso2' | 'paso3' | 'borrador' | 'aprobada' | 'observada' | 'grupal' | 'conAcompanante';
+  | 'docPaso1'
+  | 'docNoAlumno'
+  | 'docRetirado'
+  | 'grupal'
+  | 'conAcompanante'
+  | 'tutPaso1'
+  | 'tutVencido'
+  | 'tutPaso2'
+  | 'borrador'
+  | 'aprobada'
+  | 'observada';
 
 const personas = {} as Record<Persona, { id: number }>;
 const solicitudes = {} as Record<NombreSolicitud, number>;
 const tokens = {} as Record<Persona, string>;
+const tipos = { CON_DOCENTE: 0, CON_TUTOR: 0, SOLO_DIRECTOR: 0 };
 let cursoDocente = 0;
 let equipoId = 0;
 
@@ -52,6 +70,20 @@ async function crearCurso(codigo: string, docenteId: number): Promise<number> {
     data: { codigo, nombre: codigo, ciclo: 7, creditos: 3, docenteId, periodo: '2026-II' },
   });
   return curso.id;
+}
+
+async function crearTipo(codigo: keyof typeof tipos, roles: RolUsuario[]): Promise<void> {
+  const tipo = await prisma.tipoTramite.create({
+    data: {
+      codigo,
+      nombre: codigo,
+      descripcion: 'Solo para tests',
+      esquemaCampos: [],
+      esGrupal: true,
+      pasos: { create: roles.map((rolAprobador, i) => ({ orden: i + 1, rolAprobador })) },
+    },
+  });
+  tipos[codigo] = tipo.id;
 }
 
 beforeAll(async () => {
@@ -64,6 +96,7 @@ beforeAll(async () => {
     docente2: ['DOCENTE'],
     docenteRetiro: ['DOCENTE'],
     tutor: ['TUTOR'],
+    tutor2: ['TUTOR'],
     tutorVencido: [{ rol: 'TUTOR', hasta: -1 }],
     director: ['DIRECTOR'],
     decano: ['DECANO'],
@@ -93,64 +126,67 @@ beforeAll(async () => {
     ],
   });
 
-  const tipo = await prisma.tipoTramite.create({
-    data: {
-      codigo: 'PRUEBA',
-      nombre: 'Tramite de prueba',
-      descripcion: 'Solo para tests',
-      esquemaCampos: [],
-      esGrupal: true,
-      pasos: {
-        create: [
-          { orden: 1, rolAprobador: 'DOCENTE' },
-          { orden: 2, rolAprobador: 'TUTOR' },
-          { orden: 3, rolAprobador: 'DIRECTOR' },
-        ],
-      },
-    },
-  });
+  await crearTipo('CON_DOCENTE', ['DOCENTE', 'DIRECTOR']);
+  await crearTipo('CON_TUTOR', ['TUTOR', 'DIRECTOR']);
+  await crearTipo('SOLO_DIRECTOR', ['DIRECTOR']);
 
   const definiciones: Record<
     NombreSolicitud,
     {
+      tipo: keyof typeof tipos;
       estado: EstadoSolicitud;
       paso: number | null;
+      responsable: Persona | null;
       solicitante?: Persona;
       otros?: { persona: Persona; rol: 'INTEGRANTE' | 'DOCENTE_ACOMPANANTE' }[];
     }
   > = {
-    paso1: { estado: 'ENVIADA', paso: 1 },
-    paso2: { estado: 'EN_REVISION', paso: 2 },
-    paso3: { estado: 'EN_REVISION', paso: 3 },
-    borrador: { estado: 'BORRADOR', paso: null },
-    aprobada: { estado: 'APROBADA', paso: 3 },
-    observada: { estado: 'OBSERVADA', paso: 2 },
-    // estudiante2 encabeza; estudiante es integrante.
-    grupal: {
+    docPaso1: { tipo: 'CON_DOCENTE', estado: 'ENVIADA', paso: 1, responsable: 'docente' },
+    // docente2 es el responsable pero estudiante no es su alumno.
+    docNoAlumno: { tipo: 'CON_DOCENTE', estado: 'ENVIADA', paso: 1, responsable: 'docente2' },
+    docRetirado: {
+      tipo: 'CON_DOCENTE',
       estado: 'ENVIADA',
       paso: 1,
+      responsable: 'docenteRetiro',
+    },
+    // estudiante2 encabeza; estudiante es integrante.
+    grupal: {
+      tipo: 'CON_DOCENTE',
+      estado: 'ENVIADA',
+      paso: 1,
+      responsable: 'docente',
       solicitante: 'estudiante2',
       otros: [{ persona: 'estudiante', rol: 'INTEGRANTE' }],
     },
     // estudiante2 con `docente` como acompanante: no lo hace alumno de `docente`.
     conAcompanante: {
+      tipo: 'CON_DOCENTE',
       estado: 'ENVIADA',
       paso: 1,
+      responsable: 'docente',
       solicitante: 'estudiante2',
       otros: [{ persona: 'docente', rol: 'DOCENTE_ACOMPANANTE' }],
     },
+    tutPaso1: { tipo: 'CON_TUTOR', estado: 'EN_REVISION', paso: 1, responsable: 'tutor' },
+    tutVencido: { tipo: 'CON_TUTOR', estado: 'ENVIADA', paso: 1, responsable: 'tutorVencido' },
+    tutPaso2: { tipo: 'CON_TUTOR', estado: 'EN_REVISION', paso: 2, responsable: 'tutor' },
+    borrador: { tipo: 'CON_TUTOR', estado: 'BORRADOR', paso: null, responsable: null },
+    aprobada: { tipo: 'CON_TUTOR', estado: 'APROBADA', paso: 2, responsable: 'tutor' },
+    observada: { tipo: 'CON_TUTOR', estado: 'OBSERVADA', paso: 1, responsable: 'tutor' },
   };
 
   for (const [nombre, def] of Object.entries(definiciones) as [
     NombreSolicitud,
-    (typeof definiciones)['paso1'],
+    (typeof definiciones)['docPaso1'],
   ][]) {
     const solicitante = personas[def.solicitante ?? 'estudiante'];
     const solicitud = await prisma.solicitud.create({
       data: {
         codigo: `PRUEBA-${nombre}`,
-        tipoTramiteId: tipo.id,
+        tipoTramiteId: tipos[def.tipo],
         solicitanteId: solicitante.id,
+        docenteResponsableId: def.responsable ? personas[def.responsable].id : null,
         estado: def.estado,
         pasoActual: def.paso,
         participantes: {
@@ -195,55 +231,66 @@ beforeAll(async () => {
 
 afterAll(desconectarPrisma);
 
-describe('endpoint temporal GET /api/temporal/solicitudes/:id (dueno o aprobador)', () => {
-  const app = appDePruebas();
+describe('permite(esDuenoDe, esAprobadorDe) sobre solicitudes', () => {
+  // Misma cadena de middleware que usara GET /api/solicitudes/:id.
+  const app = express();
+  app.get(
+    '/solicitudes/:id',
+    autenticar,
+    validar({ params: z.object({ id: z.coerce.number().int().positive() }) }),
+    permite(esDuenoDe(param('id')), esAprobadorDe(param('id'))),
+    (req, res) => {
+      responder(res, { id: Number(req.params.id) });
+    },
+  );
+  app.use(manejarErrores);
+
   const ver = (persona: Persona, solicitud: NombreSolicitud | number): request.Test =>
     request(app)
-      .get(
-        `/api/temporal/solicitudes/${typeof solicitud === 'number' ? solicitud : solicitudes[solicitud]}`,
-      )
+      .get(`/solicitudes/${typeof solicitud === 'number' ? solicitud : solicitudes[solicitud]}`)
       .set('Authorization', tokens[persona]);
 
   // [persona, solicitud, status esperado, por que]
   const casos: [Persona, NombreSolicitud, number, string][] = [
     // Dueno
-    ['estudiante', 'paso1', 200, 'es el solicitante'],
+    ['estudiante', 'docPaso1', 200, 'es el solicitante'],
     ['estudiante', 'borrador', 200, 'su borrador'],
     ['estudiante', 'aprobada', 200, 'su solicitud cerrada'],
-    ['estudiante2', 'paso1', 403, 'solicitud ajena'],
+    ['estudiante2', 'docPaso1', 403, 'solicitud ajena'],
     ['estudiante', 'grupal', 403, 'integrante no es dueno'],
     ['estudiante2', 'grupal', 200, 'encabeza la grupal'],
 
-    // DOCENTE: solo sus alumnos y solo en su paso
-    ['docente', 'paso1', 200, 'paso DOCENTE y el solicitante es su alumno'],
-    ['docente2', 'paso1', 403, 'paso DOCENTE pero no es su alumno'],
-    ['docenteRetiro', 'paso1', 403, 'el alumno se retiro de su curso'],
-    ['docente', 'grupal', 200, 'un integrante es su alumno'],
-    ['docente2', 'grupal', 200, 'el solicitante es su alumno'],
+    // Paso DOCENTE: solo el docente responsable, y solo si hay un alumno suyo
+    ['docente', 'docPaso1', 200, 'responsable y el solicitante es su alumno'],
+    ['docente2', 'docPaso1', 403, 'otro docente: no es el responsable'],
+    ['docente', 'docNoAlumno', 403, 'es su alumno pero no es el responsable'],
+    ['docente2', 'docNoAlumno', 403, 'responsable pero el solicitante no es su alumno'],
+    ['docenteRetiro', 'docRetirado', 403, 'responsable pero el alumno se retiro'],
+    ['docente', 'grupal', 200, 'responsable y un integrante es su alumno'],
+    ['docente2', 'grupal', 403, 'el solicitante es su alumno pero no es el responsable'],
     ['docente', 'conAcompanante', 403, 'ser acompanante no hace alumno a nadie'],
-    ['docente2', 'conAcompanante', 200, 'el solicitante es su alumno'],
-    ['docente', 'paso2', 403, 'el paso actual es del TUTOR'],
     ['docente', 'borrador', 403, 'un borrador no se firma'],
+    ['docenteDirector', 'docPaso1', 403, 'tiene el rol DOCENTE pero no es el responsable'],
 
-    // TUTOR: solo lo que le toca firmar
-    ['tutor', 'paso2', 200, 'paso TUTOR'],
-    ['tutor', 'paso1', 403, 'paso DOCENTE'],
-    ['tutor', 'paso3', 403, 'paso DIRECTOR'],
+    // Paso TUTOR: solo el tutor responsable
+    ['tutor', 'tutPaso1', 200, 'tutor responsable en su paso'],
+    ['tutor2', 'tutPaso1', 403, 'otro tutor'],
+    ['tutorVencido', 'tutVencido', 403, 'responsable con el rol TUTOR vencido'],
+    ['tutor', 'tutPaso2', 403, 'el paso actual es del DIRECTOR'],
     ['tutor', 'observada', 403, 'observada: espera correccion, no firma'],
-    ['tutorVencido', 'paso2', 403, 'su rol TUTOR vencio'],
+    ['docente', 'tutPaso1', 403, 'paso TUTOR, tiene rol DOCENTE'],
 
-    // DIRECTOR
-    ['director', 'paso3', 200, 'paso DIRECTOR'],
-    ['director', 'paso1', 403, 'aun no llega a su paso'],
+    // DIRECTOR: cualquiera con el rol
+    ['director', 'tutPaso2', 200, 'paso DIRECTOR'],
+    ['docenteDirector', 'tutPaso2', 200, 'firma como DIRECTOR'],
+    ['director', 'tutPaso1', 403, 'aun no llega a su paso'],
     ['director', 'aprobada', 403, 'ya no esta en revision'],
-    ['docenteDirector', 'paso3', 200, 'firma como DIRECTOR'],
-    ['docenteDirector', 'paso1', 403, 'como DOCENTE no tiene alumnos ahi'],
 
     // Roles sin paso en la cadena
-    ['decano', 'paso3', 403, 'DECANO no esta en la cadena'],
-    ['secretaria', 'paso2', 403, 'SECRETARIA no esta en la cadena'],
-    ['promotor', 'paso1', 403, 'PROMOTOR no esta en la cadena'],
-    ['admin', 'paso1', 403, 'ADMIN no salta las reglas'],
+    ['decano', 'tutPaso2', 403, 'DECANO no esta en la cadena'],
+    ['secretaria', 'tutPaso1', 403, 'SECRETARIA no esta en la cadena'],
+    ['promotor', 'docPaso1', 403, 'PROMOTOR no esta en la cadena'],
+    ['admin', 'tutPaso1', 403, 'ADMIN no salta las reglas'],
   ];
 
   it.each(casos)('%s -> %s = %i (%s)', async (persona, solicitud, esperado) => {
@@ -263,15 +310,47 @@ describe('endpoint temporal GET /api/temporal/solicitudes/:id (dueno o aprobador
   });
 
   it('sin token da 401 y un id invalido da 400', async () => {
-    const sinToken = await request(app).get(`/api/temporal/solicitudes/${solicitudes.paso1}`);
-    expect(sinToken.status).toBe(401);
-    expect(
-      (
-        await request(app)
-          .get('/api/temporal/solicitudes/abc')
-          .set('Authorization', tokens.director)
-      ).status,
-    ).toBe(400);
+    expect((await request(app).get(`/solicitudes/${solicitudes.docPaso1}`)).status).toBe(401);
+    const invalido = await request(app)
+      .get('/solicitudes/abc')
+      .set('Authorization', tokens.director);
+    expect(invalido.status).toBe(400);
+  });
+});
+
+describe('docente responsable obligatorio al enviar (trigger)', () => {
+  const crear = (tipo: keyof typeof tipos, estado: EstadoSolicitud, codigo: string) =>
+    prisma.solicitud.create({
+      data: {
+        codigo,
+        tipoTramiteId: tipos[tipo],
+        solicitanteId: personas.estudiante.id,
+        estado,
+        pasoActual: estado === 'BORRADOR' ? null : 1,
+      },
+    });
+
+  it('rechaza enviar sin responsable si la cadena tiene paso TUTOR o DOCENTE', async () => {
+    await expect(crear('CON_TUTOR', 'ENVIADA', 'T-1')).rejects.toThrow(/docente responsable/);
+    await expect(crear('CON_DOCENTE', 'ENVIADA', 'T-2')).rejects.toThrow(/docente responsable/);
+  });
+
+  it('en BORRADOR es opcional, pero no se puede pasar a ENVIADA sin el', async () => {
+    const { id } = await crear('CON_TUTOR', 'BORRADOR', 'T-3');
+    await expect(
+      prisma.solicitud.update({ where: { id }, data: { estado: 'ENVIADA', pasoActual: 1 } }),
+    ).rejects.toThrow(/docente responsable/);
+
+    await prisma.solicitud.update({
+      where: { id },
+      data: { estado: 'ENVIADA', pasoActual: 1, docenteResponsableId: personas.tutor.id },
+    });
+  });
+
+  it('una cadena sin TUTOR ni DOCENTE no lo exige', async () => {
+    await expect(crear('SOLO_DIRECTOR', 'ENVIADA', 'T-4')).resolves.toMatchObject({
+      docenteResponsableId: null,
+    });
   });
 });
 
@@ -340,6 +419,6 @@ describe('exige y reglas de pertenencia sobre cursos y equipos', () => {
     ['secretaria', 200, 'por rol'],
     ['estudiante2', 403, 'ni dueno ni rol'],
   ])('permite(tieneRol, esDuenoDe) combina con OR: %s = %i (%s)', async (persona, esperado) => {
-    expect((await pedir(`/solicitudes/${solicitudes.paso1}`, persona)).status).toBe(esperado);
+    expect((await pedir(`/solicitudes/${solicitudes.docPaso1}`, persona)).status).toBe(esperado);
   });
 });

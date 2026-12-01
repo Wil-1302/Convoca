@@ -5,6 +5,9 @@ import { hashPassword, verificarPassword } from '../../lib/password.js';
 import { prisma, transaccion } from '../../lib/prisma.js';
 import {
   DURACION_REFRESH_MS,
+  VENTANA_GRACIA_MS,
+  cifrarSucesor,
+  descifrarSucesor,
   firmarAccessToken,
   generarRefreshToken,
   hashToken,
@@ -152,66 +155,116 @@ export async function iniciarSesion({
   };
 }
 
+/** La rotacion perdio la carrera contra otra peticion con el mismo token. */
+class RotacionConcurrente extends Error {}
+
+/**
+ * Ventana de gracia: si el token ya usado es el inmediatamente anterior (su sucesor
+ * sigue vigente y sin usar) y se uso hace menos de VENTANA_GRACIA_MS, devuelve el
+ * mismo par que ya se emitio. Cubre dos pestanas que renuevan a la vez o una respuesta
+ * que se perdio por la red.
+ */
+async function parDeGracia(
+  refreshToken: string,
+  registro: { usadoEn: Date | null; sucesorId: number | null; sucesorCifrado: string | null },
+): Promise<SesionEmitida | null> {
+  const { usadoEn, sucesorId, sucesorCifrado } = registro;
+  if (!usadoEn || sucesorId === null || sucesorCifrado === null) return null;
+  if (Date.now() - usadoEn.getTime() > VENTANA_GRACIA_MS) return null;
+
+  const sucesor = await prisma.tokenRefresh.findUnique({
+    where: { id: sucesorId },
+    select: { usadoEn: true, revocadoEn: true, expiraEn: true },
+  });
+  if (!sucesor || sucesor.usadoEn || sucesor.revocadoEn || sucesor.expiraEn <= new Date()) {
+    return null;
+  }
+  return descifrarSucesor(refreshToken, sucesorCifrado);
+}
+
+async function tratarComoReuso(registro: { usuarioId: number; familia: string }): Promise<never> {
+  await revocarFamilia(registro.familia);
+  await auditarSesion('REFRESH_REUTILIZADO', registro.usuarioId, { familia: registro.familia });
+  throw sesionInvalida();
+}
+
+const camposRegistro = {
+  id: true,
+  usuarioId: true,
+  familia: true,
+  expiraEn: true,
+  usadoEn: true,
+  revocadoEn: true,
+  sucesorId: true,
+  sucesorCifrado: true,
+  usuario: { select: { activo: true } },
+} as const;
+
 /**
  * Rota el refresh: el presentado queda usado y se emite otro de la misma familia.
- * Presentar uno ya usado significa que alguien mas lo tiene (o lo tuvo): se revoca
- * la familia completa, asi que tanto el atacante como el usuario legitimo deben
- * volver a iniciar sesion.
+ * Presentar uno ya usado (fuera de la ventana de gracia) significa que alguien mas lo
+ * tiene o lo tuvo: se revoca esa familia, asi que tanto el atacante como el usuario
+ * legitimo deben volver a iniciar sesion en ese dispositivo. Las demas sesiones siguen.
  */
 export async function renovarSesion(refreshToken: string | undefined): Promise<SesionEmitida> {
   if (!refreshToken) throw AppError.noAutenticado('No hay sesion para renovar');
+  const hash = hashToken(refreshToken);
 
   const registro = await prisma.tokenRefresh.findUnique({
-    where: { hash: hashToken(refreshToken) },
-    select: {
-      id: true,
-      usuarioId: true,
-      familia: true,
-      expiraEn: true,
-      usadoEn: true,
-      revocadoEn: true,
-      usuario: { select: { activo: true } },
-    },
+    where: { hash },
+    select: camposRegistro,
   });
   if (!registro || registro.revocadoEn) throw sesionInvalida();
 
   if (registro.usadoEn) {
-    await revocarFamilia(registro.familia);
-    await auditarSesion('REFRESH_REUTILIZADO', registro.usuarioId, { familia: registro.familia });
-    throw sesionInvalida();
+    return (await parDeGracia(refreshToken, registro)) ?? tratarComoReuso(registro);
   }
   if (registro.expiraEn <= new Date() || !registro.usuario.activo) {
     await revocarFamilia(registro.familia);
     throw sesionInvalida();
   }
 
-  const nuevo = generarRefreshToken();
-  const rotado = await transaccion(async (tx) => {
-    // Condicion en el WHERE: si dos peticiones usan el mismo token a la vez, solo
-    // una lo consume; la otra cuenta como reuso.
-    const { count } = await tx.tokenRefresh.updateMany({
-      where: { id: registro.id, usadoEn: null, revocadoEn: null },
-      data: { usadoEn: new Date() },
+  const par: SesionEmitida = {
+    accessToken: await firmarAccessToken(registro.usuarioId),
+    refreshToken: generarRefreshToken(),
+  };
+  try {
+    await transaccion(async (tx) => {
+      const sucesor = await tx.tokenRefresh.create({
+        data: {
+          usuarioId: registro.usuarioId,
+          familia: registro.familia,
+          hash: hashToken(par.refreshToken),
+          expiraEn: new Date(Date.now() + DURACION_REFRESH_MS),
+        },
+        select: { id: true },
+      });
+      // Condicion en el WHERE: si dos peticiones usan el mismo token a la vez, solo
+      // una lo consume. La otra deshace su sucesor y cae en la ventana de gracia.
+      const { count } = await tx.tokenRefresh.updateMany({
+        where: { id: registro.id, usadoEn: null, revocadoEn: null },
+        data: {
+          usadoEn: new Date(),
+          sucesorId: sucesor.id,
+          sucesorCifrado: cifrarSucesor(refreshToken, par),
+        },
+      });
+      if (count === 0) throw new RotacionConcurrente();
     });
-    if (count === 0) return false;
-    await tx.tokenRefresh.create({
-      data: {
-        usuarioId: registro.usuarioId,
-        familia: registro.familia,
-        hash: hashToken(nuevo),
-        expiraEn: new Date(Date.now() + DURACION_REFRESH_MS),
-      },
+  } catch (error) {
+    if (!(error instanceof RotacionConcurrente)) throw error;
+    const actual = await prisma.tokenRefresh.findUnique({
+      where: { hash },
+      select: camposRegistro,
     });
-    return true;
-  });
-
-  if (!rotado) {
-    await revocarFamilia(registro.familia);
-    await auditarSesion('REFRESH_REUTILIZADO', registro.usuarioId, { familia: registro.familia });
-    throw sesionInvalida();
+    if (actual && !actual.revocadoEn) {
+      const deGracia = await parDeGracia(refreshToken, actual);
+      if (deGracia) return deGracia;
+    }
+    return tratarComoReuso(registro);
   }
 
-  return { accessToken: await firmarAccessToken(registro.usuarioId), refreshToken: nuevo };
+  return par;
 }
 
 /** Idempotente: sin cookie, o con un token desconocido, no hace nada. */
@@ -242,9 +295,11 @@ export async function esDuenoDeSolicitud(usuarioId: number, solicitudId: number)
 }
 
 /**
- * Le toca firmar: la solicitud esta en revision (ENVIADA / EN_REVISION), el paso actual
- * de su cadena pide un rol que el usuario tiene vigente y, si ese rol es DOCENTE,
- * al menos un estudiante participante esta matriculado en un curso suyo.
+ * Le toca firmar: la solicitud esta en revision (ENVIADA / EN_REVISION) y el paso actual
+ * de su cadena pide un rol que el usuario tiene vigente. Ademas:
+ *   - paso TUTOR o DOCENTE: debe ser el docente responsable de la solicitud, no
+ *     cualquiera con el rol;
+ *   - paso DOCENTE: algun estudiante participante debe estar matriculado en un curso suyo.
  */
 export async function esAprobadorDeSolicitud(
   usuario: UsuarioAutenticado,
@@ -252,7 +307,7 @@ export async function esAprobadorDeSolicitud(
 ): Promise<boolean> {
   const solicitud = await prisma.solicitud.findUnique({
     where: { id: solicitudId },
-    select: { estado: true, pasoActual: true, tipoTramiteId: true },
+    select: { estado: true, pasoActual: true, tipoTramiteId: true, docenteResponsableId: true },
   });
   if (!solicitud || solicitud.pasoActual === null) return false;
   if (solicitud.estado !== 'ENVIADA' && solicitud.estado !== 'EN_REVISION') return false;
@@ -265,6 +320,9 @@ export async function esAprobadorDeSolicitud(
   });
   if (!paso || !usuario.roles.includes(paso.rolAprobador)) return false;
 
+  if (paso.rolAprobador === 'TUTOR' || paso.rolAprobador === 'DOCENTE') {
+    if (solicitud.docenteResponsableId !== usuario.id) return false;
+  }
   if (paso.rolAprobador === 'DOCENTE') {
     return esDocenteDeAlgunParticipante(usuario.id, solicitudId);
   }
@@ -286,6 +344,11 @@ async function esDocenteDeAlgunParticipante(
       },
     },
   });
+  return total > 0;
+}
+
+export async function esCreadorDeEvento(usuarioId: number, eventoId: number): Promise<boolean> {
+  const total = await prisma.evento.count({ where: { id: eventoId, creadoPorId: usuarioId } });
   return total > 0;
 }
 

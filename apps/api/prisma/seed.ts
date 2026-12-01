@@ -13,6 +13,7 @@ import {
   TipoEvento,
 } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/password.js';
+import { normalizarEtiqueta } from '../src/lib/texto.js';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
@@ -331,6 +332,8 @@ async function sembrarTramites(): Promise<void> {
 
 interface DefinicionUsuario {
   rol: RolUsuario;
+  /** Por defecto <rol>@convoca.test; los usuarios adicionales de un rol lo fijan. */
+  email?: string;
   nombres: string;
   apellidos: string;
   codigoAlumno?: string;
@@ -357,6 +360,14 @@ const USUARIOS: DefinicionUsuario[] = [
   },
   { rol: RolUsuario.DOCENTE, nombres: 'Jorge Luis', apellidos: 'Espinoza Rojas' },
   { rol: RolUsuario.TUTOR, nombres: 'Maria Elena', apellidos: 'Cardenas Soto' },
+  // Segundo tutor: no es docente responsable de ninguna solicitud sembrada, sirve para
+  // comprobar que un tutor solo firma las solicitudes donde es el responsable.
+  {
+    rol: RolUsuario.TUTOR,
+    email: 'tutor2@convoca.test',
+    nombres: 'Pedro Pablo',
+    apellidos: 'Huaringa Lazo',
+  },
   { rol: RolUsuario.DIRECTOR, nombres: 'Raul Antonio', apellidos: 'Meza Villanueva' },
   { rol: RolUsuario.DECANO, nombres: 'Victor Hugo', apellidos: 'Palacios Rios' },
   { rol: RolUsuario.SECRETARIA, nombres: 'Rosa Isabel', apellidos: 'Galarza Ponce' },
@@ -370,7 +381,7 @@ async function sembrarUsuarios(): Promise<Map<RolUsuario, number>> {
   const passwordHash = await hashPassword(PASSWORD_PRUEBAS);
 
   for (const { rol, ...persona } of USUARIOS) {
-    const email = emailDe(rol);
+    const email = persona.email ?? emailDe(rol);
     const datos = {
       nombres: persona.nombres,
       apellidos: persona.apellidos,
@@ -396,7 +407,8 @@ async function sembrarUsuarios(): Promise<Map<RolUsuario, number>> {
       create: { usuarioId: usuario.id, rol, vigenteDesde: INICIO_VIGENCIA },
       update: { vigenteHasta: null },
     });
-    ids.set(rol, usuario.id);
+    // El mapa por rol apunta al usuario principal de cada rol.
+    if (!persona.email) ids.set(rol, usuario.id);
   }
   console.log(`  usuarios: ${USUARIOS.length} (contrasena: ${PASSWORD_PRUEBAS})`);
   return ids;
@@ -495,6 +507,8 @@ async function sembrarCursos(usuarios: Map<RolUsuario, number>): Promise<void> {
 // 4. Eventos de ejemplo
 // ---------------------------------------------------------------------------
 
+// Los nombres se guardan normalizados (minuscula, sin tildes), igual que los que
+// crea la API (src/lib/texto.ts).
 const ETIQUETAS = [
   { nombre: 'Inteligencia Artificial', color: '#7c3aed' },
   { nombre: 'Mineria', color: '#b45309' },
@@ -505,12 +519,18 @@ const ETIQUETAS = [
 async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> {
   const etiquetas = new Map<string, number>();
   for (const etiqueta of ETIQUETAS) {
+    const nombre = normalizarEtiqueta(etiqueta.nombre);
+    // Semillas anteriores guardaban el nombre sin normalizar: se renombra en el lugar.
+    const anterior = await prisma.etiqueta.findUnique({ where: { nombre: etiqueta.nombre } });
+    if (anterior && anterior.nombre !== nombre) {
+      await prisma.etiqueta.update({ where: { id: anterior.id }, data: { nombre } });
+    }
     const { id } = await prisma.etiqueta.upsert({
-      where: { nombre: etiqueta.nombre },
-      create: etiqueta,
+      where: { nombre },
+      create: { nombre, color: etiqueta.color },
       update: { color: etiqueta.color },
     });
-    etiquetas.set(etiqueta.nombre, id);
+    etiquetas.set(nombre, id);
   }
 
   const promotorId = idDe(usuarios, RolUsuario.PROMOTOR);
@@ -575,7 +595,7 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       : await prisma.evento.create({ data: datos });
 
     for (const nombre of nombres) {
-      const etiquetaId = etiquetas.get(nombre);
+      const etiquetaId = etiquetas.get(normalizarEtiqueta(nombre));
       if (etiquetaId === undefined) throw new Error(`Etiqueta no sembrada: ${nombre}`);
       await prisma.eventoEtiqueta.upsert({
         where: { eventoId_etiquetaId: { eventoId: id, etiquetaId } },
@@ -587,6 +607,70 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
   console.log(
     `  eventos: ${eventos.length} (1 verificado, 1 pendiente), etiquetas: ${ETIQUETAS.length}`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Solicitudes de ejemplo (enviadas, esperando el primer paso)
+// ---------------------------------------------------------------------------
+
+async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<void> {
+  const estudianteId = idDe(usuarios, RolUsuario.ESTUDIANTE);
+  const hackaton = await prisma.evento.findFirstOrThrow({
+    where: { tipo: TipoEvento.HACKATON, fuenteId: null },
+    select: { id: true },
+  });
+
+  const solicitudes = [
+    {
+      // Cadena TUTOR -> DIRECTOR: firma primero la tutora responsable (tutor@), no tutor2@.
+      codigo: 'HACKATON-2026-000001',
+      tramite: 'HACKATON',
+      eventoId: hackaton.id,
+      docenteResponsableId: idDe(usuarios, RolUsuario.TUTOR),
+      datos: {
+        nombreEquipo: 'Los Andinos',
+        retoElegido: 'Trazabilidad del mineral',
+        requiereJustificacion: 'SI',
+      },
+    },
+    {
+      // Cadena DOCENTE: firma el docente responsable, que dicta clases al estudiante.
+      codigo: 'JUSTIFICACION-2026-000001',
+      tramite: 'JUSTIFICACION',
+      eventoId: null,
+      docenteResponsableId: idDe(usuarios, RolUsuario.DOCENTE),
+      // Sin el adjunto `sustento`: los archivos llegan con el modulo de documentos.
+      datos: {
+        motivo: 'SALUD',
+        fechaInicio: '2026-12-02',
+        fechaFin: '2026-12-02',
+        detalle: 'Cita medica programada',
+      },
+    },
+  ];
+
+  for (const { tramite, ...solicitud } of solicitudes) {
+    const tipo = await prisma.tipoTramite.findUniqueOrThrow({ where: { codigo: tramite } });
+    const datos = {
+      ...solicitud,
+      tipoTramiteId: tipo.id,
+      solicitanteId: estudianteId,
+      estado: 'ENVIADA' as const,
+      pasoActual: 1,
+      enviadaEn: new Date('2026-12-01T14:00:00Z'),
+    };
+    const { id } = await prisma.solicitud.upsert({
+      where: { codigo: solicitud.codigo },
+      create: datos,
+      update: datos,
+    });
+    await prisma.participante.upsert({
+      where: { solicitudId_usuarioId: { solicitudId: id, usuarioId: estudianteId } },
+      create: { solicitudId: id, usuarioId: estudianteId, rol: 'RESPONSABLE', confirmado: true },
+      update: { rol: 'RESPONSABLE', confirmado: true },
+    });
+  }
+  console.log(`  solicitudes: ${solicitudes.length} enviadas, en el paso 1`);
 }
 
 // ---------------------------------------------------------------------------
@@ -603,6 +687,7 @@ async function main(): Promise<void> {
   const usuarios = await sembrarUsuarios();
   await sembrarCursos(usuarios);
   await sembrarEventos(usuarios);
+  await sembrarSolicitudes(usuarios);
   console.log('Semilla completa.');
 }
 

@@ -35,28 +35,28 @@ trámite (ver `clases_afectadas`).
 
 ### Eventos y equipos
 
-| Tabla              | Qué guarda                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eventos`          | Hackatones, congresos, concursos, etc. Pasan por `BORRADOR → PENDIENTE → VERIFICADO` (o `RECHAZADO` / `ARCHIVADO`). Si vienen del agregador, `fuente_id` + `fuente_externa_ref` es único para no duplicar. |
-| `etiquetas`        | Catálogo de temas con color.                                                                                                                                                                               |
-| `evento_etiquetas` | Relación N a N entre eventos y etiquetas.                                                                                                                                                                  |
-| `inscripciones`    | Un estudiante se anota en un evento (opcionalmente dentro de un equipo).                                                                                                                                   |
-| `equipos`          | Equipos que se forman para un evento, con líder, cupo y si aceptan postulaciones.                                                                                                                          |
-| `equipo_miembros`  | Integrantes del equipo y su rol técnico.                                                                                                                                                                   |
-| `postulaciones`    | Pedido de un estudiante para unirse a un equipo abierto.                                                                                                                                                   |
-| `fuentes_externas` | Sitios que lee el agregador (`API`, `RSS`, `HTML`), con su configuración en JSON.                                                                                                                          |
+| Tabla              | Qué guarda                                                                                                                                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eventos`          | Hackatones, congresos, concursos, etc. Pasan por `BORRADOR → PENDIENTE → VERIFICADO` (o `RECHAZADO` / `ARCHIVADO`). Si vienen del agregador, `fuente_id` + `fuente_externa_ref` es único para no duplicar. Al rechazar se guarda `motivo_rechazo`. |
+| `etiquetas`        | Catálogo de temas con color.                                                                                                                                                                                                                       |
+| `evento_etiquetas` | Relación N a N entre eventos y etiquetas.                                                                                                                                                                                                          |
+| `inscripciones`    | Un estudiante se anota en un evento (opcionalmente dentro de un equipo).                                                                                                                                                                           |
+| `equipos`          | Equipos que se forman para un evento, con líder, cupo y si aceptan postulaciones.                                                                                                                                                                  |
+| `equipo_miembros`  | Integrantes del equipo y su rol técnico.                                                                                                                                                                                                           |
+| `postulaciones`    | Pedido de un estudiante para unirse a un equipo abierto.                                                                                                                                                                                           |
+| `fuentes_externas` | Sitios que lee el agregador (`API`, `RSS`, `HTML`), con su configuración en JSON.                                                                                                                                                                  |
 
 ### Trámites
 
-| Tabla              | Qué guarda                                                                                                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tipos_tramite`    | Catálogo de trámites: formulario (`esquema_campos`), si requiere evento, si es grupal, si admite monto y si genera constancia.                                                                 |
-| `pasos_aprobacion` | Cadena de aprobación de cada tipo: `orden` 1, 2, 3… y el rol que decide en cada paso.                                                                                                          |
-| `solicitudes`      | Una instancia de trámite. `datos` contiene las respuestas al formulario; `paso_actual` apunta a `pasos_aprobacion.orden`. Un evento con solicitudes no se puede borrar (`ON DELETE RESTRICT`). |
-| `participantes`    | Personas incluidas en la solicitud (siempre al menos el solicitante, como `RESPONSABLE`).                                                                                                      |
-| `aprobaciones`     | Cada decisión de un aprobador. **Solo inserción.**                                                                                                                                             |
-| `clases_afectadas` | Clases que cada participante pierde por el trámite, el docente a notificar y el estado de esa notificación. Indexada por `(docente_id, fecha)` para la bandeja del docente.                    |
-| `presupuestos`     | Bolsa por periodo para apoyos económicos: total y monto comprometido.                                                                                                                          |
+| Tabla              | Qué guarda                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tipos_tramite`    | Catálogo de trámites: formulario (`esquema_campos`), si requiere evento, si es grupal, si admite monto y si genera constancia.                                                                                                                                                                                                                                                          |
+| `pasos_aprobacion` | Cadena de aprobación de cada tipo: `orden` 1, 2, 3… y el rol que decide en cada paso.                                                                                                                                                                                                                                                                                                   |
+| `solicitudes`      | Una instancia de trámite. `datos` contiene las respuestas al formulario; `paso_actual` apunta a `pasos_aprobacion.orden`. Un evento con solicitudes no se puede borrar (`ON DELETE RESTRICT`). `docente_responsable_id` es quien firma los pasos TUTOR y DOCENTE: es opcional en `BORRADOR` y obligatorio desde el envío si la cadena tiene alguno de esos pasos (lo exige un trigger). |
+| `participantes`    | Personas incluidas en la solicitud (siempre al menos el solicitante, como `RESPONSABLE`).                                                                                                                                                                                                                                                                                               |
+| `aprobaciones`     | Cada decisión de un aprobador. **Solo inserción.**                                                                                                                                                                                                                                                                                                                                      |
+| `clases_afectadas` | Clases que cada participante pierde por el trámite, el docente a notificar y el estado de esa notificación. Indexada por `(docente_id, fecha)` para la bandeja del docente.                                                                                                                                                                                                             |
+| `presupuestos`     | Bolsa por periodo para apoyos económicos: total y monto comprometido.                                                                                                                                                                                                                                                                                                                   |
 
 ### Documentos y cierre
 
@@ -172,7 +172,15 @@ cookie `httpOnly`; en `tokens_refresh` se guarda solo su SHA-256. Cada login abr
 (una sesión). Cada uso del refresh lo marca como usado (`usado_en`) y emite otro de la misma
 familia. Si alguien presenta un refresh ya usado es señal de robo, y se revoca la familia entera
 (`revocado_en`): tanto el atacante como el usuario legítimo deben volver a iniciar sesión. Las
-demás sesiones del usuario siguen activas.
+demás sesiones del usuario siguen activas (es lo que recomienda OAuth: un problema de red en
+un equipo no cierra la sesión del celular).
+
+Ventana de gracia de 10 segundos: si llega de nuevo el refresh inmediatamente anterior (su
+sucesor todavía no se usó) dentro de los 10 s siguientes a su uso, se devuelve el mismo par que
+ya se había emitido en lugar de tratarlo como reuso. Esto cubre dos pestañas que renuevan a la
+vez y una respuesta que se perdió en la red. Para poder devolver ese par sin guardarlo en claro,
+`sucesor_cifrado` lo guarda cifrado con AES-256-GCM, con una clave derivada (HKDF) del token
+anterior: solo quien presenta ese token puede descifrarlo. Pasada la ventana es reuso.
 
 ## Datos semilla
 
@@ -190,8 +198,9 @@ demás sesiones del usuario siguen activas.
   | `APOYO_ECONOMICO` | sí     | no     | sí    | DIRECTOR → DECANO           |
   | `JUSTIFICACION`   | no     | no     | no    | DOCENTE                     |
 
-- **8 usuarios**, uno por rol: `<rol>@convoca.test` (por ejemplo `estudiante@convoca.test`), con
-  contraseña `Convoca2026!`. La semilla se niega a correr con `NODE_ENV=production`.
+- **9 usuarios**, uno por rol: `<rol>@convoca.test` (por ejemplo `estudiante@convoca.test`), más
+  un segundo tutor, `tutor2@convoca.test`, todos con contraseña `Convoca2026!`. La semilla se
+  niega a correr con `NODE_ENV=production`.
 - **3 cursos del ciclo VII, periodo 2026-II**, con el estudiante matriculado en los tres:
 
   | Día       | Hora        | Curso                             | Docente |
@@ -208,3 +217,8 @@ demás sesiones del usuario siguen activas.
     miércoles, SIS-702 del jueves y SIS-703 del viernes.
   - Congreso (PENDIENTE), lunes 14 a miércoles 16 de diciembre de 2026: afecta los dos bloques del
     lunes, SIS-702 del martes y SIS-701 del miércoles.
+- **4 etiquetas**, ya normalizadas (`inteligencia artificial`, `mineria`, …).
+- **2 solicitudes ENVIADAS** del estudiante, en el paso 1:
+  - `HACKATON-2026-000001` (hackatón), con `tutor@` como docente responsable. La firma
+    `tutor@`; `tutor2@` recibe 403.
+  - `JUSTIFICACION-2026-000001`, con `docente@` como docente responsable.

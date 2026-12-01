@@ -176,6 +176,7 @@ model Usuario {
   membresias             EquipoMiembro[]
   postulaciones          Postulacion[]
   solicitudes            Solicitud[]     @relation("SolicitudSolicitante")
+  solicitudesResponsable Solicitud[]     @relation("SolicitudDocenteResponsable")
   participaciones        Participante[]
   aprobaciones           Aprobacion[]
   clasesAfectadas        ClaseAfectada[] @relation("ClaseAfectadaEstudiante")
@@ -278,6 +279,7 @@ model Evento {
   requiereViaje     Boolean         @default(false) @map("requiere_viaje")
   estado            EstadoEvento    @default(BORRADOR)
   verificadoPorId   Int?            @map("verificado_por_id")
+  motivoRechazo     String?         @map("motivo_rechazo") @db.Text // obligatorio al rechazar
   fuenteId          Int?            @map("fuente_id") // null = creado a mano en Convoca
   fuenteExternaRef  String?         @map("fuente_externa_ref") @db.VarChar(200)
   creadoPorId       Int?            @map("creado_por_id") // null = importado por el agregador
@@ -451,34 +453,40 @@ model PasoAprobacion {
 }
 
 model Solicitud {
-  id              Int             @id @default(autoincrement())
-  codigo          String          @unique @db.VarChar(30) // legible: HACKATON-2026-000123
-  tipoTramiteId   Int             @map("tipo_tramite_id")
-  eventoId        Int?            @map("evento_id") // obligatorio si tipoTramite.requiereEvento
-  solicitanteId   Int             @map("solicitante_id")
+  id                   Int             @id @default(autoincrement())
+  codigo               String          @unique @db.VarChar(30) // legible: HACKATON-2026-000123
+  tipoTramiteId        Int             @map("tipo_tramite_id")
+  eventoId             Int?            @map("evento_id") // obligatorio si tipoTramite.requiereEvento
+  solicitanteId        Int             @map("solicitante_id")
+  // Docente que firma los pasos TUTOR y DOCENTE de la cadena. Opcional en borrador;
+  // obligatorio desde el envio si la cadena tiene alguno de esos pasos (trigger
+  // solicitudes_docente_responsable).
+  docenteResponsableId Int?            @map("docente_responsable_id")
   // Respuestas al formulario, validadas contra tipoTramite.esquemaCampos.
-  datos           Json            @default("{}")
-  estado          EstadoSolicitud @default(BORRADOR)
-  pasoActual      Int?            @map("paso_actual") @db.SmallInt // null mientras es BORRADOR
-  montoSolicitado Decimal?        @map("monto_solicitado") @db.Decimal(10, 2)
-  montoAprobado   Decimal?        @map("monto_aprobado") @db.Decimal(10, 2)
-  enviadaEn       DateTime?       @map("enviada_en")
-  cerradaEn       DateTime?       @map("cerrada_en")
-  creadaEn        DateTime        @default(now()) @map("creada_en")
-  actualizadaEn   DateTime        @updatedAt @map("actualizada_en")
+  datos                Json            @default("{}")
+  estado               EstadoSolicitud @default(BORRADOR)
+  pasoActual           Int?            @map("paso_actual") @db.SmallInt // null mientras es BORRADOR
+  montoSolicitado      Decimal?        @map("monto_solicitado") @db.Decimal(10, 2)
+  montoAprobado        Decimal?        @map("monto_aprobado") @db.Decimal(10, 2)
+  enviadaEn            DateTime?       @map("enviada_en")
+  cerradaEn            DateTime?       @map("cerrada_en")
+  creadaEn             DateTime        @default(now()) @map("creada_en")
+  actualizadaEn        DateTime        @updatedAt @map("actualizada_en")
 
-  tipoTramite     TipoTramite     @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
-  evento          Evento?         @relation(fields: [eventoId], references: [id], onDelete: Restrict)
-  solicitante     Usuario         @relation("SolicitudSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict)
-  participantes   Participante[]
-  aprobaciones    Aprobacion[]
-  clasesAfectadas ClaseAfectada[]
-  documentos      Documento[]
-  reporte         Reporte?
-  constancias     Constancia[]
+  tipoTramite        TipoTramite     @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
+  evento             Evento?         @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  solicitante        Usuario         @relation("SolicitudSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict)
+  docenteResponsable Usuario?        @relation("SolicitudDocenteResponsable", fields: [docenteResponsableId], references: [id], onDelete: Restrict)
+  participantes      Participante[]
+  aprobaciones       Aprobacion[]
+  clasesAfectadas    ClaseAfectada[]
+  documentos         Documento[]
+  reporte            Reporte?
+  constancias        Constancia[]
 
   @@index([estado])
   @@index([solicitanteId])
+  @@index([docenteResponsableId])
   @@index([tipoTramiteId])
   @@index([eventoId])
   @@map("solicitudes")
@@ -661,14 +669,19 @@ model Suscripcion {
 // No se audita (contiene material de sesion); login, logout y reuso se registran
 // en auditoria de forma explicita.
 model TokenRefresh {
-  id         Int       @id @default(autoincrement())
-  usuarioId  Int       @map("usuario_id")
-  familia    String    @db.Uuid
-  hash       String    @unique @db.Char(64) // SHA-256 en hex del token
-  expiraEn   DateTime  @map("expira_en")
-  usadoEn    DateTime? @map("usado_en") // rotado: ya no sirve
-  revocadoEn DateTime? @map("revocado_en") // logout o reuso detectado
-  creadoEn   DateTime  @default(now()) @map("creado_en")
+  id             Int       @id @default(autoincrement())
+  usuarioId      Int       @map("usuario_id")
+  familia        String    @db.Uuid
+  hash           String    @unique @db.Char(64) // SHA-256 en hex del token
+  expiraEn       DateTime  @map("expira_en")
+  usadoEn        DateTime? @map("usado_en") // rotado: ya no sirve
+  revocadoEn     DateTime? @map("revocado_en") // logout o reuso detectado
+  creadoEn       DateTime  @default(now()) @map("creado_en")
+  // Ventana de gracia: el token que reemplazo a este y el par (access + refresh)
+  // emitido, cifrado con una clave derivada de ESTE token. Solo quien presenta este
+  // token puede descifrarlo; la base sola no puede.
+  sucesorId      Int?      @map("sucesor_id") // tokens_refresh.id, sin FK
+  sucesorCifrado String?   @map("sucesor_cifrado")
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 

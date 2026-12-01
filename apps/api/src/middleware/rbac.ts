@@ -4,6 +4,7 @@ import { AppError } from '../lib/app-error.js';
 import type { UsuarioAutenticado } from '../modulos/auth/auth.schema.js';
 import {
   esAprobadorDeSolicitud,
+  esCreadorDeEvento,
   esDocenteDeCurso,
   esDuenoDeSolicitud,
   esMiembroDeEquipo,
@@ -16,10 +17,10 @@ import {
  *   permite(esDuenoDe(param('id')), esAprobadorDe(param('id')))
  *                                                    basta cumplir una de las reglas
  *
- * Alcance por rol (en las reglas de pertenencia):
- *   - DOCENTE: solo aprueba solicitudes de sus alumnos (matricula activa en un curso suyo).
- *   - TUTOR, DIRECTOR, DECANO...: solo las solicitudes cuyo paso actual pide su rol,
- *     es decir, las que les toca firmar.
+ * Alcance de esAprobadorDe: solo las solicitudes cuyo paso actual pide un rol que el
+ * usuario tiene vigente, es decir, las que le toca firmar. Ademas:
+ *   - TUTOR y DOCENTE: solo si es el docente responsable de la solicitud.
+ *   - DOCENTE: y algun participante es su alumno (matricula activa en un curso suyo).
  * Ningun rol, ni ADMIN, salta las reglas de forma implicita: si un rol debe pasar,
  * se agrega con tieneRol() en la lista de permite().
  */
@@ -82,6 +83,11 @@ export function esDuenoDe(solicitud: IdDe): Regla {
 /** Le toca firmar el paso actual de la solicitud (ver auth.service.ts). */
 export function esAprobadorDe(solicitud: IdDe): Regla {
   return (req, usuario) => esAprobadorDeSolicitud(usuario, solicitud(req));
+}
+
+/** Creo el evento. */
+export function esCreadorDe(evento: IdDe): Regla {
+  return (req, usuario) => esCreadorDeEvento(usuario.id, evento(req));
 }
 
 /** Dicta el curso. */

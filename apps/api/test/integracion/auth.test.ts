@@ -29,6 +29,14 @@ async function refreshInicial(email: string): Promise<string> {
   return refresh;
 }
 
+/** Simula que el token se uso hace 11 s, fuera de la ventana de gracia. */
+async function sacarDeLaVentanaDeGracia(refresh: string): Promise<void> {
+  await prisma.tokenRefresh.update({
+    where: { hash: hashToken(refresh) },
+    data: { usadoEn: new Date(Date.now() - 11_000) },
+  });
+}
+
 const refrescar = (refresh: string): request.Test =>
   request(app).post('/api/auth/refresh').set('Cookie', `${COOKIE_REFRESH}=${refresh}`);
 
@@ -221,7 +229,8 @@ describe('POST /api/auth/refresh', () => {
       COOKIE_REFRESH,
     );
 
-    // Alguien presenta el primero, que ya se uso.
+    // Alguien presenta el primero, que ya se uso. Aunque sea dentro de los 10 s no hay
+    // gracia: no es el inmediatamente anterior (su sucesor tambien se uso).
     const reuso = await refrescar(inicial);
     expect(reuso.status).toBe(401);
     expect(reuso.body.error.codigo).toBe('SESION_INVALIDA');
@@ -244,7 +253,8 @@ describe('POST /api/auth/refresh', () => {
     const sesionA = await refreshInicial(usuario.email);
     const sesionB = await refreshInicial(usuario.email);
     await refrescar(sesionA);
-    await refrescar(sesionA); // reuso en la sesion A
+    await sacarDeLaVentanaDeGracia(sesionA);
+    expect((await refrescar(sesionA)).status).toBe(401); // reuso en la sesion A
 
     expect((await refrescar(sesionB)).status).toBe(200);
   });
@@ -261,6 +271,76 @@ describe('POST /api/auth/refresh', () => {
       data: { expiraEn: new Date(Date.now() - 1000) },
     });
     expect((await refrescar(inicial)).status).toBe(401);
+  });
+});
+
+describe('ventana de gracia de 10 segundos', () => {
+  let usuario: { id: number; email: string };
+
+  beforeEach(async () => {
+    usuario = await crearUsuario(['ESTUDIANTE']);
+  });
+
+  it('el token inmediatamente anterior dentro de la ventana recibe el mismo par', async () => {
+    const inicial = await refreshInicial(usuario.email);
+    const primera = await refrescar(inicial);
+    const segunda = await refrescar(inicial); // p. ej. la respuesta anterior se perdio
+
+    expect(segunda.status).toBe(200);
+    expect(segunda.body.data.accessToken).toBe(primera.body.data.accessToken);
+    const refreshPrimera = cookieDe(primera.headers['set-cookie'], COOKIE_REFRESH);
+    expect(cookieDe(segunda.headers['set-cookie'], COOKIE_REFRESH)).toBe(refreshPrimera);
+
+    // No se emitio otro token ni se revoco nada, y la sesion sigue rotando.
+    const familia = await prisma.tokenRefresh.findMany({ where: { usuarioId: usuario.id } });
+    expect(familia).toHaveLength(2);
+    expect(familia.every((t) => t.revocadoEn === null)).toBe(true);
+    expect((await refrescar(refreshPrimera ?? '')).status).toBe(200);
+  });
+
+  it('dos peticiones simultaneas con el mismo token reciben el mismo par', async () => {
+    const inicial = await refreshInicial(usuario.email);
+    const [a, b] = await Promise.all([refrescar(inicial), refrescar(inicial)]);
+
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(a.body.data.accessToken).toBe(b.body.data.accessToken);
+    expect(cookieDe(a.headers['set-cookie'], COOKIE_REFRESH)).toBe(
+      cookieDe(b.headers['set-cookie'], COOKIE_REFRESH),
+    );
+    expect(await prisma.tokenRefresh.count({ where: { usuarioId: usuario.id } })).toBe(2);
+  });
+
+  it('pasada la ventana es reuso: 401 y se revoca la cadena', async () => {
+    const inicial = await refreshInicial(usuario.email);
+    const primera = await refrescar(inicial);
+    await sacarDeLaVentanaDeGracia(inicial);
+
+    const tardia = await refrescar(inicial);
+    expect(tardia.status).toBe(401);
+    expect(tardia.body.error.codigo).toBe('SESION_INVALIDA');
+
+    // El sucesor legitimo tambien quedo revocado.
+    const sucesor = cookieDe(primera.headers['set-cookie'], COOKIE_REFRESH) ?? '';
+    expect((await refrescar(sucesor)).status).toBe(401);
+    expect(
+      await prisma.auditoria.count({
+        where: { usuarioId: usuario.id, accion: 'REFRESH_REUTILIZADO' },
+      }),
+    ).toBe(1);
+  });
+
+  it('el par guardado esta cifrado: en la base no aparece ningun token en claro', async () => {
+    const inicial = await refreshInicial(usuario.email);
+    const primera = await refrescar(inicial);
+    const fila = await prisma.tokenRefresh.findUniqueOrThrow({
+      where: { hash: hashToken(inicial) },
+    });
+
+    expect(fila.sucesorCifrado).not.toBeNull();
+    expect(fila.sucesorCifrado).not.toContain(primera.body.data.accessToken as string);
+    expect(fila.sucesorCifrado).not.toContain(
+      cookieDe(primera.headers['set-cookie'], COOKIE_REFRESH),
+    );
   });
 });
 
