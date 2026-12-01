@@ -774,7 +774,9 @@ td a {
   background: white;
   border: 1px solid #e4e8e2;
   border-radius: 10px;
-  box-shadow: 0 0 0 100vmax #10232c66, 0 20px 80px #142a3744;
+  box-shadow:
+    0 0 0 100vmax #10232c66,
+    0 20px 80px #142a3744;
 }
 .solo-lectores {
   position: absolute;
@@ -873,8 +875,14 @@ td a {
     flex-direction: row;
     margin: 0;
   }
-  .nav-institucional span { display: none; }
-  .nav-institucional a { padding: 6px 8px; font-size: 10px; white-space: nowrap; }
+  .nav-institucional span {
+    display: none;
+  }
+  .nav-institucional a {
+    padding: 6px 8px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
   .salir {
     flex: 0 0 auto;
     width: auto;

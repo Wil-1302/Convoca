@@ -361,7 +361,7 @@ function Eventos({ soloInscritos }: { soloInscritos: boolean }) {
       <div className="titulo-pagina">
         <div>
           <p className="kicker">CARTELERA EIS</p>
-          <h1>{soloInscritos ? 'Mis inscripciones' : 'Eventos para ti'}</h1>
+          <h1>Eventos para ti</h1>
           <p>Convocatorias académicas verificadas para dar el siguiente paso.</p>
         </div>
       </div>
@@ -498,9 +498,7 @@ function Eventos({ soloInscritos }: { soloInscritos: boolean }) {
           Cargar más eventos
         </button>
       )}
-      {esDetalle && (
-        <DetalleEvento id={Number(window.location.pathname.split('/').pop())} />
-      )}
+      {esDetalle && <DetalleEvento id={Number(window.location.pathname.split('/').pop())} />}
     </>
   );
 }
@@ -544,7 +542,9 @@ function DetalleEvento({ id }: { id: number }) {
       .catch((e: unknown) => {
         setError(mensaje(e));
       });
-    return () => document.removeEventListener('keydown', cerrarConEscape);
+    return () => {
+      document.removeEventListener('keydown', cerrarConEscape);
+    };
   }, [id]);
   useEffect(() => {
     if (evento) cerrarRef.current?.focus();
@@ -552,7 +552,12 @@ function DetalleEvento({ id }: { id: number }) {
   if (error) return <Aviso texto={error} />;
   if (!evento) return <Cargando />;
   return (
-    <section className="modal-evento" role="dialog" aria-modal="true" aria-labelledby="titulo-evento">
+    <section
+      className="modal-evento"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-evento"
+    >
       <button
         ref={cerrarRef}
         className="cerrar-modal"
@@ -821,7 +826,9 @@ function ListaSolicitudes({ solicitudes }: { solicitudes: SolicitudResumen[] }) 
             <th scope="col">Estado</th>
             <th scope="col">Fecha</th>
             <th scope="col">Rol</th>
-            <th scope="col"><span className="solo-lectores">Acciones</span></th>
+            <th scope="col">
+              <span className="solo-lectores">Acciones</span>
+            </th>
           </tr>
         </thead>
         <tbody>

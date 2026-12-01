@@ -525,7 +525,7 @@ model Solicitud {
 // Ultimo numero usado por tipo de tramite y anio, para los codigos TIPO-ANIO-000001.
 // Se incrementa con INSERT ... ON CONFLICT DO UPDATE ... RETURNING, que bloquea la fila:
 // dos solicitudes simultaneas nunca reciben el mismo numero, y un numero no se reusa
-// aunque se borre la solicitud. Sin trigger de auditoria: es un contador, no un dato.
+// aunque se borre la solicitud.
 model CorrelativoSolicitud {
   tipoTramiteId Int @map("tipo_tramite_id")
   anio          Int @db.SmallInt

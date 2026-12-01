@@ -32,7 +32,9 @@ export function Marco({
     try {
       await alCerrar();
     } catch {
-      setErrorCerrar('No se pudo cerrar la sesión con el servidor. Comprueba tu conexión e inténtalo de nuevo.');
+      setErrorCerrar(
+        'No se pudo cerrar la sesión con el servidor. Comprueba tu conexión e inténtalo de nuevo.',
+      );
     }
   }
   return (
@@ -46,8 +48,12 @@ export function Marco({
           {rutas.map(([href, titulo]) => (
             <a
               key={href}
-              className={ruta === href || (href !== '/' && ruta.startsWith(`${href}/`)) ? 'nav-activo' : ''}
-              aria-current={ruta === href || (href !== '/' && ruta.startsWith(`${href}/`)) ? 'page' : undefined}
+              className={
+                ruta === href || (href !== '/' && ruta.startsWith(`${href}/`)) ? 'nav-activo' : ''
+              }
+              aria-current={
+                ruta === href || (href !== '/' && ruta.startsWith(`${href}/`)) ? 'page' : undefined
+              }
               href={href}
             >
               {titulo}
@@ -58,7 +64,12 @@ export function Marco({
           ) && (
             <div className="nav-institucional">
               <span>INSTITUCIONAL</span>
-              <a href="/institucional" aria-current={ruta === '/institucional' ? 'page' : undefined}>Bandeja de trabajo</a>
+              <a
+                href="/institucional"
+                aria-current={ruta === '/institucional' ? 'page' : undefined}
+              >
+                Bandeja de trabajo
+              </a>
             </div>
           )}
         </nav>
