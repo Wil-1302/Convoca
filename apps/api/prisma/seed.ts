@@ -3,8 +3,14 @@
  * el mismo estado (upsert por codigo / email / claves unicas).
  *
  * Uso: make seed   (o: cd apps/api && npx prisma db seed)
+ *
+ * Necesita PostgreSQL y MinIO (los adjuntos de ejemplo de las solicitudes se suben ahi).
+ * Los tests importan sembrarTramites() sin correr la semilla entera.
  */
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { Client as MinioClient } from 'minio';
 import {
   EstadoEvento,
   ModalidadEvento,
@@ -285,7 +291,7 @@ const TRAMITES: DefinicionTramite[] = [
   },
 ];
 
-async function sembrarTramites(): Promise<void> {
+export async function sembrarTramites(): Promise<void> {
   for (const { cadena, campos, ...tramite } of TRAMITES) {
     const datos = { ...tramite, esquemaCampos: campos, activo: true };
     const tipo = await prisma.tipoTramite.upsert({
@@ -598,7 +604,84 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
 // 5. Solicitudes de ejemplo (enviadas, esperando el primer paso)
 // ---------------------------------------------------------------------------
 
+/** PDF minimo de una pagina, para los adjuntos de ejemplo. */
+function pdfDeEjemplo(texto: string): Buffer {
+  const contenido = `BT /F1 16 Tf 72 760 Td (${texto}) Tj ET`;
+  return Buffer.from(
+    [
+      '%PDF-1.4',
+      '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj',
+      '2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj',
+      '3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R ' +
+        '/Resources <</Font <</F1 5 0 R>>>>>> endobj',
+      `4 0 obj <</Length ${contenido.length}>> stream`,
+      contenido,
+      'endstream endobj',
+      '5 0 obj <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>> endobj',
+      'trailer <</Root 1 0 R>>',
+      '%%EOF',
+      '',
+    ].join('\n'),
+  );
+}
+
+function clienteMinio(): { minio: MinioClient; bucket: string } {
+  const { MINIO_ENDPOINT, MINIO_PORT, MINIO_USE_SSL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY } =
+    process.env;
+  const bucket = process.env.MINIO_BUCKET;
+  if (!MINIO_ENDPOINT || !MINIO_PORT || !MINIO_ACCESS_KEY || !MINIO_SECRET_KEY || !bucket) {
+    throw new Error('Faltan las variables MINIO_* (la semilla sube adjuntos de ejemplo)');
+  }
+  return {
+    bucket,
+    minio: new MinioClient({
+      endPoint: MINIO_ENDPOINT,
+      port: Number(MINIO_PORT),
+      useSSL: MINIO_USE_SSL === 'true',
+      accessKey: MINIO_ACCESS_KEY,
+      secretKey: MINIO_SECRET_KEY,
+    }),
+  };
+}
+
+/**
+ * Sube un PDF de ejemplo y lo registra como documento ADJUNTO de la solicitud
+ * (idempotente: misma clave de objeto, misma fila). Devuelve el id del documento, que
+ * es lo que guarda el campo `archivo` en solicitudes.datos.
+ */
+async function adjuntarEjemplo(
+  almacen: { minio: MinioClient; bucket: string },
+  solicitud: { id: number; codigo: string },
+  clave: string,
+): Promise<number> {
+  const archivo = pdfDeEjemplo(`Documento de ejemplo: ${solicitud.codigo} / ${clave}`);
+  const archivoUrl = `semilla/${solicitud.codigo}/${clave}.pdf`;
+  await almacen.minio.putObject(almacen.bucket, archivoUrl, archivo, archivo.length, {
+    'Content-Type': 'application/pdf',
+  });
+  const hash = createHash('sha256').update(archivo).digest('hex');
+  const existente = await prisma.documento.findFirst({
+    where: { solicitudId: solicitud.id, archivoUrl },
+    select: { id: true },
+  });
+  if (existente) {
+    await prisma.documento.update({ where: { id: existente.id }, data: { hash } });
+    return existente.id;
+  }
+  const { id } = await prisma.documento.create({
+    data: { solicitudId: solicitud.id, tipo: 'ADJUNTO', archivoUrl, hash },
+    select: { id: true },
+  });
+  return id;
+}
+
+/**
+ * Solicitudes ENVIADAS, en el primer paso. Cada una debe ser alcanzable por la maquina
+ * de estados (test/integracion/semilla.test.ts lo comprueba): datos completos segun el
+ * formulario de su tipo, con sus adjuntos obligatorios, y docente responsable con rol.
+ */
 async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<void> {
+  const almacen = clienteMinio();
   const estudianteId = idDe(usuarios, RolUsuario.ESTUDIANTE);
   const hackaton = await prisma.evento.findFirstOrThrow({
     where: { tipo: TipoEvento.HACKATON, fuenteId: null },
@@ -615,8 +698,11 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       datos: {
         nombreEquipo: 'Los Andinos',
         retoElegido: 'Trazabilidad del mineral',
+        fechaSalida: '2026-12-08',
+        fechaRetorno: '2026-12-12',
         requiereJustificacion: 'SI',
       },
+      adjuntos: ['constanciaInscripcion'],
     },
     {
       // Cadena DOCENTE: firma el docente responsable, que dicta clases al estudiante.
@@ -624,19 +710,19 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       tramite: 'JUSTIFICACION',
       eventoId: null,
       docenteResponsableId: idDe(usuarios, RolUsuario.DOCENTE),
-      // Sin el adjunto `sustento`: los archivos llegan con el modulo de documentos.
       datos: {
         motivo: 'SALUD',
         fechaInicio: '2026-12-02',
         fechaFin: '2026-12-02',
         detalle: 'Cita medica programada',
       },
+      adjuntos: ['sustento'],
     },
   ];
 
-  for (const { tramite, ...solicitud } of solicitudes) {
+  for (const { tramite, adjuntos, ...solicitud } of solicitudes) {
     const tipo = await prisma.tipoTramite.findUniqueOrThrow({ where: { codigo: tramite } });
-    const datos = {
+    const fila = {
       ...solicitud,
       tipoTramiteId: tipo.id,
       solicitanteId: estudianteId,
@@ -646,16 +732,37 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
     };
     const { id } = await prisma.solicitud.upsert({
       where: { codigo: solicitud.codigo },
-      create: datos,
-      update: datos,
+      create: fila,
+      update: fila,
     });
     await prisma.participante.upsert({
       where: { solicitudId_usuarioId: { solicitudId: id, usuarioId: estudianteId } },
-      create: { solicitudId: id, usuarioId: estudianteId, rol: 'RESPONSABLE', confirmado: true },
-      update: { rol: 'RESPONSABLE', confirmado: true },
+      create: { solicitudId: id, usuarioId: estudianteId, rol: 'LIDER', confirmado: true },
+      update: { rol: 'LIDER', confirmado: true },
     });
+
+    // El adjunto necesita la solicitud creada; despues su id entra en los datos.
+    const archivos: Record<string, number> = {};
+    for (const clave of adjuntos) {
+      archivos[clave] = await adjuntarEjemplo(almacen, { id, codigo: solicitud.codigo }, clave);
+    }
+    await prisma.solicitud.update({
+      where: { id },
+      data: { datos: { ...solicitud.datos, ...archivos } },
+    });
+
+    // El codigo se escribio a mano: el contador de la API debe saber que ya se uso,
+    // o la primera solicitud real de ese tipo y anio chocaria con esta.
+    const [, anio, numero] = solicitud.codigo.split('-').slice(-3);
+    await prisma.$executeRaw`
+      INSERT INTO correlativos_solicitud (tipo_tramite_id, anio, ultimo)
+      VALUES (${tipo.id}, ${Number(anio)}, ${Number(numero)})
+      ON CONFLICT (tipo_tramite_id, anio)
+      DO UPDATE SET ultimo = GREATEST(correlativos_solicitud.ultimo, EXCLUDED.ultimo)`;
   }
-  console.log(`  solicitudes: ${solicitudes.length} enviadas, en el paso 1`);
+  console.log(
+    `  solicitudes: ${solicitudes.length} enviadas, en el paso 1, con adjuntos de ejemplo`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -701,11 +808,18 @@ async function main(): Promise<void> {
   console.log('Semilla completa.');
 }
 
-main()
-  .catch((error: unknown) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => {
-    void prisma.$disconnect();
-  });
+export async function desconectarSemilla(): Promise<void> {
+  await prisma.$disconnect();
+}
+
+// Solo corre si se ejecuta directamente (prisma db seed / tsx), no al importarlo.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .catch((error: unknown) => {
+      console.error(error);
+      process.exitCode = 1;
+    })
+    .finally(() => {
+      void prisma.$disconnect();
+    });
+}

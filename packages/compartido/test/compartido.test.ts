@@ -3,7 +3,8 @@ import {
   EstadoSolicitud,
   crearEventoSchema,
   normalizarEtiqueta,
-  validadorDeDatos,
+  construirEsquemaDatos,
+  esquemaCamposSchema,
   type Campo,
 } from '../src/index.js';
 
@@ -52,33 +53,106 @@ describe('crearEventoSchema', () => {
   });
 });
 
-describe('validadorDeDatos', () => {
-  const campos: Campo[] = [
-    {
-      clave: 'motivo',
-      etiqueta: 'Motivo',
-      tipo: 'seleccion',
-      obligatorio: true,
-      opciones: [{ valor: 'SALUD', etiqueta: 'Salud' }],
-    },
-    { clave: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: true },
-    { clave: 'detalle', etiqueta: 'Detalle', tipo: 'texto', obligatorio: false },
-    { clave: 'sustento', etiqueta: 'Sustento', tipo: 'archivo', obligatorio: false },
+describe('construirEsquemaDatos', () => {
+  const opciones = [
+    { valor: 'SALUD', etiqueta: 'Salud' },
+    { valor: 'OTRO', etiqueta: 'Otro' },
   ];
-  const validador = validadorDeDatos(campos);
+  // Un campo de cada tipo, obligatorio y opcional.
+  const campos: Campo[] = [
+    { clave: 'titulo', etiqueta: 'Titulo', tipo: 'texto', obligatorio: true },
+    { clave: 'nota', etiqueta: 'Nota', tipo: 'texto', obligatorio: false },
+    { clave: 'horas', etiqueta: 'Horas', tipo: 'numero', obligatorio: true },
+    { clave: 'creditos', etiqueta: 'Creditos', tipo: 'numero', obligatorio: false },
+    { clave: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: true },
+    { clave: 'hasta', etiqueta: 'Hasta', tipo: 'fecha', obligatorio: false },
+    { clave: 'motivo', etiqueta: 'Motivo', tipo: 'seleccion', obligatorio: true, opciones },
+    { clave: 'otro', etiqueta: 'Otro', tipo: 'seleccion', obligatorio: false, opciones },
+    { clave: 'acepta', etiqueta: 'Acepta', tipo: 'booleano', obligatorio: true },
+    { clave: 'viaja', etiqueta: 'Viaja', tipo: 'booleano', obligatorio: false },
+    { clave: 'carta', etiqueta: 'Carta', tipo: 'archivo', obligatorio: true },
+    { clave: 'anexo', etiqueta: 'Anexo', tipo: 'archivo', obligatorio: false },
+  ];
+  const completo = {
+    titulo: 'Hackaton',
+    nota: 'Con equipo',
+    horas: 12.5,
+    creditos: 0,
+    desde: '2027-03-01',
+    hasta: '2027-03-02',
+    motivo: 'SALUD',
+    otro: 'OTRO',
+    acepta: false,
+    viaja: true,
+    carta: 7,
+    anexo: 8,
+  };
+  const minimo: Record<string, unknown> = {
+    titulo: 'H',
+    horas: 1,
+    desde: '2027-03-01',
+    motivo: 'SALUD',
+    acepta: true,
+    carta: 7,
+  };
+  const esquema = construirEsquemaDatos(campos);
 
-  it('acepta respuestas completas y opcionales ausentes', () => {
-    expect(validador.safeParse({ motivo: 'SALUD', desde: '2027-01-01' }).success).toBe(true);
+  it('acepta todos los campos', () => {
+    expect(esquema.parse(completo)).toEqual(completo);
+  });
+
+  it('los opcionales pueden faltar, o venir como "" o null (cuentan como ausentes)', () => {
+    expect(esquema.parse(minimo)).toEqual(minimo);
+    expect(esquema.parse({ ...minimo, nota: '', creditos: null, viaja: null })).toEqual(minimo);
   });
 
   it.each([
-    ['falta un obligatorio', { motivo: 'SALUD' }],
-    ['opcion inexistente', { motivo: 'OTRA', desde: '2027-01-01' }],
-    ['fecha invalida', { motivo: 'SALUD', desde: 'ayer' }],
-    ['clave desconocida', { motivo: 'SALUD', desde: '2027-01-01', extra: 1 }],
-    ['texto vacio', { motivo: 'SALUD', desde: '2027-01-01', detalle: '   ' }],
-    ['archivo que no es un id', { motivo: 'SALUD', desde: '2027-01-01', sustento: 'x.pdf' }],
-  ])('rechaza: %s', (_caso, datos) => {
-    expect(validador.safeParse(datos).success).toBe(false);
+    ['texto', 'titulo'],
+    ['numero', 'horas'],
+    ['fecha', 'desde'],
+    ['seleccion', 'motivo'],
+    ['booleano', 'acepta'],
+    ['archivo', 'carta'],
+  ])('un %s obligatorio no puede faltar', (_tipo, clave) => {
+    const sinCampo = Object.fromEntries(Object.entries(minimo).filter(([k]) => k !== clave));
+    const resultado = esquema.safeParse(sinCampo);
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues[0]?.path).toEqual([clave]);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['texto vacio', { titulo: '   ' }],
+    ['texto que no es texto', { titulo: 5 }],
+    ['numero como texto', { horas: '12' }],
+    ['numero infinito', { horas: Number.POSITIVE_INFINITY }],
+    ['fecha con otro formato', { desde: '01/03/2027' }],
+    ['fecha imposible', { desde: '2027-02-30' }],
+    ['opcion que no existe', { motivo: 'VACACIONES' }],
+    ['booleano como texto', { acepta: 'si' }],
+    ['archivo que no es un id', { carta: 'carta.pdf' }],
+    ['archivo con id negativo', { carta: -1 }],
+    ['opcional con tipo incorrecto', { creditos: 'muchos' }],
+    ['clave que el formulario no tiene', { extra: 1 }],
+  ])('rechaza: %s', (_caso, cambio) => {
+    expect(esquema.safeParse({ ...minimo, ...cambio }).success).toBe(false);
+  });
+
+  it('en modo parcial (borrador) nada es obligatorio, pero los tipos se revisan', () => {
+    const parcial = construirEsquemaDatos(campos, { parcial: true });
+    expect(parcial.parse({})).toEqual({});
+    expect(parcial.parse({ titulo: 'Solo esto' })).toEqual({ titulo: 'Solo esto' });
+    expect(parcial.safeParse({ horas: 'doce' }).success).toBe(false);
+    expect(parcial.safeParse({ extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('esquemaCamposSchema', () => {
+  it('rechaza una seleccion sin opciones y claves repetidas', () => {
+    const texto = { clave: 'a', etiqueta: 'A', tipo: 'texto', obligatorio: true };
+    expect(esquemaCamposSchema.safeParse([texto]).success).toBe(true);
+    expect(esquemaCamposSchema.safeParse([texto, texto]).success).toBe(false);
+    expect(
+      esquemaCamposSchema.safeParse([{ ...texto, tipo: 'seleccion', opciones: [] }]).success,
+    ).toBe(false);
   });
 });

@@ -203,13 +203,15 @@ describe('auditoria automatica de escrituras', () => {
     expect(fila?.entidadId).toMatch(new RegExp(`^${usuario.id}:TUTOR:\\d{4}-\\d{2}-\\d{2}$`));
   });
 
-  it('todas las tablas del dominio tienen el trigger (salvo auditoria y tokens_refresh)', async () => {
+  it('todas las tablas del dominio tienen el trigger (salvo auditoria, tokens_refresh y correlativos)', async () => {
     const sinTrigger = await prisma.$queryRaw<{ tabla: string }[]>`
       SELECT c.relname AS tabla
       FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind = 'r'
-        AND c.relname NOT IN ('_prisma_migrations', 'auditoria', 'tokens_refresh')
+        AND c.relname NOT IN (
+          '_prisma_migrations', 'auditoria', 'tokens_refresh', 'correlativos_solicitud'
+        )
         AND NOT EXISTS (
           SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'auditoria_cambios'
         )`;

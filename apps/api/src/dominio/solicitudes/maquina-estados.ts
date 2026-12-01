@@ -18,7 +18,7 @@
  */
 import {
   EstadoSolicitud,
-  validadorDeDatos,
+  construirEsquemaDatos,
   type Campo,
   type RolUsuario,
 } from '@convoca/compartido';
@@ -134,7 +134,7 @@ function enviar(contexto: ContextoDe<'enviar'>): Situacion {
   const { tramite, datos, docenteResponsable, participantes, solicitaApoyo, montoSolicitado } =
     contexto;
 
-  const resultado = validadorDeDatos(tramite.esquemaCampos).safeParse(datos);
+  const resultado = construirEsquemaDatos(tramite.esquemaCampos).safeParse(datos);
   if (!resultado.success) {
     throw invalida(
       'DATOS_INVALIDOS',

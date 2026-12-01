@@ -5,6 +5,8 @@ import { limitarPeticiones } from './middleware/rateLimit.js';
 import { authRouter } from './modulos/auth/auth.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
+import { solicitudesRouter } from './modulos/solicitudes/solicitudes.routes.js';
+import { tiposTramiteRouter } from './modulos/tipos-tramite/tipos-tramite.routes.js';
 
 export interface OpcionesApp {
   /** Peticiones por minuto e IP. Los tests las suben para no chocar con el limite. */
@@ -39,6 +41,8 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/salud', saludRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/eventos', eventosRouter);
+  app.use('/api/tipos-tramite', tiposTramiteRouter);
+  app.use('/api/solicitudes', solicitudesRouter);
 
   // Siempre al final: 404 y traduccion de errores
   app.use(noEncontrado);

@@ -54,6 +54,8 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 
 ### Datos
 
+- Ninguna fila de la semilla puede estar en un estado al que la maquina de estados no la deja
+  llegar (lo comprueba `test/integracion/semilla.test.ts`).
 - Las tablas **`aprobaciones` y `auditoria` son solo de insercion**: nunca `update`, nunca `delete`.
   Una correccion es una fila nueva.
 - **Los tipos de tramite son datos, no codigo**: un tramite nuevo es una fila en la base mas una

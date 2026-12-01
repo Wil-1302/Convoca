@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { RolUsuario } from '@convoca/compartido';
 import { AppError } from '../../lib/app-error.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { hashPassword, verificarPassword } from '../../lib/password.js';
@@ -50,6 +51,11 @@ async function consultarRolesVigentes(usuarioId: number): Promise<RolVigente[]> 
   }));
 }
 
+/** Roles vigentes hoy de cualquier usuario (sin repetir). */
+export async function rolesVigentesDe(usuarioId: number): Promise<RolUsuario[]> {
+  return [...new Set((await consultarRolesVigentes(usuarioId)).map((r) => r.rol))];
+}
+
 /** Para middleware/auth.ts: el usuario debe existir, estar activo; solo roles vigentes. */
 export async function usuarioAutenticado(usuarioId: number): Promise<UsuarioAutenticado> {
   const usuario = await prisma.usuario.findUnique({
@@ -58,8 +64,7 @@ export async function usuarioAutenticado(usuarioId: number): Promise<UsuarioAute
   });
   if (!usuario?.activo) throw AppError.noAutenticado('La cuenta no existe o esta desactivada');
 
-  const roles = await consultarRolesVigentes(usuarioId);
-  return { id: usuarioId, roles: [...new Set(roles.map((r) => r.rol))] };
+  return { id: usuarioId, roles: await rolesVigentesDe(usuarioId) };
 }
 
 export async function obtenerPerfil(usuarioId: number): Promise<PerfilUsuario> {

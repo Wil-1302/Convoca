@@ -137,7 +137,7 @@ enum TipoFuente {
 }
 
 enum RolParticipante {
-  RESPONSABLE // quien encabeza la solicitud (normalmente el solicitante)
+  LIDER // quien encabeza la solicitud: el solicitante
   INTEGRANTE
   DOCENTE_ACOMPANANTE
 }
@@ -460,9 +460,10 @@ model TipoTramite {
   creadoEn         DateTime @default(now()) @map("creado_en")
   actualizadoEn    DateTime @updatedAt @map("actualizado_en")
 
-  pasos       PasoAprobacion[]
-  plantillas  Plantilla[]
-  solicitudes Solicitud[]
+  pasos        PasoAprobacion[]
+  plantillas   Plantilla[]
+  solicitudes  Solicitud[]
+  correlativos CorrelativoSolicitud[]
 
   @@map("tipos_tramite")
 }
@@ -521,7 +522,22 @@ model Solicitud {
   @@map("solicitudes")
 }
 
-// Todo tramite tiene al menos un participante (el solicitante, como RESPONSABLE),
+// Ultimo numero usado por tipo de tramite y anio, para los codigos TIPO-ANIO-000001.
+// Se incrementa con INSERT ... ON CONFLICT DO UPDATE ... RETURNING, que bloquea la fila:
+// dos solicitudes simultaneas nunca reciben el mismo numero, y un numero no se reusa
+// aunque se borre la solicitud. Sin trigger de auditoria: es un contador, no un dato.
+model CorrelativoSolicitud {
+  tipoTramiteId Int @map("tipo_tramite_id")
+  anio          Int @db.SmallInt
+  ultimo        Int
+
+  tipoTramite TipoTramite @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
+
+  @@id([tipoTramiteId, anio])
+  @@map("correlativos_solicitud")
+}
+
+// Todo tramite tiene al menos un participante (el solicitante, como LIDER),
 // aunque sea individual. Asi la logica de constancias, clases afectadas y
 // notificaciones es siempre la misma: "para cada participante...".
 model Participante {

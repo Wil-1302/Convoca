@@ -197,7 +197,7 @@ beforeAll(async () => {
         pasoActual: def.paso,
         participantes: {
           create: [
-            { usuarioId: solicitante.id, rol: 'RESPONSABLE', confirmado: true },
+            { usuarioId: solicitante.id, rol: 'LIDER', confirmado: true },
             ...(def.otros ?? []).map((o) => ({ usuarioId: personas[o.persona].id, rol: o.rol })),
           ],
         },

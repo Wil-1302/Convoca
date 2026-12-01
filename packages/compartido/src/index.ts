@@ -9,3 +9,4 @@ export * from './auth.js';
 export * from './eventos.js';
 export * from './tramites.js';
 export * from './avisos.js';
+export * from './solicitudes.js';

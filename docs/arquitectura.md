@@ -118,6 +118,9 @@ Modulos:
 - `auth`: `/api/auth/login`, `refresh`, `logout`, `yo`.
 - `eventos`: listado con filtros y paginado por cursor, ficha, alta, edicion,
   verificacion/rechazo, inscripcion y equipos (ver "Eventos" mas abajo).
+- `tipos-tramite`: catalogo de tramites activos con su formulario y su cadena.
+- `solicitudes`: crear, editar, borrar, listar las propias y gestionar participantes, todo en
+  BORRADOR (ver "Solicitudes" mas abajo). Enviar y aprobar llegan en la siguiente etapa.
 
 Ademas, `apps/agregador` importa convocatorias externas (ver "Agregador").
 
@@ -156,6 +159,40 @@ El modelo de datos y su semilla estan en [modelo-datos.md](modelo-datos.md).
   VERIFICADO con inscritos; ambos usan `avisoCambioLogistica` de `@convoca/compartido`.
 - Todo PATCH marca `editado_a_mano_en`: desde ese momento el agregador no vuelve a tocar el
   evento.
+
+## Solicitudes
+
+| Ruta                                                   | Que hace                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| `GET /api/tipos-tramite`, `/api/tipos-tramite/:codigo` | catalogo activo con `esquemaCampos` y pasos                 |
+| `POST /api/solicitudes`                                | crea en BORRADOR                                            |
+| `GET /api/solicitudes/mias`                            | las propias y donde participa; `estado`, `tipo`, cursor     |
+| `GET /api/solicitudes/:id`                             | detalle con tipo, evento, participantes, firmas, documentos |
+| `PATCH /api/solicitudes/:id`                           | solo en BORRADOR u OBSERVADA                                |
+| `DELETE /api/solicitudes/:id`                          | solo en BORRADOR                                            |
+| `POST`/`DELETE /api/solicitudes/:id/participantes`     | agregar o quitar integrantes y docentes acompanantes        |
+
+- **Formulario dinamico**: `construirEsquemaDatos(esquemaCampos)` (en `@convoca/compartido`)
+  arma en tiempo de ejecucion el esquema zod de `datos`. Soporta texto, numero, fecha,
+  seleccion, booleano y archivo (id de un documento de la misma solicitud), con obligatorio y
+  opciones; las claves desconocidas se rechazan. La web valida con el mismo esquema. En
+  BORRADOR se usa en modo `parcial` (nada es obligatorio, pero los tipos se revisan); al enviar,
+  completo.
+- **Codigo** `TIPO-ANIO-000001`, correlativo por tipo y anio (de Lima). Sale de
+  `correlativos_solicitud` con `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, que bloquea la
+  fila del contador: dos creaciones simultaneas nunca repiten numero y un numero no se reusa
+  aunque se borre la solicitud.
+- Si el tipo `requiereEvento`, `eventoId` es obligatorio; un evento vinculado debe estar
+  VERIFICADO. Si `permiteMonto`, el monto es opcional y, si viene, mayor que cero; si no lo
+  permite, se rechaza. Un docente responsable debe tener rol DOCENTE o TUTOR vigente.
+- El solicitante entra siempre como participante `LIDER` (tambien en tramites individuales,
+  que no admiten mas participantes) y no puede quitarse. Un integrante debe ser estudiante y un
+  docente acompanante, DOCENTE o TUTOR; nadie figura dos veces.
+- Permisos: el detalle lo ven el solicitante, los participantes, quien debe firmar el paso
+  actual y DIRECTOR; para el resto, 404. Editar, borrar y gestionar participantes es solo del
+  solicitante (403 si la ve pero no es suya) y solo en BORRADOR u OBSERVADA (409
+  `ESTADO_NO_EDITABLE`). Estos permisos los decide el servicio y no `rbac.ts`, porque deben
+  responder 404 y no 403.
 
 ## Agregador
 
