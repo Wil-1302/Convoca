@@ -294,12 +294,19 @@ export async function esDuenoDeSolicitud(usuarioId: number, solicitudId: number)
   return total > 0;
 }
 
+/** Roles con los que se puede ser docente responsable (y firmar sus pasos). */
+const ROLES_DOCENTE_RESPONSABLE = ['DOCENTE', 'TUTOR'] as const;
+
 /**
  * Le toca firmar: la solicitud esta en revision (ENVIADA / EN_REVISION) y el paso actual
- * de su cadena pide un rol que el usuario tiene vigente. Ademas:
- *   - paso TUTOR o DOCENTE: debe ser el docente responsable de la solicitud, no
- *     cualquiera con el rol;
- *   - paso DOCENTE: algun estudiante participante debe estar matriculado en un curso suyo.
+ * es suyo:
+ *   - paso TUTOR o DOCENTE: es el docente responsable de la solicitud y tiene vigente el
+ *     rol DOCENTE o TUTOR (el mismo requisito que se valida al enviar). No se exige que
+ *     los participantes sean sus alumnos: en una visita tecnica el responsable lleva
+ *     estudiantes de otros cursos. La excepcion sera la justificacion de inasistencia,
+ *     donde el docente saldra del curso de la clase perdida y no de una eleccion del
+ *     estudiante (se resolvera en el modulo de solicitudes).
+ *   - cualquier otro paso: tiene vigente el rol que el paso pide.
  */
 export async function esAprobadorDeSolicitud(
   usuario: UsuarioAutenticado,
@@ -318,33 +325,15 @@ export async function esAprobadorDeSolicitud(
     },
     select: { rolAprobador: true },
   });
-  if (!paso || !usuario.roles.includes(paso.rolAprobador)) return false;
+  if (!paso) return false;
 
   if (paso.rolAprobador === 'TUTOR' || paso.rolAprobador === 'DOCENTE') {
-    if (solicitud.docenteResponsableId !== usuario.id) return false;
+    return (
+      solicitud.docenteResponsableId === usuario.id &&
+      ROLES_DOCENTE_RESPONSABLE.some((rol) => usuario.roles.includes(rol))
+    );
   }
-  if (paso.rolAprobador === 'DOCENTE') {
-    return esDocenteDeAlgunParticipante(usuario.id, solicitudId);
-  }
-  return true;
-}
-
-async function esDocenteDeAlgunParticipante(
-  docenteId: number,
-  solicitudId: number,
-): Promise<boolean> {
-  const total = await prisma.matricula.count({
-    where: {
-      estado: 'ACTIVA',
-      curso: { docenteId },
-      usuario: {
-        participaciones: {
-          some: { solicitudId, rol: { in: ['RESPONSABLE', 'INTEGRANTE'] } },
-        },
-      },
-    },
-  });
-  return total > 0;
+  return usuario.roles.includes(paso.rolAprobador);
 }
 
 export async function esCreadorDeEvento(usuarioId: number, eventoId: number): Promise<boolean> {

@@ -24,7 +24,8 @@ import { crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
  * Dos tramites de prueba:
  *   CON_DOCENTE  paso 1 DOCENTE -> paso 2 DIRECTOR
  *   CON_TUTOR    paso 1 TUTOR   -> paso 2 DIRECTOR
- * Los pasos DOCENTE y TUTOR los firma solo el docente responsable de cada solicitud.
+ * Los pasos DOCENTE y TUTOR los firma solo el docente responsable de cada solicitud, con
+ * rol DOCENTE o TUTOR vigente; no hace falta que los participantes sean sus alumnos.
  *
  *   estudiante   matriculado (ACTIVA) en el curso de `docente`, RETIRADA del de `docenteRetiro`
  *   estudiante2  matriculado en el curso de `docente2`
@@ -54,6 +55,8 @@ type NombreSolicitud =
   | 'tutPaso1'
   | 'tutVencido'
   | 'tutPaso2'
+  | 'tutConDocente'
+  | 'docConTutor'
   | 'borrador'
   | 'aprobada'
   | 'observada';
@@ -97,7 +100,7 @@ beforeAll(async () => {
     docenteRetiro: ['DOCENTE'],
     tutor: ['TUTOR'],
     tutor2: ['TUTOR'],
-    tutorVencido: [{ rol: 'TUTOR', hasta: -1 }],
+    tutorVencido: ['TUTOR'], // se le vence el rol despues de crear su solicitud
     director: ['DIRECTOR'],
     decano: ['DECANO'],
     secretaria: ['SECRETARIA'],
@@ -171,6 +174,9 @@ beforeAll(async () => {
     tutPaso1: { tipo: 'CON_TUTOR', estado: 'EN_REVISION', paso: 1, responsable: 'tutor' },
     tutVencido: { tipo: 'CON_TUTOR', estado: 'ENVIADA', paso: 1, responsable: 'tutorVencido' },
     tutPaso2: { tipo: 'CON_TUTOR', estado: 'EN_REVISION', paso: 2, responsable: 'tutor' },
+    // Cruzados: el responsable solo necesita uno de los dos roles.
+    tutConDocente: { tipo: 'CON_TUTOR', estado: 'ENVIADA', paso: 1, responsable: 'docente' },
+    docConTutor: { tipo: 'CON_DOCENTE', estado: 'ENVIADA', paso: 1, responsable: 'tutor' },
     borrador: { tipo: 'CON_TUTOR', estado: 'BORRADOR', paso: null, responsable: null },
     aprobada: { tipo: 'CON_TUTOR', estado: 'APROBADA', paso: 2, responsable: 'tutor' },
     observada: { tipo: 'CON_TUTOR', estado: 'OBSERVADA', paso: 1, responsable: 'tutor' },
@@ -199,6 +205,12 @@ beforeAll(async () => {
     });
     solicitudes[nombre] = solicitud.id;
   }
+
+  // El rol de tutorVencido vence despues de que su solicitud ya se envio.
+  await prisma.rolAsignado.updateMany({
+    where: { usuarioId: personas.tutorVencido.id },
+    data: { vigenteHasta: new Date(Date.now() - 3 * 86_400_000) },
+  });
 
   const evento = await prisma.evento.create({
     data: {
@@ -260,25 +272,25 @@ describe('permite(esDuenoDe, esAprobadorDe) sobre solicitudes', () => {
     ['estudiante', 'grupal', 403, 'integrante no es dueno'],
     ['estudiante2', 'grupal', 200, 'encabeza la grupal'],
 
-    // Paso DOCENTE: solo el docente responsable, y solo si hay un alumno suyo
-    ['docente', 'docPaso1', 200, 'responsable y el solicitante es su alumno'],
+    // Pasos DOCENTE y TUTOR: solo el docente responsable
+    ['docente', 'docPaso1', 200, 'responsable'],
     ['docente2', 'docPaso1', 403, 'otro docente: no es el responsable'],
     ['docente', 'docNoAlumno', 403, 'es su alumno pero no es el responsable'],
-    ['docente2', 'docNoAlumno', 403, 'responsable pero el solicitante no es su alumno'],
-    ['docenteRetiro', 'docRetirado', 403, 'responsable pero el alumno se retiro'],
-    ['docente', 'grupal', 200, 'responsable y un integrante es su alumno'],
+    ['docente2', 'docNoAlumno', 200, 'responsable aunque el solicitante no sea su alumno'],
+    ['docenteRetiro', 'docRetirado', 200, 'responsable aunque el alumno se retiro'],
+    ['docente', 'grupal', 200, 'responsable de la grupal'],
     ['docente2', 'grupal', 403, 'el solicitante es su alumno pero no es el responsable'],
-    ['docente', 'conAcompanante', 403, 'ser acompanante no hace alumno a nadie'],
+    ['docente', 'conAcompanante', 200, 'responsable y acompanante (visita tecnica)'],
     ['docente', 'borrador', 403, 'un borrador no se firma'],
     ['docenteDirector', 'docPaso1', 403, 'tiene el rol DOCENTE pero no es el responsable'],
-
-    // Paso TUTOR: solo el tutor responsable
     ['tutor', 'tutPaso1', 200, 'tutor responsable en su paso'],
     ['tutor2', 'tutPaso1', 403, 'otro tutor'],
     ['tutorVencido', 'tutVencido', 403, 'responsable con el rol TUTOR vencido'],
     ['tutor', 'tutPaso2', 403, 'el paso actual es del DIRECTOR'],
     ['tutor', 'observada', 403, 'observada: espera correccion, no firma'],
-    ['docente', 'tutPaso1', 403, 'paso TUTOR, tiene rol DOCENTE'],
+    ['docente', 'tutPaso1', 403, 'paso TUTOR de otro responsable'],
+    ['docente', 'tutConDocente', 200, 'responsable con rol DOCENTE en un paso TUTOR'],
+    ['tutor', 'docConTutor', 200, 'responsable con rol TUTOR en un paso DOCENTE'],
 
     // DIRECTOR: cualquiera con el rol
     ['director', 'tutPaso2', 200, 'paso DIRECTOR'],
@@ -345,6 +357,32 @@ describe('docente responsable obligatorio al enviar (trigger)', () => {
       where: { id },
       data: { estado: 'ENVIADA', pasoActual: 1, docenteResponsableId: personas.tutor.id },
     });
+  });
+
+  it('al enviar, el responsable debe tener rol DOCENTE o TUTOR vigente', async () => {
+    const enviar = (codigo: string, responsable: Persona) =>
+      prisma.solicitud.create({
+        data: {
+          codigo,
+          tipoTramiteId: tipos.CON_TUTOR,
+          solicitanteId: personas.estudiante.id,
+          docenteResponsableId: personas[responsable].id,
+          estado: 'ENVIADA',
+          pasoActual: 1,
+        },
+      });
+    await expect(enviar('T-5', 'director')).rejects.toThrow(/no tiene rol DOCENTE o TUTOR/);
+    await expect(enviar('T-6', 'tutorVencido')).rejects.toThrow(/no tiene rol DOCENTE o TUTOR/);
+    await expect(enviar('T-7', 'docente')).resolves.toBeDefined(); // DOCENTE en cadena TUTOR
+  });
+
+  it('que el rol venza despues de enviar no bloquea el resto del tramite', async () => {
+    await expect(
+      prisma.solicitud.update({
+        where: { id: solicitudes.tutVencido },
+        data: { estado: 'EN_REVISION' },
+      }),
+    ).resolves.toBeDefined();
   });
 
   it('una cadena sin TUTOR ni DOCENTE no lo exige', async () => {

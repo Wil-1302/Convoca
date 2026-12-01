@@ -526,6 +526,28 @@ describe('reglas de negocio', () => {
       expect(res.body.error.codigo).toBe('INSCRIPCION_CERRADA');
     });
 
+    it('sin fecha de cierre, falla si el evento ya empezo aunque no haya terminado', async () => {
+      const id = await insertar({
+        inscripcionCierra: null,
+        fechaInicio: new Date(Date.now() - 3_600_000),
+        fechaFin: new Date(Date.now() + 86_400_000),
+      });
+      const res = await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante');
+      expect(res.status).toBe(409);
+      expect(res.body.error.codigo).toBe('INSCRIPCION_CERRADA');
+    });
+
+    it('sin fecha de cierre, funciona antes de que empiece', async () => {
+      const id = await insertar({
+        inscripcionCierra: null,
+        fechaInicio: new Date(Date.now() + 3_600_000),
+        fechaFin: new Date(Date.now() + 86_400_000),
+      });
+      expect((await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante')).status).toBe(
+        201,
+      );
+    });
+
     it('funciona con el cierre en el futuro', async () => {
       const id = await insertar({ inscripcionCierra: new Date(Date.now() + 60_000) });
       expect((await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante')).status).toBe(
@@ -636,41 +658,61 @@ describe('reglas de negocio', () => {
     });
   });
 
-  describe('6. un VERIFICADO editado en fecha o sede vuelve a PENDIENTE', () => {
-    it('cambiar la fecha lo devuelve a PENDIENTE y lo registra en auditoria', async () => {
+  describe('6. si DIRECTOR cambia fecha o sede de un VERIFICADO: auditoria y aviso', () => {
+    it('sigue VERIFICADO, deja la fila en auditoria y encola un aviso por inscrito', async () => {
       const id = await crearId('promotor');
+      await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante');
+      await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante2');
+      await pedir('delete', `/api/eventos/${id}/inscribirse`, 'estudiante2'); // cancelado
+
       const res = await pedir('patch', `/api/eventos/${id}`, 'director').send({
         fechaInicio: '2027-03-10T15:00:00Z',
-        sede: 'Auditorio',
+        sede: 'Auditorio', // mismo valor: no cuenta como cambio
       });
       expect(res.status).toBe(200);
-      expect(res.body.data).toMatchObject({ estado: 'PENDIENTE', verificadoPorId: null });
-
-      const aviso = await prisma.auditoria.findFirst({
-        where: { entidad: 'eventos', entidadId: String(id), accion: 'EVENTO_VUELVE_A_PENDIENTE' },
+      expect(res.body.data).toMatchObject({
+        estado: 'VERIFICADO',
+        verificadoPorId: personas.promotor.id,
       });
-      expect(aviso).toMatchObject({
+
+      const registro = await prisma.auditoria.findFirst({
+        where: { entidad: 'eventos', entidadId: String(id), accion: 'EVENTO_CAMBIO_LOGISTICA' },
+      });
+      expect(registro).toMatchObject({
         usuarioId: personas.director.id,
-        antes: { estado: 'VERIFICADO', fechaInicio: '2027-03-10T13:00:00.000Z' },
-        // sede se envio con el mismo valor: no cuenta como cambio.
+        antes: { fechaInicio: '2027-03-10T13:00:00.000Z' },
         despues: {
-          estado: 'PENDIENTE',
-          camposModificados: ['fechaInicio'],
           fechaInicio: '2027-03-10T15:00:00.000Z',
+          camposModificados: ['fechaInicio'],
+          inscritosAvisados: 1,
         },
       });
-    });
 
-    it('cambiar la sede tambien', async () => {
-      const id = await crearId('promotor');
-      const res = await pedir('patch', `/api/eventos/${id}`, 'director').send({
-        sede: 'Coliseo',
+      const avisos = await prisma.notificacion.findMany({ where: { enlace: `/eventos/${id}` } });
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0]).toMatchObject({
+        usuarioId: personas.estudiante.id,
+        canal: 'PUSH',
+        enviadaEn: null, // en cola
+        titulo: 'Cambio en "Hackaton de prueba"',
       });
-      expect(res.body.data.estado).toBe('PENDIENTE');
+      expect(avisos[0]?.cuerpo).toMatch(/Inicio: .*2027.* -> .*2027/);
     });
 
-    it('cambiar otro campo (o la sede por la misma) lo deja VERIFICADO y sin aviso', async () => {
+    it('cambiar la sede tambien avisa', async () => {
       const id = await crearId('promotor');
+      await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante');
+      await pedir('patch', `/api/eventos/${id}`, 'director').send({ sede: 'Coliseo' });
+
+      const aviso = await prisma.notificacion.findFirstOrThrow({
+        where: { enlace: `/eventos/${id}` },
+      });
+      expect(aviso.cuerpo).toContain('Sede: Auditorio -> Coliseo');
+    });
+
+    it('cambiar otro campo no deja registro ni avisos', async () => {
+      const id = await crearId('promotor');
+      await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante');
       const res = await pedir('patch', `/api/eventos/${id}`, 'director').send({
         titulo: 'Nuevo titulo',
         sede: 'Auditorio',
@@ -678,7 +720,18 @@ describe('reglas de negocio', () => {
       expect(res.body.data.estado).toBe('VERIFICADO');
       expect(
         await prisma.auditoria.count({
-          where: { entidadId: String(id), accion: 'EVENTO_VUELVE_A_PENDIENTE' },
+          where: { entidadId: String(id), accion: 'EVENTO_CAMBIO_LOGISTICA' },
+        }),
+      ).toBe(0);
+      expect(await prisma.notificacion.count({ where: { enlace: `/eventos/${id}` } })).toBe(0);
+    });
+
+    it('en un evento PENDIENTE no hay aviso (aun no tiene inscritos)', async () => {
+      const id = await crearId('estudiante');
+      await pedir('patch', `/api/eventos/${id}`, 'estudiante').send({ sede: 'Otra' });
+      expect(
+        await prisma.auditoria.count({
+          where: { entidadId: String(id), accion: 'EVENTO_CAMBIO_LOGISTICA' },
         }),
       ).toBe(0);
     });

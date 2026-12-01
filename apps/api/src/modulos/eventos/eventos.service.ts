@@ -43,7 +43,7 @@ function puedeVer(evento: { estado: string; creadoPorId: number | null }, usuari
 async function exigirVisible(id: number, usuario: Usuario) {
   const evento = await prisma.evento.findUnique({
     where: { id },
-    select: { estado: true, creadoPorId: true, inscripcionCierra: true, fechaFin: true },
+    select: { estado: true, creadoPorId: true, inscripcionCierra: true, fechaInicio: true },
   });
   if (!evento || !puedeVer(evento, usuario)) throw AppError.noEncontrado('Evento no encontrado');
   return evento;
@@ -320,14 +320,16 @@ export async function crearEvento(
   return obtenerFicha(id, usuario);
 }
 
-/** Cambiar alguno de estos en un evento VERIFICADO lo devuelve a PENDIENTE. */
-const CAMPOS_REVERIFICACION = [
-  'fechaInicio',
-  'fechaFin',
-  'inscripcionCierra',
-  'sede',
-  'ciudad',
-] as const;
+/** Lo que un inscrito necesita saber si cambia: cuando y donde. */
+const CAMPOS_LOGISTICA = {
+  fechaInicio: 'Inicio',
+  fechaFin: 'Fin',
+  inscripcionCierra: 'Cierre de inscripciones',
+  sede: 'Sede',
+  ciudad: 'Ciudad',
+} as const;
+type CampoLogistica = keyof typeof CAMPOS_LOGISTICA;
+const NOMBRES_LOGISTICA = Object.keys(CAMPOS_LOGISTICA) as CampoLogistica[];
 
 type ValorCampo = Date | string | null | undefined;
 
@@ -339,10 +341,21 @@ function mismoValor(a: ValorCampo, b: ValorCampo): boolean {
 const aJson = (valor: ValorCampo): string | null =>
   valor instanceof Date ? valor.toISOString() : (valor ?? null);
 
+const formatoFecha = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima',
+  dateStyle: 'long',
+  timeStyle: 'short',
+});
+
+const legible = (valor: ValorCampo): string =>
+  valor instanceof Date ? formatoFecha.format(valor) : (valor ?? 'sin definir');
+
 /**
- * El creador edita solo mientras el evento esta PENDIENTE; DIRECTOR edita siempre.
- * Si un evento VERIFICADO cambia de fecha o sede vuelve a PENDIENTE (hay que
- * verificarlo de nuevo) y queda una fila EVENTO_VUELVE_A_PENDIENTE en auditoria.
+ * El creador edita solo mientras el evento esta PENDIENTE; DIRECTOR edita siempre y el
+ * evento conserva su estado. Si en un evento VERIFICADO cambia la fecha o el lugar,
+ * queda una fila EVENTO_CAMBIO_LOGISTICA en auditoria y se encola un aviso para cada
+ * inscrito (fila en notificaciones con enviadaEn nulo; el envio lo hara el modulo de
+ * notificaciones).
  */
 export async function editarEvento(
   id: number,
@@ -395,26 +408,43 @@ export async function editarEvento(
       },
     });
 
-    if (vuelveAPendiente) {
-      await tx.auditoria.create({
-        data: {
-          usuarioId: usuario.id,
-          accion: 'EVENTO_VUELVE_A_PENDIENTE',
-          entidad: 'eventos',
-          entidadId: String(id),
-          antes: {
-            estado: actual.estado,
-            ...Object.fromEntries(sensibles.map((c) => [c, aJson(actual[c])])),
-          },
-          despues: {
-            estado: 'PENDIENTE',
-            camposModificados: sensibles,
-            ...Object.fromEntries(sensibles.map((c) => [c, aJson(campos[c])])),
-          },
-          ip: obtenerContexto()?.ip ?? null,
+    const cambiados = NOMBRES_LOGISTICA.filter(
+      (campo) => campos[campo] !== undefined && !mismoValor(campos[campo], actual[campo]),
+    );
+    if (actual.estado !== 'VERIFICADO' || cambiados.length === 0) return;
+
+    const inscritos = await tx.inscripcion.findMany({
+      where: { eventoId: id, estado: { not: 'CANCELADA' } },
+      select: { usuarioId: true },
+    });
+    const detalle = cambiados
+      .map((c) => `${CAMPOS_LOGISTICA[c]}: ${legible(actual[c])} -> ${legible(campos[c])}`)
+      .join('\n');
+    await tx.notificacion.createMany({
+      data: inscritos.map(({ usuarioId }) => ({
+        usuarioId,
+        canal: 'PUSH' as const,
+        titulo: `Cambio en "${actual.titulo}"`.slice(0, 200),
+        cuerpo: `El evento en el que estas inscrito cambio:\n${detalle}`,
+        enlace: `/eventos/${id}`,
+      })),
+    });
+
+    await tx.auditoria.create({
+      data: {
+        usuarioId: usuario.id,
+        accion: 'EVENTO_CAMBIO_LOGISTICA',
+        entidad: 'eventos',
+        entidadId: String(id),
+        antes: Object.fromEntries(cambiados.map((c) => [c, aJson(actual[c])])),
+        despues: {
+          ...Object.fromEntries(cambiados.map((c) => [c, aJson(campos[c])])),
+          camposModificados: cambiados,
+          inscritosAvisados: inscritos.length,
         },
-      });
-    }
+        ip: obtenerContexto()?.ip ?? null,
+      },
+    });
   });
   return obtenerFicha(id, usuario);
 }
@@ -477,8 +507,8 @@ export async function inscribirse(
       'Solo puedes inscribirte en eventos verificados',
     );
   }
-  // Sin fecha de cierre, se puede hasta que el evento termina.
-  const cierre = evento.inscripcionCierra ?? evento.fechaFin;
+  // Sin fecha de cierre, se puede hasta que el evento empieza.
+  const cierre = evento.inscripcionCierra ?? evento.fechaInicio;
   if (cierre <= new Date()) {
     throw new AppError(409, 'INSCRIPCION_CERRADA', 'Las inscripciones de este evento ya cerraron');
   }
