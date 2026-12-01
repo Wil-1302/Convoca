@@ -17,6 +17,8 @@ export const esquemaEnv = z.object({
   MINIO_ACCESS_KEY: z.string().min(1),
   MINIO_SECRET_KEY: z.string().min(8),
   MINIO_BUCKET: z.string().min(3),
+  // Firma HS256 de los access tokens. Generar con: openssl rand -base64 48
+  JWT_SECRET: z.string().min(32, 'debe tener al menos 32 caracteres'),
 });
 
 export type Env = z.infer<typeof esquemaEnv>;

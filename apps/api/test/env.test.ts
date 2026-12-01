@@ -12,6 +12,7 @@ const valido = {
   MINIO_ACCESS_KEY: 'clave',
   MINIO_SECRET_KEY: 'secreto-largo',
   MINIO_BUCKET: 'convoca',
+  JWT_SECRET: 'x'.repeat(32),
 };
 
 describe('parsearEnv', () => {
@@ -26,6 +27,10 @@ describe('parsearEnv', () => {
       const incompleto = Object.fromEntries(Object.entries(valido).filter(([k]) => k !== clave));
       expect(() => parsearEnv(incompleto), clave).toThrow(EnvInvalidoError);
     }
+  });
+
+  it('rechaza un JWT_SECRET corto', () => {
+    expect(() => parsearEnv({ ...valido, JWT_SECRET: 'corto' })).toThrow(EnvInvalidoError);
   });
 
   it('rechaza una URL de base de datos que no es postgres', () => {

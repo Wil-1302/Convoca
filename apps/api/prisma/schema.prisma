@@ -184,6 +184,7 @@ model Usuario {
   notificaciones         Notificacion[]
   suscripciones          Suscripcion[]
   auditoria              Auditoria[]
+  tokensRefresh          TokenRefresh[]
 
   @@map("usuarios")
 }
@@ -651,6 +652,29 @@ model Suscripcion {
   @@unique([usuarioId, tipo, valor, canal])
   @@index([tipo, valor])
   @@map("suscripciones")
+}
+
+// Refresh tokens de sesion. Nunca se guarda el token, solo su SHA-256.
+// Cada uso rota el token: la fila usada se marca (usadoEn) y se crea otra de la
+// misma familia. Presentar un token ya usado indica robo: se revoca la familia
+// entera (revocadoEn). Una familia es una sesion iniciada con un login.
+// No se audita (contiene material de sesion); login, logout y reuso se registran
+// en auditoria de forma explicita.
+model TokenRefresh {
+  id         Int       @id @default(autoincrement())
+  usuarioId  Int       @map("usuario_id")
+  familia    String    @db.Uuid
+  hash       String    @unique @db.Char(64) // SHA-256 en hex del token
+  expiraEn   DateTime  @map("expira_en")
+  usadoEn    DateTime? @map("usado_en") // rotado: ya no sirve
+  revocadoEn DateTime? @map("revocado_en") // logout o reuso detectado
+  creadoEn   DateTime  @default(now()) @map("creado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([familia])
+  @@map("tokens_refresh")
 }
 
 // SOLO INSERCION: nunca UPDATE, nunca DELETE. Por eso no tiene actualizadoEn.
