@@ -14,6 +14,7 @@ const tokens = {} as Record<Persona, string>;
 const tipos = new Map<string, TipoTramitePublico>();
 let eventoVerificado = 0;
 let eventoPendiente = 0;
+let congresoVerificado = 0;
 const ANIO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric' }).format(
   new Date(),
 );
@@ -40,7 +41,10 @@ function cuerpoPara(codigo: string, cambios: Record<string, unknown> = {}) {
   if (!tipo) throw new Error(`Tipo no sembrado: ${codigo}`);
   return {
     tipo: codigo,
-    ...(tipo.requiereEvento ? { eventoId: eventoVerificado } : {}),
+    // Un evento de un tipo al que el tramite aplica (tipos_tramite.tipos_evento).
+    ...(tipo.requiereEvento
+      ? { eventoId: tipo.tiposEvento.includes('HACKATON') ? eventoVerificado : congresoVerificado }
+      : {}),
     ...(tipo.permiteMonto ? { montoSolicitado: 850.5 } : {}),
     docenteResponsableId: personas.tutor.id,
     datos: datosDeEjemplo(tipo.esquemaCampos),
@@ -82,11 +86,11 @@ beforeAll(async () => {
     tokens[nombre] = await tokenPara(personas[nombre]);
   }
 
-  const evento = (estado: 'VERIFICADO' | 'PENDIENTE') =>
+  const evento = (estado: 'VERIFICADO' | 'PENDIENTE', tipo: 'HACKATON' | 'CONGRESO' = 'HACKATON') =>
     prisma.evento.create({
       data: {
-        titulo: `Hackaton ${estado}`,
-        tipo: 'HACKATON',
+        titulo: `${tipo === 'HACKATON' ? 'Hackaton' : 'Congreso'} ${estado}`,
+        tipo,
         descripcion: '-',
         organizador: '-',
         modalidad: 'VIRTUAL',
@@ -97,6 +101,7 @@ beforeAll(async () => {
     });
   eventoVerificado = (await evento('VERIFICADO')).id;
   eventoPendiente = (await evento('PENDIENTE')).id;
+  congresoVerificado = (await evento('VERIFICADO', 'CONGRESO')).id;
 
   const catalogo = await pedir('get', '/api/tipos-tramite', 'estudiante');
   for (const tipo of catalogo.body.data as TipoTramitePublico[]) tipos.set(tipo.codigo, tipo);

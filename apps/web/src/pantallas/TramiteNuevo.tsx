@@ -12,7 +12,7 @@ import { Cascada, ElementoCascada } from '../ui/Cascada';
 
 /**
  * Nuevo tramite: eliges el tipo y se crea el borrador, que se abre en /tramites/:id para
- * llenarlo. Desde "Pedir permiso" llega con ?tipo=...&evento=...: si ya hay un borrador de
+ * llenarlo. Desde "Hacer un trámite" en un evento llega con ?tipo=...&evento=...: si ya hay un borrador de
  * ese tipo para ese evento, se retoma en vez de crear otro.
  */
 export function TramiteNuevo() {

@@ -225,7 +225,11 @@ export function FormularioDinamico({ detalle }: { detalle: DetalleSolicitud }) {
     }
   }
 
-  const eventosDisponibles = eventos.data?.pages.flatMap((p) => p.eventos) ?? [];
+  // Solo los eventos de los tipos desde los que se pide este tramite (dato del tipo).
+  const eventosDisponibles = (eventos.data?.pages.flatMap((p) => p.eventos) ?? []).filter((e) =>
+    detalle.tipo.tiposEvento.includes(e.tipo),
+  );
+  const pideEvento = detalle.tipo.requiereEvento || detalle.tipo.tiposEvento.length > 0;
   const errorDe = (ruta: string): string | undefined => {
     const [, clave] = ruta.split('.');
     if (clave !== undefined) return errores.datos?.[clave]?.message;
@@ -242,16 +246,16 @@ export function FormularioDinamico({ detalle }: { detalle: DetalleSolicitud }) {
       className="flex flex-col gap-6"
     >
       {/* Lo que gobierna el tramite: evento, docente, fechas y monto (columnas). */}
-      {(detalle.tipo.requiereEvento ||
+      {(pideEvento ||
         pideDocente(detalle) ||
         detalle.tipo.pideFechas ||
         detalle.tipo.permiteMonto) && (
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-3 font-titulo text-[18px] font-semibold">Lo básico</legend>
-          {detalle.tipo.requiereEvento && (
+          {pideEvento && (
             <Campo
               etiqueta="Evento"
-              obligatorio
+              obligatorio={detalle.tipo.requiereEvento}
               error={errorDe('eventoId')}
               guardado={guardados.has('eventoId')}
             >
@@ -262,7 +266,9 @@ export function FormularioDinamico({ detalle }: { detalle: DetalleSolicitud }) {
                   invalido={invalido}
                   {...conGuardado('eventoId', true)}
                 >
-                  <option value="">Elige el evento</option>
+                  <option value="">
+                    {detalle.tipo.requiereEvento ? 'Elige el evento' : 'Ninguno'}
+                  </option>
                   {/* Lo guardado va primero y fijo: si su <option> se quitara y volviera al
                       cargar la lista, el select perderia la seleccion. */}
                   {detalle.evento && (

@@ -15,6 +15,7 @@ export const selectTipoTramite = {
   esGrupal: true,
   permiteMonto: true,
   generaConstancia: true,
+  tiposEvento: true,
   pasos: {
     orderBy: { orden: 'asc' },
     select: { orden: true, rolAprobador: true, obligatorio: true, diasLimite: true },

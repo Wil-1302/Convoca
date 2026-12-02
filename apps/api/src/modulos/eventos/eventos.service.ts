@@ -243,6 +243,17 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     },
   });
   if (!evento || !puedeVer(evento, usuario)) throw AppError.noEncontrado('Evento no encontrado');
+  // Los tramites que se piden desde un evento de este tipo: son datos de tipos_tramite.
+  // Primero los mas propios de este tipo de evento (aplican a menos tipos), luego por nombre.
+  const tramites = (
+    await prisma.tipoTramite.findMany({
+      where: { activo: true, tiposEvento: { has: evento.tipo } },
+      orderBy: { nombre: 'asc' },
+      select: { codigo: true, nombre: true, descripcion: true, tiposEvento: true },
+    })
+  )
+    .sort((a, b) => a.tiposEvento.length - b.tiposEvento.length)
+    .map(({ tiposEvento: _tipos, ...tramite }) => tramite);
 
   const {
     _count,
@@ -272,6 +283,7 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     inscritos: _count.inscripciones,
     equipos: _count.equipos,
     inscrito: inscripciones.length > 0,
+    tramites,
   };
 }
 

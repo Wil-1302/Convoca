@@ -175,6 +175,12 @@ export interface PaginaEventos<TFecha = string> {
   siguienteCursor: string | null;
 }
 
+export interface TramiteAplicable {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+}
+
 export interface FichaEvento<TFecha = string> extends EventoResumen<TFecha> {
   descripcion: string;
   pais: string;
@@ -186,6 +192,8 @@ export interface FichaEvento<TFecha = string> extends EventoResumen<TFecha> {
   inscritos: number; // inscripciones no canceladas
   /** Quien pregunta tiene una inscripcion no cancelada (false sin sesion). */
   inscrito: boolean;
+  /** Tramites que se pueden pedir desde este evento (tipos_tramite.tipos_evento). */
+  tramites: TramiteAplicable[];
   equipos: number;
   creadoEn: TFecha;
   actualizadoEn: TFecha;

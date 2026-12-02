@@ -148,9 +148,16 @@ async function validarDatos(
   if (valores.eventoId !== null && cambiados.has('eventoId')) {
     const evento = await tx.evento.findUnique({
       where: { id: valores.eventoId },
-      select: { estado: true },
+      select: { estado: true, tipo: true },
     });
     if (!evento) throw new AppError(400, 'EVENTO_INVALIDO', 'El evento no existe');
+    if (!tipo.tiposEvento.includes(evento.tipo)) {
+      throw new AppError(
+        400,
+        'EVENTO_NO_APLICA',
+        `El tramite ${tipo.codigo} no se pide para un evento de ese tipo`,
+      );
+    }
     if (evento.estado !== 'VERIFICADO') {
       throw new AppError(409, 'EVENTO_NO_VERIFICADO', 'El evento todavia no esta verificado');
     }

@@ -460,6 +460,9 @@ model TipoTramite {
   esGrupal         Boolean  @default(false) @map("es_grupal") // admite mas de un participante
   permiteMonto     Boolean  @default(false) @map("permite_monto")
   generaConstancia Boolean  @default(false) @map("genera_constancia")
+  // Tipos de evento desde los que se puede pedir este tramite (la ficha del evento los
+  // ofrece). Vacio: no se pide desde un evento. Si requiere evento, no puede ir vacio.
+  tiposEvento      TipoEvento[] @default([]) @map("tipos_evento")
   activo           Boolean  @default(true)
   creadoEn         DateTime @default(now()) @map("creado_en")
   actualizadoEn    DateTime @updatedAt @map("actualizado_en")

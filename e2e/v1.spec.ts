@@ -4,7 +4,7 @@ import { CONTRASENA } from './entorno';
 
 /**
  * Guion de la v1, de punta a punta y a 375 px (sirve tambien como demo):
- *   1. El estudiante entra, filtra la cartelera, abre una hackaton y pulsa "Pedir permiso".
+ *   1. El estudiante entra, filtra la cartelera, abre una hackaton, pulsa "Hacer un trámite" y elige el permiso.
  *   2. Llena la mitad del formulario, sale, vuelve y el borrador sigue ahi. Adjunta la
  *      constancia y envia.
  *   3. En /tramites/:id ve el paso actual y sus clases afectadas.
@@ -55,7 +55,7 @@ test('guion de la v1', async ({ browser }) => {
   let codigo = '';
   let urlTramite = '';
 
-  await test.step('1. filtra la cartelera, abre la hackatón y pide permiso', async () => {
+  await test.step('1. filtra la cartelera, abre la hackatón y elige el permiso', async () => {
     await sacar(estudiante, '01a-cartelera');
     await estudiante.getByRole('radio', { name: 'Presencial' }).click();
     await estudiante.getByRole('searchbox', { name: 'Buscar eventos' }).fill('andina');
@@ -66,7 +66,14 @@ test('guion de la v1', async ({ browser }) => {
     await tarjeta.click();
     await expect(estudiante.getByRole('heading', { level: 1 })).toContainText('Hackaton Andina');
     await sacar(estudiante, '01c-evento');
-    await estudiante.getByRole('link', { name: 'Pedir permiso' }).click();
+    // Los tramites que se piden desde el evento vienen de la API (tipos_tramite.tipos_evento).
+    await estudiante.getByRole('button', { name: 'Hacer un trámite' }).click();
+    await expect(estudiante.getByRole('link', { name: /Apoyo economico/ })).toBeVisible();
+    await expect(estudiante.getByRole('link', { name: /congreso/ })).toHaveCount(0);
+    await sacar(estudiante, '01d-tramites-del-evento');
+    await estudiante
+      .getByRole('link', { name: /Permiso para participar en hackaton o concurso/ })
+      .click();
     await expect(estudiante).toHaveURL(/\/tramites\/\d+$/);
     urlTramite = estudiante.url();
   });

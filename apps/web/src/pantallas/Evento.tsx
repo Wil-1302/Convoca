@@ -1,9 +1,11 @@
-import type { TipoEvento } from '@convoca/compartido';
+import type { TramiteAplicable } from '@convoca/compartido';
 import {
   ArrowLeft,
   Award,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   FileSignature,
   MapPin,
@@ -11,11 +13,11 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useEvento, useInscripcion } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
-import { Boton, BotonEnlace } from '../ui/Boton';
+import { Boton } from '../ui/Boton';
 import { MODALIDADES, TIPOS_EVENTO } from '../ui/catalogos';
 import { cx } from '../ui/cx';
 import { Cargando, EsqueletoDetalle } from '../ui/Esqueleto';
@@ -25,12 +27,38 @@ import { fechaHora, fechaLarga, hora, plural, precio, rangoFechas } from '../uti
 import { NoEncontrada } from './NoEncontrada';
 import { ErrorApi } from '../api/cliente';
 
-/** Que tramite abre "Pedir permiso" segun el tipo de evento. */
-const TRAMITE_DE_EVENTO: Partial<Record<TipoEvento, string>> = {
-  HACKATON: 'HACKATON',
-  CONCURSO: 'HACKATON',
-  CONGRESO: 'CONGRESO',
-};
+/** Los tramites que se piden desde este evento (vienen de la API: son datos). */
+function ListaTramites({
+  id,
+  eventoId,
+  tramites,
+}: {
+  id: string;
+  eventoId: number;
+  tramites: TramiteAplicable[];
+}) {
+  return (
+    <ul id={id} className="mt-3 flex flex-col gap-2">
+      {tramites.map((t) => (
+        <li key={t.codigo}>
+          <Link
+            to={`/tramites/nuevo?tipo=${t.codigo}&evento=${eventoId}`}
+            className="group flex min-h-11 items-center gap-3 rounded-control border border-tinta/12 bg-superficie px-3 py-2.5 transition-[border-color] duration-150 hover:border-tinta/35"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{t.nombre}</span>
+              <span className="block text-[14px] text-tinta/75">{t.descripcion}</span>
+            </span>
+            <ChevronRight
+              aria-hidden
+              className="size-5 shrink-0 text-tinta/50 group-hover:text-tinta"
+            />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Dato({
   icono,
@@ -57,6 +85,7 @@ export function Evento() {
   const consulta = useEvento(id);
   const inscripcion = useInscripcion(id);
   const { tieneRol } = useSesion();
+  const [verTramites, setVerTramites] = useState(false);
 
   if (consulta.isPending) {
     return (
@@ -79,7 +108,7 @@ export function Evento() {
 
   const evento = consulta.data;
   const modalidad = MODALIDADES[evento.modalidad];
-  const tramite = TRAMITE_DE_EVENTO[evento.tipo];
+  const puedePedir = tieneRol('ESTUDIANTE') && evento.tramites.length > 0;
   const verificado = evento.estado === 'VERIFICADO';
   const cerrada =
     evento.inscripcionCierra !== null && new Date(evento.inscripcionCierra) < new Date();
@@ -111,14 +140,25 @@ export function Evento() {
 
         {verificado && (
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            {tramite && tieneRol('ESTUDIANTE') && (
-              <BotonEnlace
-                to={`/tramites/nuevo?tipo=${tramite}&evento=${evento.id}`}
+            {puedePedir && (
+              <Boton
                 variante="principal"
                 icono={FileSignature}
+                aria-expanded={verTramites}
+                aria-controls="tramites-del-evento"
+                onClick={() => {
+                  setVerTramites((v) => !v);
+                }}
               >
-                Pedir permiso
-              </BotonEnlace>
+                Hacer un trámite
+                <ChevronDown
+                  aria-hidden
+                  className={cx(
+                    'size-4 transition-transform duration-150',
+                    verTramites && 'rotate-180',
+                  )}
+                />
+              </Boton>
             )}
             {evento.inscrito ? (
               <Boton
@@ -147,6 +187,9 @@ export function Evento() {
               </Boton>
             )}
           </div>
+        )}
+        {verificado && puedePedir && verTramites && (
+          <ListaTramites id="tramites-del-evento" eventoId={evento.id} tramites={evento.tramites} />
         )}
         {!verificado && (
           <p className="mt-4 rounded-control border border-observado/35 bg-observado/8 p-3 text-[14px]">

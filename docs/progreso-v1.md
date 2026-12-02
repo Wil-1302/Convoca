@@ -147,10 +147,10 @@ Decisiones:
   fila sin archivo.
 - ⚠️ `GET /api/usuarios?rol=ESTUDIANTE` lo puede usar cualquier usuario con sesion (para armar
   su grupo): devuelve solo nombre y codigo de alumno, desde 2 letras y hasta 10 resultados.
-- ⚠️ "Pedir permiso" lleva HACKATON y CONCURSO al tramite `HACKATON`, y CONGRESO a `CONGRESO`;
-  los demas tipos de evento no muestran el boton.
+- (Corregido en "Ajustes a la v1") "Pedir permiso" llevaba HACKATON y CONCURSO al tramite `HACKATON`
+  y CONGRESO a `CONGRESO` con un mapeo en la web; ahora es dato de `tipos_tramite.tipos_evento`.
 - `/tramites/nuevo?tipo=&evento=` retoma el BORRADOR propio del mismo tipo y evento si existe,
-  para que volver a pulsar "Pedir permiso" no cree borradores repetidos.
+  para que volver a elegir el tramite desde el evento no cree borradores repetidos.
 - El selector de evento del formulario lista los eventos vigentes de la cartelera (primera
   pagina) y siempre el ya elegido.
 - Las clases afectadas que la API niega con 403 (direccion fuera de la cadena) no se muestran;
@@ -185,3 +185,16 @@ Hecho:
 - Un worker propio para `vencerPasosOpcionales` (hoy un intervalo en la API detras de
   `VENCER_PASOS_OPCIONALES`).
 - Panel de direccion con graficos, equipos, pagos, produccion y PWA offline (fuera de la v1).
+
+## Ajustes a la v1
+
+1. Tramites aplicables como datos: `tipos_tramite.tipos_evento` (migracion
+   `tramites_tipos_evento`, con `CHECK` de que un tramite que requiere evento tenga al menos un
+   tipo). La ficha del evento trae `tramites` (los propios del tipo primero) y el boton "Hacer un
+   tramite" los muestra; no queda ningun mapeo en la web. La API rechaza vincular un evento de
+   un tipo al que el tramite no aplica (400 `EVENTO_NO_APLICA`) y el formulario solo ofrece esos
+   eventos.
+   - ⚠️ Asignacion: HACKATON ← hackaton y concurso; CONGRESO ← congreso, taller y feria;
+     APOYO_ECONOMICO y JUSTIFICACION ← todos; VISITA_TECNICA, MOVILIDAD y PRACTICAS ← ninguno.
+     Los nombres de HACKATON y CONGRESO se ampliaron para que se lean bien desde un concurso o
+     una feria.

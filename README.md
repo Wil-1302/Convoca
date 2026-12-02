@@ -41,7 +41,8 @@ estas cuentas; la contraseña de todas es `Convoca2026!`:
 El guion, paso a paso:
 
 1. Como estudiante, filtra la cartelera (Presencial, busca "andina"), abre la hackaton y pulsa
-   **Pedir permiso**.
+   **Hacer un trámite**: elige el permiso para la hackaton (desde la ficha se ofrecen los
+   trámites que aplican a ese tipo de evento).
 2. Llena la mitad del formulario (equipo, docente responsable, fechas), vete a **Mis tramites**
    y vuelve: el borrador sigue ahi. Elige "Si" en la justificacion, adjunta un PDF como
    constancia y **Envia**.

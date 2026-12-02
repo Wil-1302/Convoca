@@ -54,6 +54,8 @@ interface DefinicionTramite {
   esGrupal: boolean;
   permiteMonto: boolean;
   generaConstancia: boolean;
+  /** Tipos de evento desde cuya ficha se puede pedir (vacio: no se pide desde un evento). */
+  tiposEvento: TipoEvento[];
   cadena: { rol: RolUsuario; diasLimite: number }[];
   campos: Campo[];
 }
@@ -102,10 +104,12 @@ const SI_NO: [string, string][] = [
 
 const { TUTOR, DIRECTOR, DECANO, DOCENTE } = RolUsuario;
 
+const TODOS_LOS_EVENTOS = Object.values(TipoEvento);
+
 const TRAMITES: DefinicionTramite[] = [
   {
     codigo: 'HACKATON',
-    nombre: 'Permiso para participar en hackaton',
+    nombre: 'Permiso para participar en hackaton o concurso',
     descripcion:
       'Autorizacion para que un equipo de estudiantes participe en una hackaton, con justificacion de las clases que se pierdan.',
     requiereEvento: true,
@@ -113,6 +117,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: true,
     permiteMonto: false,
     generaConstancia: true,
+    tiposEvento: [TipoEvento.HACKATON, TipoEvento.CONCURSO],
     cadena: [
       { rol: TUTOR, diasLimite: 3 },
       { rol: DIRECTOR, diasLimite: 3 },
@@ -127,7 +132,7 @@ const TRAMITES: DefinicionTramite[] = [
   },
   {
     codigo: 'CONGRESO',
-    nombre: 'Permiso para asistir o exponer en congreso',
+    nombre: 'Permiso para asistir o exponer en congreso, taller o feria',
     descripcion:
       'Autorizacion para participar en un congreso academico como ponente, presentador de poster o asistente.',
     requiereEvento: true,
@@ -135,6 +140,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
+    tiposEvento: [TipoEvento.CONGRESO, TipoEvento.TALLER, TipoEvento.FERIA],
     cadena: [
       { rol: TUTOR, diasLimite: 3 },
       { rol: DIRECTOR, diasLimite: 3 },
@@ -162,6 +168,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: true,
     permiteMonto: false,
     generaConstancia: true,
+    tiposEvento: [],
     cadena: [
       { rol: DOCENTE, diasLimite: 2 },
       { rol: DIRECTOR, diasLimite: 3 },
@@ -192,6 +199,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
+    tiposEvento: [],
     cadena: [
       { rol: TUTOR, diasLimite: 5 },
       { rol: DIRECTOR, diasLimite: 5 },
@@ -224,6 +232,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
+    tiposEvento: [],
     cadena: [
       { rol: TUTOR, diasLimite: 3 },
       { rol: DIRECTOR, diasLimite: 5 },
@@ -253,6 +262,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: true,
     permiteMonto: true,
     generaConstancia: false,
+    tiposEvento: TODOS_LOS_EVENTOS,
     cadena: [
       { rol: DIRECTOR, diasLimite: 5 },
       { rol: DECANO, diasLimite: 7 },
@@ -279,6 +289,7 @@ const TRAMITES: DefinicionTramite[] = [
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: false,
+    tiposEvento: TODOS_LOS_EVENTOS,
     cadena: [{ rol: DOCENTE, diasLimite: 3 }],
     campos: [
       seleccion('motivo', 'Motivo', [

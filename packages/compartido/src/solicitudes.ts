@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EstadoSolicitud } from './enums.js';
-import type { RolParticipante, RolUsuario, TipoDocumento, Decision } from './enums.js';
+import type { RolParticipante, RolUsuario, TipoDocumento, Decision, TipoEvento } from './enums.js';
 import type { PersonaBreve } from './eventos.js';
 import type { Campo } from './tramites.js';
 
@@ -88,6 +88,8 @@ export interface TipoTramitePublico {
   esGrupal: boolean;
   permiteMonto: boolean;
   generaConstancia: boolean;
+  /** Tipos de evento desde los que se puede pedir (vacio: no se pide desde un evento). */
+  tiposEvento: TipoEvento[];
   pasos: PasoTramite[];
 }
 

@@ -11,18 +11,18 @@ contraseña `Convoca2026!` (solo desarrollo).
 
 ## Pantallas
 
-| Ruta              | Quien              | Que hace                                                                                                        |
-| ----------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `/entrar`         | todos              | Inicio de sesion; vuelve a la pagina pedida (`?volver=`)                                                        |
-| `/`               | todos              | Cartelera de eventos verificados e importados: busqueda, modalidad, tema y fecha (filtros en la URL)            |
-| `/eventos/:id`    | todos              | Ficha; "Inscribirme" / cancelar y, para estudiantes, "Pedir permiso" (abre el tramite con tipo y evento)        |
-| `/eventos/nuevo`  | todos              | Publicar un evento; el de un estudiante queda PENDIENTE hasta que direccion lo verifica                         |
-| `/tramites`       | todos              | Mis tramites con su estado y en que paso van                                                                    |
-| `/tramites/nuevo` | todos              | Elegir el tipo; crea el borrador (o retoma el del mismo tipo y evento) y abre `/tramites/:id`                   |
-| `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                    |
-| `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                |
-| `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas) |
-| `/ui`             | sin sesion         | Galeria de componentes en todos sus estados                                                                     |
+| Ruta              | Quien              | Que hace                                                                                                               |
+| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `/entrar`         | todos              | Inicio de sesion; vuelve a la pagina pedida (`?volver=`)                                                               |
+| `/`               | todos              | Cartelera de eventos verificados e importados: busqueda, modalidad, tema y fecha (filtros en la URL)                   |
+| `/eventos/:id`    | todos              | Ficha; "Inscribirme" / cancelar y, para estudiantes, "Hacer un trámite" (los tramites que aplican a su tipo de evento) |
+| `/eventos/nuevo`  | todos              | Publicar un evento; el de un estudiante queda PENDIENTE hasta que direccion lo verifica                                |
+| `/tramites`       | todos              | Mis tramites con su estado y en que paso van                                                                           |
+| `/tramites/nuevo` | todos              | Elegir el tipo; crea el borrador (o retoma el del mismo tipo y evento) y abre `/tramites/:id`                          |
+| `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                           |
+| `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                       |
+| `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas)        |
+| `/ui`             | sin sesion         | Galeria de componentes en todos sus estados                                                                            |
 
 La campana de la barra muestra los avisos (se refrescan cada minuto; la bandeja tambien).
 
