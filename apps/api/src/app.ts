@@ -2,7 +2,10 @@ import express, { type Express, type RequestHandler } from 'express';
 import { contextoAuditoria } from './middleware/audit.js';
 import { manejarErrores, noEncontrado } from './middleware/error.js';
 import { limitarPeticiones } from './middleware/rateLimit.js';
+import { aprobacionesRouter } from './modulos/aprobaciones/aprobaciones.routes.js';
 import { authRouter } from './modulos/auth/auth.routes.js';
+import { avisosRouter } from './modulos/avisos/avisos.routes.js';
+import { clasesRouter } from './modulos/clases/clases.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
 import { solicitudesRouter } from './modulos/solicitudes/solicitudes.routes.js';
@@ -42,7 +45,11 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/auth', authRouter);
   app.use('/api/eventos', eventosRouter);
   app.use('/api/tipos-tramite', tiposTramiteRouter);
+  app.use('/api/solicitudes', clasesRouter);
   app.use('/api/solicitudes', solicitudesRouter);
+  app.use('/api/avisos', avisosRouter);
+  // /api/bandeja, /api/solicitudes/:id/enviar y /api/solicitudes/:id/decisiones
+  app.use('/api', aprobacionesRouter);
 
   // Siempre al final: 404 y traduccion de errores
   app.use(noEncontrado);

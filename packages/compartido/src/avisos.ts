@@ -83,3 +83,22 @@ export function avisoCambioLogistica(
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Avisos dentro de la app (notificaciones, canal APP)
+// ---------------------------------------------------------------------------
+
+export interface AvisoApp<TFecha = string> {
+  id: number;
+  titulo: string;
+  cuerpo: string;
+  /** Ruta de la web a la que lleva, p. ej. "/tramites/12". */
+  enlace: string | null;
+  leida: boolean;
+  creadaEn: TFecha;
+}
+
+export interface ListaAvisos<TFecha = string> {
+  avisos: AvisoApp<TFecha>[];
+  noLeidos: number;
+}

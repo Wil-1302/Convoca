@@ -38,6 +38,7 @@ export default defineConfig({
       MINIO_SECRET_KEY: 'test-secret',
       MINIO_BUCKET: 'convoca',
       JWT_SECRET: 'secreto-de-pruebas-de-al-menos-32-caracteres',
+      VENCER_PASOS_OPCIONALES: 'false',
     },
     projects: [
       { extends: true, test: { name: 'unitarios', include: ['test/*.test.ts'] } },

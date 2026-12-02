@@ -350,13 +350,28 @@ describe('regla 4: si el tipo permiteMonto, el monto es opcional y mayor que cer
 });
 
 describe('regla 5: editar o borrar fuera de BORRADOR u OBSERVADA da 409', () => {
-  it('editar en BORRADOR y en OBSERVADA funciona; datos se reemplaza entero', async () => {
+  it('editar en BORRADOR y en OBSERVADA funciona; datos se mezcla campo por campo', async () => {
     const { id } = await crear('JUSTIFICACION');
     const borrador = await pedir('patch', `/api/solicitudes/${id}`, 'estudiante').send({
       datos: { detalle: 'Solo el detalle' },
     });
     expect(borrador.status).toBe(200);
-    expect(borrador.body.data.datos).toEqual({ detalle: 'Solo el detalle' });
+    // Lo que ya estaba guardado (motivo, de la creacion) se conserva.
+    expect(borrador.body.data.datos).toMatchObject({
+      detalle: 'Solo el detalle',
+      motivo: 'EVENTO_ACADEMICO',
+    });
+
+    const mezcla = await pedir('patch', `/api/solicitudes/${id}`, 'estudiante').send({
+      datos: { motivo: 'SALUD' },
+    });
+    expect(mezcla.body.data.datos).toMatchObject({ detalle: 'Solo el detalle', motivo: 'SALUD' });
+    // null borra el campo.
+    const borrado = await pedir('patch', `/api/solicitudes/${id}`, 'estudiante').send({
+      datos: { detalle: null },
+    });
+    expect(borrado.body.data.datos).not.toHaveProperty('detalle');
+    expect(borrado.body.data.datos).toMatchObject({ motivo: 'SALUD' });
 
     await ponerEstado(id, 'OBSERVADA');
     const observada = await pedir('patch', `/api/solicitudes/${id}`, 'estudiante').send({

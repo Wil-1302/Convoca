@@ -86,6 +86,7 @@ enum Decision {
   APROBADA
   OBSERVADA
   RECHAZADA
+  OMITIDA // paso opcional vencido sin decision: la firma el sistema (aprobador_id NULL)
 }
 
 // APP es el aviso dentro de la aplicacion: toda notificacion nace asi. PUSH, CORREO y
@@ -453,6 +454,9 @@ model TipoTramite {
   // Solicitud.datos.
   esquemaCampos    Json     @map("esquema_campos")
   requiereEvento   Boolean  @default(false) @map("requiere_evento")
+  // El formulario pide el rango en que el estudiante deja de asistir (solicitudes.fecha_salida
+  // y fecha_retorno); con el se calculan las clases afectadas.
+  pideFechas       Boolean  @default(false) @map("pide_fechas")
   esGrupal         Boolean  @default(false) @map("es_grupal") // admite mas de un participante
   permiteMonto     Boolean  @default(false) @map("permite_monto")
   generaConstancia Boolean  @default(false) @map("genera_constancia")
@@ -496,6 +500,12 @@ model Solicitud {
   datos                Json            @default("{}")
   estado               EstadoSolicitud @default(BORRADOR)
   pasoActual           Int?            @map("paso_actual") @db.SmallInt // null mientras es BORRADOR
+  // Desde cuando espera decision el paso actual: de aqui corre su dias_limite.
+  pasoIniciadoEn       DateTime?       @map("paso_iniciado_en")
+  // Dias (en Lima) en que el estudiante deja de asistir, si el tramite los pide. Si faltan,
+  // las clases afectadas se calculan con las fechas del evento.
+  fechaSalida          DateTime?       @map("fecha_salida") @db.Date
+  fechaRetorno         DateTime?       @map("fecha_retorno") @db.Date
   montoSolicitado      Decimal?        @map("monto_solicitado") @db.Decimal(10, 2)
   montoAprobado        Decimal?        @map("monto_aprobado") @db.Decimal(10, 2)
   enviadaEn            DateTime?       @map("enviada_en")
@@ -562,14 +572,16 @@ model Aprobacion {
   id          Int      @id @default(autoincrement())
   solicitudId Int      @map("solicitud_id")
   paso        Int      @db.SmallInt
-  aprobadorId Int      @map("aprobador_id")
+  aprobadorId Int?     @map("aprobador_id") // null solo si decision = OMITIDA (la firma el sistema)
   decision    Decision
   comentario  String?  @db.Text
   firmadaEn   DateTime @default(now()) @map("firmada_en")
-  hashFirma   String   @map("hash_firma") @db.VarChar(128) // hash de (solicitud, paso, aprobador, decision, datos, firmadaEn)
+  // sha256(hash de la fila anterior de la misma solicitud + contenido canonico de esta);
+  // ver dominio/solicitudes/firma.ts. Encadena las decisiones: alterar una rompe las siguientes.
+  hashFirma   String   @map("hash_firma") @db.VarChar(128)
 
   solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
-  aprobador Usuario   @relation(fields: [aprobadorId], references: [id], onDelete: Restrict)
+  aprobador Usuario?  @relation(fields: [aprobadorId], references: [id], onDelete: Restrict)
 
   @@index([solicitudId, paso])
   @@index([aprobadorId])

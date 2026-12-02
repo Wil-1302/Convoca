@@ -49,6 +49,8 @@ interface DefinicionTramite {
   nombre: string;
   descripcion: string;
   requiereEvento: boolean;
+  /** Pide el rango salida-retorno (columnas de solicitudes, no datos). */
+  pideFechas: boolean;
   esGrupal: boolean;
   permiteMonto: boolean;
   generaConstancia: boolean;
@@ -107,6 +109,7 @@ const TRAMITES: DefinicionTramite[] = [
     descripcion:
       'Autorizacion para que un equipo de estudiantes participe en una hackaton, con justificacion de las clases que se pierdan.',
     requiereEvento: true,
+    pideFechas: true,
     esGrupal: true,
     permiteMonto: false,
     generaConstancia: true,
@@ -118,8 +121,6 @@ const TRAMITES: DefinicionTramite[] = [
       texto('nombreEquipo', 'Nombre del equipo'),
       texto('retoElegido', 'Reto o categoria en la que compiten', false),
       texto('propuesta', 'Breve descripcion de la propuesta', false),
-      fecha('fechaSalida', 'Fecha de salida'),
-      fecha('fechaRetorno', 'Fecha de retorno'),
       seleccion('requiereJustificacion', 'Necesitan justificacion de inasistencias', SI_NO),
       archivo('constanciaInscripcion', 'Constancia de inscripcion en el evento'),
     ],
@@ -130,6 +131,7 @@ const TRAMITES: DefinicionTramite[] = [
     descripcion:
       'Autorizacion para participar en un congreso academico como ponente, presentador de poster o asistente.',
     requiereEvento: true,
+    pideFechas: true,
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
@@ -146,8 +148,6 @@ const TRAMITES: DefinicionTramite[] = [
       ]),
       texto('tituloPonencia', 'Titulo de la ponencia o poster', false),
       texto('lineaInvestigacion', 'Linea de investigacion', false),
-      fecha('fechaSalida', 'Fecha de salida'),
-      fecha('fechaRetorno', 'Fecha de retorno'),
       archivo('cartaAceptacion', 'Carta de aceptacion del comite organizador', false),
       archivo('resumen', 'Resumen (abstract) de la ponencia', false),
     ],
@@ -158,6 +158,7 @@ const TRAMITES: DefinicionTramite[] = [
     descripcion:
       'Solicitud de un docente con su grupo de estudiantes para visitar una empresa o institucion vinculada a un curso.',
     requiereEvento: false,
+    pideFechas: true,
     esGrupal: true,
     permiteMonto: false,
     generaConstancia: true,
@@ -172,7 +173,6 @@ const TRAMITES: DefinicionTramite[] = [
       texto('contactoEmpresa', 'Persona de contacto en la empresa'),
       texto('cursoVinculado', 'Curso al que se vincula la visita'),
       texto('objetivo', 'Objetivo academico de la visita'),
-      fecha('fechaVisita', 'Fecha de la visita'),
       seleccion('transporte', 'Transporte', [
         ['BUS_UNIVERSIDAD', 'Bus de la universidad'],
         ['TRANSPORTE_CONTRATADO', 'Transporte contratado'],
@@ -188,6 +188,7 @@ const TRAMITES: DefinicionTramite[] = [
     descripcion:
       'Postulacion para cursar un semestre en otra universidad nacional o extranjera con convalidacion de cursos.',
     requiereEvento: false,
+    pideFechas: false,
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
@@ -219,6 +220,7 @@ const TRAMITES: DefinicionTramite[] = [
     descripcion:
       'Registro y autorizacion de practicas pre-profesionales en una empresa o institucion.',
     requiereEvento: false,
+    pideFechas: false,
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: true,
@@ -247,6 +249,7 @@ const TRAMITES: DefinicionTramite[] = [
     // Sin evento obligatorio: tambien se pide apoyo para visitas tecnicas y movilidad,
     // que no tienen un evento asociado.
     requiereEvento: false,
+    pideFechas: false,
     esGrupal: true,
     permiteMonto: true,
     generaConstancia: false,
@@ -272,6 +275,7 @@ const TRAMITES: DefinicionTramite[] = [
     nombre: 'Justificacion de inasistencia',
     descripcion: 'Justificacion de inasistencia a clases ante el docente del curso.',
     requiereEvento: false,
+    pideFechas: true,
     esGrupal: false,
     permiteMonto: false,
     generaConstancia: false,
@@ -283,8 +287,6 @@ const TRAMITES: DefinicionTramite[] = [
         ['FAMILIAR', 'Familiar'],
         ['OTRO', 'Otro'],
       ]),
-      fecha('fechaInicio', 'Desde'),
-      fecha('fechaFin', 'Hasta'),
       texto('detalle', 'Detalle del motivo'),
       archivo('sustento', 'Documento de sustento'),
     ],
@@ -695,11 +697,11 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       tramite: 'HACKATON',
       eventoId: hackaton.id,
       docenteResponsableId: idDe(usuarios, RolUsuario.TUTOR),
+      fechaSalida: new Date('2026-12-08T00:00:00Z'),
+      fechaRetorno: new Date('2026-12-12T00:00:00Z'),
       datos: {
         nombreEquipo: 'Los Andinos',
         retoElegido: 'Trazabilidad del mineral',
-        fechaSalida: '2026-12-08',
-        fechaRetorno: '2026-12-12',
         requiereJustificacion: 'SI',
       },
       adjuntos: ['constanciaInscripcion'],
@@ -710,10 +712,10 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       tramite: 'JUSTIFICACION',
       eventoId: null,
       docenteResponsableId: idDe(usuarios, RolUsuario.DOCENTE),
+      fechaSalida: new Date('2026-12-02T00:00:00Z'),
+      fechaRetorno: new Date('2026-12-02T00:00:00Z'),
       datos: {
         motivo: 'SALUD',
-        fechaInicio: '2026-12-02',
-        fechaFin: '2026-12-02',
         detalle: 'Cita medica programada',
       },
       adjuntos: ['sustento'],
@@ -729,6 +731,7 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       estado: 'ENVIADA' as const,
       pasoActual: 1,
       enviadaEn: new Date('2026-12-01T14:00:00Z'),
+      pasoIniciadoEn: new Date('2026-12-01T14:00:00Z'),
     };
     const { id } = await prisma.solicitud.upsert({
       where: { codigo: solicitud.codigo },

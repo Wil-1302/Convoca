@@ -5,6 +5,7 @@ import {
   ACCIONES,
   ESTADOS,
   transicion,
+  validarEnvio,
   type Accion,
   type ContextoDe,
   type PasoCadena,
@@ -28,10 +29,24 @@ const cadena3: PasoCadena[] = [
 ];
 /** Un solo nivel: DIRECTOR. */
 const cadena1: PasoCadena[] = [{ orden: 1, rolAprobador: 'DIRECTOR', obligatorio: true }];
+/** SECRETARIA (opcional) -> DIRECTOR (opcional) -> DECANO. */
+const cadenaOpcional: PasoCadena[] = [
+  { orden: 1, rolAprobador: 'SECRETARIA', obligatorio: false },
+  { orden: 2, rolAprobador: 'DIRECTOR', obligatorio: false },
+  { orden: 3, rolAprobador: 'DECANO', obligatorio: true },
+];
 
 const enviarValido: ContextoDe<'enviar'> = {
-  tramite: { esquemaCampos: campos, esGrupal: false, permiteMonto: false, pasos: cadena3 },
+  tramite: {
+    esquemaCampos: campos,
+    esGrupal: false,
+    permiteMonto: false,
+    pideFechas: false,
+    pasos: cadena3,
+  },
   datos: { motivo: 'Hackaton Andina' },
+  fechaSalida: null,
+  fechaRetorno: null,
   docenteResponsable: { id: 7, roles: ['TUTOR'] },
   participantes: 1,
   solicitaApoyo: false,
@@ -47,6 +62,7 @@ const contextos: { [A in Accion]: ContextoDe<A> } = {
   observar: { comentario: 'Falta la carta de aceptacion' },
   reenviar: {},
   rechazar: { comentario: 'No cumple los requisitos' },
+  omitir: { pasos: cadenaOpcional },
   iniciar: { ahora: INICIO, fechaInicio: INICIO },
   cerrar: { reporteEntregado: true },
 };
@@ -173,6 +189,22 @@ describe('tabla de transiciones', () => {
         null,
       ],
       [
+        'ENVIADA --omitir--> EN_REVISION (paso opcional vencido)',
+        situaciones.ENVIADA,
+        'omitir',
+        contextos.omitir,
+        'EN_REVISION',
+        2,
+      ],
+      [
+        'EN_REVISION --omitir--> EN_REVISION (paso opcional vencido)',
+        situaciones.EN_REVISION,
+        'omitir',
+        contextos.omitir,
+        'EN_REVISION',
+        3,
+      ],
+      [
         'APROBADA --iniciar--> EN_CURSO',
         situaciones.APROBADA,
         'iniciar',
@@ -190,16 +222,16 @@ describe('tabla de transiciones', () => {
       ],
     ];
 
-  it('cubre las 12 transiciones de la especificacion (reenviar tiene dos salidas: 13 casos)', () => {
-    expect(validas).toHaveLength(13);
-    expect(new Set(validas.map(([, desde, accion]) => `${desde.estado}:${accion}`)).size).toBe(10);
+  it('cubre las 14 transiciones de la especificacion (reenviar tiene dos salidas: 15 casos)', () => {
+    expect(validas).toHaveLength(15);
+    expect(new Set(validas.map(([, desde, accion]) => `${desde.estado}:${accion}`)).size).toBe(12);
   });
 
   it.each(validas)('%s', (_nombre, desde, accion, contexto, estado, pasoActual) => {
     expect(transicion(desde, accion, contexto)).toMatchObject({ estado, pasoActual });
   });
 
-  // Todas las demas combinaciones (8 estados x 7 acciones - 10 pares validos = 46).
+  // Todas las demas combinaciones (8 estados x 8 acciones - 12 pares validos = 52).
   const paresValidos = new Set(validas.map(([, desde, accion]) => `${desde.estado}:${accion}`));
   const invalidas = ESTADOS.flatMap((estado) =>
     ACCIONES.filter((accion) => !paresValidos.has(`${estado}:${accion}`)).map(
@@ -207,10 +239,10 @@ describe('tabla de transiciones', () => {
     ),
   );
 
-  it('las demas son 46 combinaciones', () => {
+  it('las demas son 52 combinaciones', () => {
     expect(ESTADOS).toHaveLength(8);
-    expect(ACCIONES).toHaveLength(7);
-    expect(invalidas).toHaveLength(46);
+    expect(ACCIONES).toHaveLength(8);
+    expect(invalidas).toHaveLength(52);
   });
 
   it.each(invalidas)('%s --%s--> lanza error', (estado, accion) => {
@@ -236,12 +268,37 @@ describe('enviar', () => {
     expect(enviar({})).toEqual({ estado: 'ENVIADA', pasoActual: 1, firmas: [] });
   });
 
-  it('los niveles no obligatorios se saltan', () => {
+  it('los niveles opcionales tambien forman la cadena: empieza por el primero', () => {
     const pasos: PasoCadena[] = [
       { orden: 1, rolAprobador: 'SECRETARIA', obligatorio: false },
       { orden: 2, rolAprobador: 'DIRECTOR', obligatorio: true },
     ];
-    expect(enviar({ ...conTramite({ pasos }), docenteResponsable: null }).pasoActual).toBe(2);
+    expect(enviar({ ...conTramite({ pasos }), docenteResponsable: null }).pasoActual).toBe(1);
+  });
+
+  it('si el tramite pide fechas, exige las dos y en orden', () => {
+    const conFechas = conTramite({ pideFechas: true });
+    expect(codigoDe(() => enviar({ ...conFechas, fechaSalida: '2026-12-08' }))).toBe(
+      'FECHAS_REQUERIDAS',
+    );
+    expect(
+      codigoDe(() =>
+        enviar({ ...conFechas, fechaSalida: '2026-12-08', fechaRetorno: '2026-12-07' }),
+      ),
+    ).toBe('FECHAS_INVALIDAS');
+    expect(
+      enviar({ ...conFechas, fechaSalida: '2026-12-08', fechaRetorno: '2026-12-08' }).estado,
+    ).toBe('ENVIADA');
+  });
+
+  it('validarEnvio aplica las mismas reglas sin cambiar de estado', () => {
+    expect(() => {
+      validarEnvio(enviarValido);
+    }).not.toThrow();
+    const error = errorDe(() => {
+      validarEnvio({ ...enviarValido, datos: {} });
+    });
+    expect(error.codigo).toBe('DATOS_INVALIDOS');
   });
 
   it('falla con datos que no cumplen el esquema del tramite', () => {
@@ -310,6 +367,40 @@ describe('enviar', () => {
     const sinNiveles = conTramite({ pasos: [] });
     expect(codigoDe(() => enviar({ ...sinNiveles, docenteResponsable: null }))).toBe(
       'CADENA_VACIA',
+    );
+    const soloOpcionales = conTramite({
+      pasos: [{ orden: 1, rolAprobador: 'DIRECTOR', obligatorio: false }],
+    });
+    expect(codigoDe(() => enviar({ ...soloOpcionales, docenteResponsable: null }))).toBe(
+      'CADENA_VACIA',
+    );
+  });
+});
+
+describe('omitir', () => {
+  it('un paso obligatorio no se omite', () => {
+    const error = errorDe(() => transicion(situaciones.ENVIADA, 'omitir', { pasos: cadena3 }));
+    expect(error.codigo).toBe('PASO_OBLIGATORIO');
+    expect(error.status).toBe(409);
+  });
+
+  it('omitir el ultimo paso deja la solicitud APROBADA y cuenta como pasado', () => {
+    const pasos: PasoCadena[] = [
+      { orden: 1, rolAprobador: 'DIRECTOR', obligatorio: true },
+      { orden: 2, rolAprobador: 'DECANO', obligatorio: false },
+    ];
+    const s = transicion({ estado: 'EN_REVISION', pasoActual: 2, firmas: [1] }, 'omitir', {
+      pasos,
+    });
+    expect(s).toEqual({ estado: 'APROBADA', pasoActual: null, firmas: [1, 2] });
+  });
+
+  it('un paso opcional tambien se puede aprobar, observar o rechazar', () => {
+    expect(transicion(situaciones.ENVIADA, 'aprobar', { pasos: cadenaOpcional }).pasoActual).toBe(
+      2,
+    );
+    expect(transicion(situaciones.ENVIADA, 'observar', contextos.observar).estado).toBe(
+      'OBSERVADA',
     );
   });
 });

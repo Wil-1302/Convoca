@@ -13,6 +13,7 @@ const valido = {
   MINIO_SECRET_KEY: 'secreto-largo',
   MINIO_BUCKET: 'convoca',
   JWT_SECRET: 'x'.repeat(32),
+  VENCER_PASOS_OPCIONALES: 'true',
 };
 
 describe('parsearEnv', () => {
@@ -20,6 +21,7 @@ describe('parsearEnv', () => {
     const env = parsearEnv(valido);
     expect(env.API_PORT).toBe(4000);
     expect(env.MINIO_USE_SSL).toBe(false);
+    expect(env.VENCER_PASOS_OPCIONALES).toBe(true);
   });
 
   it('rechaza si falta cualquier variable', () => {

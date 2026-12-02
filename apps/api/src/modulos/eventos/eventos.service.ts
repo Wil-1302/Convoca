@@ -203,6 +203,16 @@ export async function listarEventos(
   return { eventos: pagina.map(aResumen), siguienteCursor };
 }
 
+/** Eventos PENDIENTES de verificar, los mas proximos primero (bandeja de DIRECTOR). */
+export async function listarPorVerificar(): Promise<EventoResumen[]> {
+  const filas = await prisma.evento.findMany({
+    where: { estado: 'PENDIENTE' },
+    orderBy: [{ fechaInicio: 'asc' }, { id: 'asc' }],
+    select: selectResumen,
+  });
+  return filas.map(aResumen);
+}
+
 export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaEvento> {
   const evento = await prisma.evento.findUnique({
     where: { id },

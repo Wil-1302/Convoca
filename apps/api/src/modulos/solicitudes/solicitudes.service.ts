@@ -10,7 +10,8 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
-import { esAprobadorDeSolicitud, rolesVigentesDe } from '../auth/auth.service.js';
+import { fechaDeColumna } from '../../dominio/tiempo-lima.js';
+import { esAprobadorDeSolicitud, firmaLaCadena, rolesVigentesDe } from '../auth/auth.service.js';
 import {
   aTipoPublico,
   selectTipoTramite,
@@ -30,14 +31,14 @@ import {
 } from './solicitudes.schema.js';
 
 /**
- * Solicitudes en BORRADOR: crear, editar, borrar, listar y gestionar participantes.
- * Enviar y la cadena de aprobacion usaran la maquina de estados
- * (dominio/solicitudes/maquina-estados.ts) con contextoDeEnvio().
+ * Solicitudes: crear, editar, borrar, listar y gestionar participantes. Enviar y la cadena
+ * de aprobacion viven en modulos/aprobaciones, que usa cargarParaEditar() y
+ * contextoDeEnvio() de aqui.
  *
- * Permisos: el detalle lo ven el solicitante, los participantes, quien debe firmar el
- * paso actual y DIRECTOR; para el resto la solicitud no existe (404). Editar, borrar y
- * gestionar participantes es solo del solicitante (403 si la ve pero no es suya) y solo
- * en BORRADOR u OBSERVADA (409).
+ * Permisos: el detalle lo ven el solicitante, los participantes, DIRECTOR, quien debe
+ * firmar el paso actual y, una vez enviada, quien firma algun paso de su cadena; para el
+ * resto la solicitud no existe (404). Editar, borrar y gestionar participantes es solo del
+ * solicitante (403 si la ve pero no es suya) y solo en BORRADOR u OBSERVADA (409).
  */
 
 const ROLES_DOCENTE_RESPONSABLE: readonly RolUsuario[] = ['DOCENTE', 'TUTOR'];
@@ -88,7 +89,42 @@ interface DatosSolicitud {
   eventoId: number | null;
   docenteResponsableId: number | null;
   montoSolicitado: number | null;
+  /** "AAAA-MM-DD" o null. */
+  fechaSalida: string | null;
+  fechaRetorno: string | null;
   datos: Record<string, unknown>;
+}
+
+/** Columnas DATE desde "AAAA-MM-DD" (Prisma las quiere como Date a medianoche UTC). */
+function aColumnas({ fechaSalida, fechaRetorno, datos, ...resto }: DatosSolicitud) {
+  const dia = (valor: string | null): Date | null =>
+    valor === null ? null : new Date(`${valor}T00:00:00Z`);
+  return {
+    ...resto,
+    fechaSalida: dia(fechaSalida),
+    fechaRetorno: dia(fechaRetorno),
+    datos: datos as Prisma.InputJsonObject,
+  };
+}
+
+const comoObjeto = (valor: unknown): Record<string, unknown> =>
+  valor !== null && typeof valor === 'object' && !Array.isArray(valor)
+    ? (valor as Record<string, unknown>)
+    : {};
+
+/** PATCH de datos: mezcla con lo guardado; null o "" borran el campo. */
+function mezclarDatos(
+  actuales: Record<string, unknown>,
+  cambios: Record<string, unknown>,
+): Record<string, unknown> {
+  const borrados = new Set(
+    Object.entries(cambios)
+      .filter(([, valor]) => valor === null || valor === '')
+      .map(([clave]) => clave),
+  );
+  return Object.fromEntries(
+    Object.entries({ ...actuales, ...cambios }).filter(([clave]) => !borrados.has(clave)),
+  );
 }
 
 function camposDe(tipo: FilaTipoTramite): Campo[] {
@@ -118,6 +154,17 @@ async function validarDatos(
     if (evento.estado !== 'VERIFICADO') {
       throw new AppError(409, 'EVENTO_NO_VERIFICADO', 'El evento todavia no esta verificado');
     }
+  }
+
+  if (!tipo.pideFechas && (valores.fechaSalida !== null || valores.fechaRetorno !== null)) {
+    throw new AppError(400, 'FECHAS_NO_PERMITIDAS', `El tramite ${tipo.codigo} no pide fechas`);
+  }
+  if (
+    valores.fechaSalida !== null &&
+    valores.fechaRetorno !== null &&
+    valores.fechaRetorno < valores.fechaSalida
+  ) {
+    throw new AppError(400, 'FECHAS_INVALIDAS', 'La fecha de retorno es anterior a la de salida');
   }
 
   // Mayor que cero lo garantiza el esquema zod de entrada.
@@ -174,6 +221,9 @@ const selectDetalle = {
   codigo: true,
   estado: true,
   pasoActual: true,
+  pasoIniciadoEn: true,
+  fechaSalida: true,
+  fechaRetorno: true,
   datos: true,
   montoSolicitado: true,
   montoAprobado: true,
@@ -212,7 +262,9 @@ function aDetalle(fila: FilaDetalle): DetalleSolicitud {
   const { solicitanteId: _s, tipoTramite, aprobaciones, datos, ...resto } = fila;
   return {
     ...resto,
-    datos: datos !== null && typeof datos === 'object' && !Array.isArray(datos) ? datos : {},
+    fechaSalida: fila.fechaSalida && fechaDeColumna(fila.fechaSalida),
+    fechaRetorno: fila.fechaRetorno && fechaDeColumna(fila.fechaRetorno),
+    datos: comoObjeto(datos),
     montoSolicitado: decimal(fila.montoSolicitado),
     montoAprobado: decimal(fila.montoAprobado),
     tipo: aTipoPublico(tipoTramite),
@@ -227,7 +279,18 @@ async function puedeVer(
   if (fila.solicitanteId === usuario.id) return true;
   if (fila.participantes.some((p) => p.usuario.id === usuario.id)) return true;
   if (usuario.roles.includes('DIRECTOR')) return true;
-  return esAprobadorDeSolicitud(usuario, fila.id);
+  return (
+    (await esAprobadorDeSolicitud(usuario, fila.id)) || (await firmaLaCadena(usuario, fila.id))
+  );
+}
+
+/** Para otros modulos que deben responder 404 a quien no ve la solicitud. */
+export async function puedeVerSolicitud(id: number, usuario: UsuarioAutenticado): Promise<boolean> {
+  const fila = await prisma.solicitud.findUnique({
+    where: { id },
+    select: { id: true, solicitanteId: true, participantes: { select: { usuario: persona } } },
+  });
+  return fila !== null && (await puedeVer(fila, usuario));
 }
 
 export async function obtenerDetalle(
@@ -329,13 +392,22 @@ export async function crearSolicitud(
       eventoId: entrada.eventoId ?? null,
       docenteResponsableId: entrada.docenteResponsableId ?? null,
       montoSolicitado: entrada.montoSolicitado ?? null,
+      fechaSalida: entrada.fechaSalida ?? null,
+      fechaRetorno: entrada.fechaRetorno ?? null,
       datos: entrada.datos,
     };
     await validarDatos(
       tx,
       tipo,
       valores,
-      new Set(['eventoId', 'docenteResponsableId', 'montoSolicitado', 'datos']),
+      new Set([
+        'eventoId',
+        'docenteResponsableId',
+        'montoSolicitado',
+        'fechaSalida',
+        'fechaRetorno',
+        'datos',
+      ]),
       null,
     );
 
@@ -344,8 +416,7 @@ export async function crearSolicitud(
         codigo: await siguienteCodigo(tx, tipo),
         tipoTramiteId: tipo.id,
         solicitanteId: usuario.id,
-        ...valores,
-        datos: valores.datos as Prisma.InputJsonObject,
+        ...aColumnas(valores),
         estado: 'BORRADOR',
         // Todo tramite tiene al solicitante como participante LIDER, aun si es individual.
         participantes: { create: { usuarioId: usuario.id, rol: 'LIDER', confirmado: true } },
@@ -356,14 +427,19 @@ export async function crearSolicitud(
   return obtenerDetalle(id, usuario);
 }
 
-/** Carga para escribir: 404 si no la ve, 403 si no es suya, 409 si no es editable. */
-async function cargarParaEditar(
+/**
+ * Carga para escribir: 404 si no la ve, 403 si no es suya, 409 si no es editable. Bloquea
+ * la fila hasta el fin de la transaccion: dos escrituras a la vez sobre la misma solicitud
+ * se ordenan en vez de pisarse.
+ */
+export async function cargarParaEditar(
   tx: ClienteTransaccion,
   id: number,
   usuario: UsuarioAutenticado,
   accion: string,
   estados: readonly EstadoSolicitud[] = ESTADOS_EDITABLES,
 ) {
+  await tx.$queryRaw`SELECT 1 FROM solicitudes WHERE id = ${id} FOR UPDATE`;
   const fila = await tx.solicitud.findUnique({
     where: { id },
     select: {
@@ -373,6 +449,10 @@ async function cargarParaEditar(
       eventoId: true,
       docenteResponsableId: true,
       montoSolicitado: true,
+      fechaSalida: true,
+      fechaRetorno: true,
+      pasoActual: true,
+      codigo: true,
       datos: true,
       tipoTramite: { select: selectTipoTramite },
       participantes: { select: { usuario: { select: { id: true } } } },
@@ -393,10 +473,7 @@ export async function editarSolicitud(
 ): Promise<DetalleSolicitud> {
   await transaccion(async (tx) => {
     const actual = await cargarParaEditar(tx, id, usuario, 'editar');
-    const datosActuales =
-      actual.datos !== null && typeof actual.datos === 'object' && !Array.isArray(actual.datos)
-        ? (actual.datos as Record<string, unknown>)
-        : {};
+    const fechaActual = (valor: Date | null): string | null => valor && fechaDeColumna(valor);
     const valores: DatosSolicitud = {
       eventoId: cambios.eventoId === undefined ? actual.eventoId : cambios.eventoId,
       docenteResponsableId:
@@ -407,17 +484,22 @@ export async function editarSolicitud(
         cambios.montoSolicitado === undefined
           ? (actual.montoSolicitado?.toNumber() ?? null)
           : cambios.montoSolicitado,
-      datos: cambios.datos ?? datosActuales,
+      fechaSalida:
+        cambios.fechaSalida === undefined ? fechaActual(actual.fechaSalida) : cambios.fechaSalida,
+      fechaRetorno:
+        cambios.fechaRetorno === undefined
+          ? fechaActual(actual.fechaRetorno)
+          : cambios.fechaRetorno,
+      datos: cambios.datos
+        ? mezclarDatos(comoObjeto(actual.datos), cambios.datos)
+        : comoObjeto(actual.datos),
     };
     const cambiados = new Set(
       (Object.keys(cambios) as (keyof DatosSolicitud)[]).filter((k) => cambios[k] !== undefined),
     );
     await validarDatos(tx, actual.tipoTramite, valores, cambiados, id);
 
-    await tx.solicitud.update({
-      where: { id },
-      data: { ...valores, datos: valores.datos as Prisma.InputJsonObject },
-    });
+    await tx.solicitud.update({ where: { id }, data: aColumnas(valores) });
   });
   return obtenerDetalle(id, usuario);
 }
@@ -525,18 +607,24 @@ export async function quitarParticipante(
 // ---------------------------------------------------------------------------
 
 /**
- * Arma, desde la base, lo que la maquina necesita para decidir `enviar`. Lo usara el
- * endpoint de envio; hoy lo usa el test que comprueba que la semilla es alcanzable.
+ * Arma, desde la base, lo que la maquina necesita para decidir `enviar` (y para validar
+ * un reenvio). Lo usan modulos/aprobaciones y el test que comprueba que la semilla es
+ * alcanzable.
  * "Se pidio apoyo" = el tramite admite monto: hoy solo APOYO_ECONOMICO, que existe
  * para eso.
  */
-export async function contextoDeEnvio(solicitudId: number): Promise<ContextoDe<'enviar'>> {
-  const fila = await prisma.solicitud.findUnique({
+export async function contextoDeEnvio(
+  solicitudId: number,
+  cliente: ClienteTransaccion | typeof prisma = prisma,
+): Promise<ContextoDe<'enviar'>> {
+  const fila = await cliente.solicitud.findUnique({
     where: { id: solicitudId },
     select: {
       datos: true,
       docenteResponsableId: true,
       montoSolicitado: true,
+      fechaSalida: true,
+      fechaRetorno: true,
       tipoTramite: { select: selectTipoTramite },
       _count: { select: { participantes: true } },
     },
@@ -548,9 +636,12 @@ export async function contextoDeEnvio(solicitudId: number): Promise<ContextoDe<'
       esquemaCampos: tipo.esquemaCampos,
       esGrupal: tipo.esGrupal,
       permiteMonto: tipo.permiteMonto,
+      pideFechas: tipo.pideFechas,
       pasos: tipo.pasos,
     },
     datos: fila.datos,
+    fechaSalida: fila.fechaSalida && fechaDeColumna(fila.fechaSalida),
+    fechaRetorno: fila.fechaRetorno && fechaDeColumna(fila.fechaRetorno),
     docenteResponsable:
       fila.docenteResponsableId === null
         ? null

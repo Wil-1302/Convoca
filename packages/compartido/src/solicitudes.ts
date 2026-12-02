@@ -11,6 +11,7 @@ const id = z.number().int().positive();
 // Decimal(10, 2) en la base. Si viene, debe ser mayor que cero.
 const monto = z.number().positive('El monto debe ser mayor que cero').max(99_999_999.99);
 const datos = z.record(z.string(), z.unknown());
+const dia = z.iso.date('Usa el formato AAAA-MM-DD');
 
 // ---------------------------------------------------------------------------
 // Entrada
@@ -22,16 +23,25 @@ export const crearSolicitudSchema = z.object({
   eventoId: id.nullish(),
   docenteResponsableId: id.nullish(),
   montoSolicitado: monto.nullish(),
+  /** Si el tramite pideFechas: dias en que el estudiante deja de asistir ("AAAA-MM-DD"). */
+  fechaSalida: dia.nullish(),
+  fechaRetorno: dia.nullish(),
   /** Respuestas (parciales) al formulario: se validan contra el esquemaCampos del tipo. */
   datos: datos.default({}),
 });
 
-/** El tipo no se cambia. datos reemplaza las respuestas completas (no se mezcla). */
+/**
+ * El tipo no se cambia. `datos` se MEZCLA con las respuestas guardadas: basta mandar los
+ * campos que cambiaron (asi el borrador se guarda campo por campo). Un campo en null o ""
+ * se borra.
+ */
 export const editarSolicitudSchema = z
   .object({
     eventoId: id.nullable(),
     docenteResponsableId: id.nullable(),
     montoSolicitado: monto.nullable(),
+    fechaSalida: dia.nullable(),
+    fechaRetorno: dia.nullable(),
     datos,
   })
   .partial()
@@ -73,6 +83,8 @@ export interface TipoTramitePublico {
   descripcion: string;
   esquemaCampos: Campo[];
   requiereEvento: boolean;
+  /** El formulario pide el rango salida-retorno (fechaSalida, fechaRetorno). */
+  pideFechas: boolean;
   esGrupal: boolean;
   permiteMonto: boolean;
   generaConstancia: boolean;
@@ -109,7 +121,8 @@ export interface FirmaSolicitud<TFecha = string> {
   decision: Decision;
   comentario: string | null;
   firmadaEn: TFecha;
-  aprobador: PersonaBreve;
+  /** null: la firmo el sistema (decision OMITIDA, paso opcional vencido). */
+  aprobador: PersonaBreve | null;
 }
 
 export interface DocumentoSolicitud<TFecha = string> {
@@ -124,6 +137,11 @@ export interface DetalleSolicitud<TFecha = string> {
   codigo: string;
   estado: EstadoSolicitud;
   pasoActual: number | null;
+  /** Desde cuando espera decision el paso actual. */
+  pasoIniciadoEn: TFecha | null;
+  /** "AAAA-MM-DD" (dias de Lima) o null. */
+  fechaSalida: string | null;
+  fechaRetorno: string | null;
   datos: Record<string, unknown>;
   montoSolicitado: string | null;
   montoAprobado: string | null;

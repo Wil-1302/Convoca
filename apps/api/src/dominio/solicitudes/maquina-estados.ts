@@ -9,12 +9,16 @@
  *   EN_REVISION al menos un nivel ya firmo y avanza por los que faltan
  *   OBSERVADA   un aprobador la devolvio con comentario
  *   RECHAZADA   terminal
- *   APROBADA    firmaron todos los niveles obligatorios
+ *   APROBADA    pasaron todos los niveles: firmados, o omitidos si eran opcionales
  *   EN_CURSO    llego la fecha de inicio del evento o actividad
  *   CERRADA     terminal, con reporte entregado
  *
+ * La cadena son TODOS los pasos del tramite, en orden. Un paso opcional se notifica y se
+ * decide como cualquier otro; si vence su plazo sin decision, el sistema lo omite
+ * (accion `omitir`) y la solicitud sigue al siguiente.
+ *
  * Quien puede ejecutar cada accion (dueno, aprobador del paso) no se decide aqui: eso
- * es de middleware/rbac.ts.
+ * es de los servicios y de las reglas de modulos/auth/auth.service.ts.
  */
 import {
   EstadoSolicitud,
@@ -31,6 +35,7 @@ export const ACCIONES = [
   'observar',
   'reenviar',
   'rechazar',
+  'omitir',
   'iniciar',
   'cerrar',
 ] as const;
@@ -40,7 +45,7 @@ export type Accion = (typeof ACCIONES)[number];
  * Lo que la maquina necesita saber de la solicitud.
  *   pasoActual  orden del nivel pendiente de firma; en OBSERVADA, el nivel que observo;
  *               null si no hay nivel pendiente (BORRADOR, RECHAZADA, APROBADA en adelante).
- *   firmas      ordenes de los niveles que ya aprobaron, en orden.
+ *   firmas      ordenes de los niveles que ya pasaron (aprobados u omitidos), en orden.
  */
 export interface Situacion {
   estado: EstadoSolicitud;
@@ -61,10 +66,15 @@ export interface Contextos {
       esquemaCampos: Campo[];
       esGrupal: boolean;
       permiteMonto: boolean;
+      /** El tramite pide el rango salida-retorno. */
+      pideFechas: boolean;
       pasos: PasoCadena[];
     };
     /** Respuestas al formulario (solicitudes.datos). */
     datos: unknown;
+    /** "AAAA-MM-DD" o null. */
+    fechaSalida: string | null;
+    fechaRetorno: string | null;
     /** Con sus roles vigentes hoy; null si no se eligio. */
     docenteResponsable: { id: number; roles: RolUsuario[] } | null;
     /** Filas en participantes, incluido el responsable. */
@@ -77,6 +87,7 @@ export interface Contextos {
   observar: { comentario: string };
   reenviar: Record<string, never>;
   rechazar: { comentario: string };
+  omitir: { pasos: PasoCadena[] };
   iniciar: { ahora: Date; fechaInicio: Date };
   cerrar: { reporteEntregado: boolean };
 }
@@ -85,8 +96,8 @@ export type ContextoDe<A extends Accion> = Contextos[A];
 /** Que acciones admite cada estado. Lo que no esta aqui no es una transicion. */
 const PERMITIDAS: Record<EstadoSolicitud, readonly Accion[]> = {
   BORRADOR: ['enviar'],
-  ENVIADA: ['aprobar', 'observar', 'rechazar'],
-  EN_REVISION: ['aprobar', 'observar', 'rechazar'],
+  ENVIADA: ['aprobar', 'observar', 'rechazar', 'omitir'],
+  EN_REVISION: ['aprobar', 'observar', 'rechazar', 'omitir'],
   OBSERVADA: ['reenviar'],
   RECHAZADA: [],
   APROBADA: ['iniciar'],
@@ -107,12 +118,23 @@ const invalida = (codigo: string, mensaje: string, detalles?: unknown): AppError
 
 // --- Cadena --------------------------------------------------------------------
 
-/** Ordenes de los niveles obligatorios, ascendentes: los que hay que firmar. */
+/** Ordenes de todos los niveles, ascendentes. */
 function niveles(pasos: PasoCadena[]): number[] {
-  return pasos
-    .filter((p) => p.obligatorio)
-    .map((p) => p.orden)
-    .sort((a, b) => a - b);
+  return pasos.map((p) => p.orden).sort((a, b) => a - b);
+}
+
+/** Pasa el nivel actual (firmado u omitido) y avanza al siguiente, o termina APROBADA. */
+function avanzar(actual: Situacion, pasos: PasoCadena[]): Situacion {
+  const paso = exigirPasoPendiente(actual);
+  const ordenes = niveles(pasos);
+  if (!ordenes.includes(paso)) {
+    throw conflicto('ESTADO_INCONSISTENTE', `El paso ${paso} no es un nivel de la cadena`);
+  }
+  const firmas = [...actual.firmas, paso];
+  const siguiente = ordenes.find((orden) => orden > paso);
+  return siguiente === undefined
+    ? { estado: 'APROBADA', pasoActual: null, firmas }
+    : { estado: 'EN_REVISION', pasoActual: siguiente, firmas };
 }
 
 function exigirComentario(comentario: string): void {
@@ -130,9 +152,21 @@ function exigirPasoPendiente(actual: Situacion): number {
 
 // --- Acciones ------------------------------------------------------------------
 
-function enviar(contexto: ContextoDe<'enviar'>): Situacion {
-  const { tramite, datos, docenteResponsable, participantes, solicitaApoyo, montoSolicitado } =
-    contexto;
+/**
+ * Lo que una solicitud debe cumplir para entrar a la cadena. Se exige al enviar y otra vez
+ * al reenviar una OBSERVADA (el estudiante pudo cambiar los datos entre tanto).
+ */
+export function validarEnvio(contexto: ContextoDe<'enviar'>): void {
+  const {
+    tramite,
+    datos,
+    docenteResponsable,
+    participantes,
+    solicitaApoyo,
+    montoSolicitado,
+    fechaSalida,
+    fechaRetorno,
+  } = contexto;
 
   const resultado = construirEsquemaDatos(tramite.esquemaCampos).safeParse(datos);
   if (!resultado.success) {
@@ -169,7 +203,25 @@ function enviar(contexto: ContextoDe<'enviar'>): Situacion {
     throw invalida('MONTO_REQUERIDO', 'Indica el monto del apoyo que solicitas');
   }
 
-  const [primero] = niveles(tramite.pasos);
+  if (tramite.pideFechas) {
+    if (fechaSalida === null || fechaRetorno === null) {
+      throw invalida('FECHAS_REQUERIDAS', 'Indica desde y hasta cuando no asistiras a clases');
+    }
+    // "AAAA-MM-DD" se compara bien como texto.
+    if (fechaRetorno < fechaSalida) {
+      throw invalida('FECHAS_INVALIDAS', 'La fecha de retorno es anterior a la de salida');
+    }
+  }
+
+  // Solo pasos opcionales: el sistema podria aprobarla sin que nadie la lea.
+  if (!tramite.pasos.some((p) => p.obligatorio)) {
+    throw conflicto('CADENA_VACIA', 'El tipo de tramite no tiene niveles obligatorios');
+  }
+}
+
+function enviar(contexto: ContextoDe<'enviar'>): Situacion {
+  validarEnvio(contexto);
+  const [primero] = niveles(contexto.tramite.pasos);
   if (primero === undefined) {
     throw conflicto('CADENA_VACIA', 'El tipo de tramite no tiene niveles de aprobacion');
   }
@@ -177,16 +229,16 @@ function enviar(contexto: ContextoDe<'enviar'>): Situacion {
 }
 
 function aprobar(actual: Situacion, { pasos }: ContextoDe<'aprobar'>): Situacion {
+  return avanzar(actual, pasos);
+}
+
+/** Solo un paso opcional se omite (lo hace el sistema cuando vence su plazo). */
+function omitir(actual: Situacion, { pasos }: ContextoDe<'omitir'>): Situacion {
   const paso = exigirPasoPendiente(actual);
-  const ordenes = niveles(pasos);
-  if (!ordenes.includes(paso)) {
-    throw conflicto('ESTADO_INCONSISTENTE', `El paso ${paso} no es un nivel de la cadena`);
+  if (pasos.find((p) => p.orden === paso)?.obligatorio !== false) {
+    throw conflicto('PASO_OBLIGATORIO', `El paso ${paso} es obligatorio: no se puede omitir`);
   }
-  const firmas = [...actual.firmas, paso];
-  const siguiente = ordenes.find((orden) => orden > paso);
-  return siguiente === undefined
-    ? { estado: 'APROBADA', pasoActual: null, firmas }
-    : { estado: 'EN_REVISION', pasoActual: siguiente, firmas };
+  return avanzar(actual, pasos);
 }
 
 function observar(actual: Situacion, { comentario }: ContextoDe<'observar'>): Situacion {
@@ -237,7 +289,9 @@ function cerrar(actual: Situacion, { reporteEntregado }: ContextoDe<'cerrar'>): 
  *   409 TRANSICION_INVALIDA   la accion no aplica al estado
  *   400 DATOS_INVALIDOS, DOCENTE_RESPONSABLE_REQUERIDO, DOCENTE_RESPONSABLE_SIN_ROL,
  *       PARTICIPANTES_REQUERIDOS, MONTO_REQUERIDO, COMENTARIO_REQUERIDO
- *   409 CADENA_VACIA, ANTES_DE_INICIO, REPORTE_PENDIENTE, ESTADO_INCONSISTENTE
+ *       FECHAS_REQUERIDAS, FECHAS_INVALIDAS
+ *   409 CADENA_VACIA, PASO_OBLIGATORIO, ANTES_DE_INICIO, REPORTE_PENDIENTE,
+ *       ESTADO_INCONSISTENTE
  */
 export function transicion<A extends Accion>(
   actual: Situacion,
@@ -268,6 +322,8 @@ export function transicion<A extends Accion>(
       return reenviar(actual);
     case 'rechazar':
       return rechazar(actual, c as ContextoDe<'rechazar'>);
+    case 'omitir':
+      return omitir(actual, c as ContextoDe<'omitir'>);
     case 'iniciar':
       return iniciar(actual, c as ContextoDe<'iniciar'>);
     case 'cerrar':

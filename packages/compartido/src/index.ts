@@ -10,3 +10,5 @@ export * from './eventos.js';
 export * from './tramites.js';
 export * from './avisos.js';
 export * from './solicitudes.js';
+export * from './aprobaciones.js';
+export * from './clases.js';

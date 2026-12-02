@@ -303,15 +303,54 @@ export async function esDuenoDeSolicitud(usuarioId: number, solicitudId: number)
 const ROLES_DOCENTE_RESPONSABLE = ['DOCENTE', 'TUTOR'] as const;
 
 /**
- * Le toca firmar: la solicitud esta en revision (ENVIADA / EN_REVISION) y el paso actual
- * es suyo:
- *   - paso TUTOR o DOCENTE: es el docente responsable de la solicitud y tiene vigente el
- *     rol DOCENTE o TUTOR (el mismo requisito que se valida al enviar). No se exige que
- *     los participantes sean sus alumnos: en una visita tecnica el responsable lleva
+ * Firma un paso con este rol: decide quien firma cada nivel de la cadena.
+ *   - paso TUTOR o DOCENTE: el docente responsable de la solicitud, con rol DOCENTE o TUTOR
+ *     vigente (el mismo requisito que se valida al enviar). No se exige que los
+ *     participantes sean sus alumnos: en una visita tecnica el responsable lleva
  *     estudiantes de otros cursos. La excepcion sera la justificacion de inasistencia,
  *     donde el docente saldra del curso de la clase perdida y no de una eleccion del
- *     estudiante (se resolvera en el modulo de solicitudes).
- *   - cualquier otro paso: tiene vigente el rol que el paso pide.
+ *     estudiante.
+ *   - cualquier otro paso: quien tiene vigente el rol que el paso pide.
+ */
+export function firmaElPaso(
+  usuario: UsuarioAutenticado,
+  rolAprobador: RolUsuario,
+  docenteResponsableId: number | null,
+): boolean {
+  if (rolAprobador === 'TUTOR' || rolAprobador === 'DOCENTE') {
+    return (
+      docenteResponsableId === usuario.id &&
+      ROLES_DOCENTE_RESPONSABLE.some((rol) => usuario.roles.includes(rol))
+    );
+  }
+  return usuario.roles.includes(rolAprobador);
+}
+
+/** Ids de quienes firman un paso (para avisarles que les toca). */
+export async function firmantesDePaso(
+  rolAprobador: RolUsuario,
+  docenteResponsableId: number | null,
+): Promise<number[]> {
+  if (rolAprobador === 'TUTOR' || rolAprobador === 'DOCENTE') {
+    return docenteResponsableId === null ? [] : [docenteResponsableId];
+  }
+  const hoy = hoyEnLima();
+  const filas = await prisma.rolAsignado.findMany({
+    where: {
+      rol: rolAprobador,
+      vigenteDesde: { lte: hoy },
+      OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: hoy } }],
+      usuario: { activo: true },
+    },
+    distinct: ['usuarioId'],
+    select: { usuarioId: true },
+  });
+  return filas.map((f) => f.usuarioId);
+}
+
+/**
+ * Le toca firmar: la solicitud esta en revision (ENVIADA / EN_REVISION) y el paso actual
+ * es suyo (ver firmaElPaso).
  */
 export async function esAprobadorDeSolicitud(
   usuario: UsuarioAutenticado,
@@ -331,14 +370,31 @@ export async function esAprobadorDeSolicitud(
     select: { rolAprobador: true },
   });
   if (!paso) return false;
+  return firmaElPaso(usuario, paso.rolAprobador, solicitud.docenteResponsableId);
+}
 
-  if (paso.rolAprobador === 'TUTOR' || paso.rolAprobador === 'DOCENTE') {
-    return (
-      solicitud.docenteResponsableId === usuario.id &&
-      ROLES_DOCENTE_RESPONSABLE.some((rol) => usuario.roles.includes(rol))
-    );
-  }
-  return usuario.roles.includes(paso.rolAprobador);
+/**
+ * Firma la cadena de una solicitud ya enviada: ya decidio en algun paso, o firma alguno de
+ * sus pasos (antes, ahora o despues). Puede ver la solicitud y sus clases afectadas.
+ */
+export async function firmaLaCadena(
+  usuario: UsuarioAutenticado,
+  solicitudId: number,
+): Promise<boolean> {
+  const solicitud = await prisma.solicitud.findUnique({
+    where: { id: solicitudId },
+    select: {
+      estado: true,
+      docenteResponsableId: true,
+      tipoTramite: { select: { pasos: { select: { rolAprobador: true } } } },
+      _count: { select: { aprobaciones: { where: { aprobadorId: usuario.id } } } },
+    },
+  });
+  if (!solicitud || solicitud.estado === 'BORRADOR') return false;
+  if (solicitud._count.aprobaciones > 0) return true;
+  return solicitud.tipoTramite.pasos.some((p) =>
+    firmaElPaso(usuario, p.rolAprobador, solicitud.docenteResponsableId),
+  );
 }
 
 export async function esCreadorDeEvento(usuarioId: number, eventoId: number): Promise<boolean> {

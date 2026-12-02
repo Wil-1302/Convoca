@@ -11,6 +11,7 @@ export const selectTipoTramite = {
   descripcion: true,
   esquemaCampos: true,
   requiereEvento: true,
+  pideFechas: true,
   esGrupal: true,
   permiteMonto: true,
   generaConstancia: true,

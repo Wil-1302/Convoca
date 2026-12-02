@@ -779,7 +779,10 @@ function DetalleSolicitud({ id }: { id: number }) {
               <li key={`${firma.paso}-${indice}`}>
                 <strong>{firma.decision}</strong>
                 <span>
-                  {firma.aprobador.nombres} {firma.aprobador.apellidos} · {fecha(firma.firmadaEn)}
+                  {firma.aprobador
+                    ? `${firma.aprobador.nombres} ${firma.aprobador.apellidos}`
+                    : 'Sistema'}{' '}
+                  · {fecha(firma.firmadaEn)}
                 </span>
                 {firma.comentario && <p>{firma.comentario}</p>}
               </li>
