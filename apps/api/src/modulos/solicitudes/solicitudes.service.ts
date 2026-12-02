@@ -250,7 +250,14 @@ const selectDetalle = {
   },
   documentos: {
     orderBy: { id: 'asc' },
-    select: { id: true, tipo: true, plantillaId: true, generadoEn: true },
+    select: {
+      id: true,
+      tipo: true,
+      plantillaId: true,
+      generadoEn: true,
+      nombreArchivo: true,
+      tamanoBytes: true,
+    },
   },
 } satisfies Prisma.SolicitudSelect;
 
@@ -349,7 +356,13 @@ export async function listarMias(
       montoSolicitado: true,
       creadaEn: true,
       actualizadaEn: true,
-      tipoTramite: { select: { codigo: true, nombre: true } },
+      tipoTramite: {
+        select: {
+          codigo: true,
+          nombre: true,
+          pasos: { select: { orden: true, rolAprobador: true } },
+        },
+      },
       evento: { select: { id: true, titulo: true } },
     },
   });
@@ -357,9 +370,10 @@ export async function listarMias(
   const pagina = filas.slice(0, consulta.limite);
   const ultimo = pagina.at(-1);
   const solicitudes: SolicitudResumen[] = pagina.map(
-    ({ solicitanteId, tipoTramite, montoSolicitado, ...fila }) => ({
+    ({ solicitanteId, tipoTramite: { pasos, ...tipo }, montoSolicitado, ...fila }) => ({
       ...fila,
-      tipo: tipoTramite,
+      pasoRol: pasos.find((p) => p.orden === fila.pasoActual)?.rolAprobador ?? null,
+      tipo,
       montoSolicitado: decimal(montoSolicitado),
       miRol: solicitanteId === usuario.id ? 'SOLICITANTE' : 'PARTICIPANTE',
     }),

@@ -61,12 +61,12 @@ trámite (ver `clases_afectadas`).
 
 ### Documentos y cierre
 
-| Tabla         | Qué guarda                                                                                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plantillas`  | Plantillas HTML de los documentos de cada tipo de trámite (oficio, carta de presentación…).                                                                     |
-| `documentos`  | Archivos asociados a una solicitud: `GENERADO` (lo produce el worker desde una plantilla) o `ADJUNTO` (lo sube un usuario). Guarda la clave en MinIO y su hash. |
-| `reportes`    | Informe del estudiante al volver del evento (uno por solicitud): resultado, certificado y calificación del evento.                                              |
-| `constancias` | Constancia emitida a cada participante, con un código público de verificación (para el QR) y el hash del PDF.                                                   |
+| Tabla         | Qué guarda                                                                                                                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plantillas`  | Plantillas HTML de los documentos de cada tipo de trámite (oficio, carta de presentación…).                                                                                                                                                                                          |
+| `documentos`  | Archivos asociados a una solicitud: `GENERADO` (lo produce el worker desde una plantilla) o `ADJUNTO` (lo sube un usuario). Guarda la clave en MinIO, su hash y, si se subio, el nombre original, el tipo MIME y el tamaño; el id del documento queda en `solicitudes.datos[campo]`. |
+| `reportes`    | Informe del estudiante al volver del evento (uno por solicitud): resultado, certificado y calificación del evento.                                                                                                                                                                   |
+| `constancias` | Constancia emitida a cada participante, con un código público de verificación (para el QR) y el hash del PDF.                                                                                                                                                                        |
 
 ### Soporte
 

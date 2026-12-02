@@ -229,6 +229,11 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
       motivoRechazo: true,
       creadoEn: true,
       actualizadoEn: true,
+      // Sin sesion, un id que no existe: la lista sale vacia.
+      inscripciones: {
+        where: { usuarioId: usuario?.id ?? -1, estado: { not: 'CANCELADA' } },
+        select: { id: true },
+      },
       _count: {
         select: {
           inscripciones: { where: { estado: { not: 'CANCELADA' } } },
@@ -250,6 +255,7 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     motivoRechazo,
     creadoEn,
     actualizadoEn,
+    inscripciones,
     ...resumen
   } = evento;
   return {
@@ -265,6 +271,7 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     actualizadoEn,
     inscritos: _count.inscripciones,
     equipos: _count.equipos,
+    inscrito: inscripciones.length > 0,
   };
 }
 

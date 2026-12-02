@@ -644,6 +644,11 @@ model Documento {
   tipo        TipoDocumento
   archivoUrl  String        @map("archivo_url") // clave del objeto en MinIO
   hash        String        @db.VarChar(128) // SHA-256 del archivo
+  // Del archivo subido (ADJUNTO): para mostrarlo y descargarlo con su nombre. Null en los
+  // documentos anteriores a esta columna y en los GENERADOS.
+  nombreArchivo String?     @map("nombre_archivo") @db.VarChar(255)
+  tipoMime      String?     @map("tipo_mime") @db.VarChar(100)
+  tamanoBytes   Int?        @map("tamano_bytes")
   generadoEn  DateTime      @default(now()) @map("generado_en")
 
   solicitud Solicitud  @relation(fields: [solicitudId], references: [id], onDelete: Restrict)

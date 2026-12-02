@@ -6,9 +6,11 @@ import { aprobacionesRouter } from './modulos/aprobaciones/aprobaciones.routes.j
 import { authRouter } from './modulos/auth/auth.routes.js';
 import { avisosRouter } from './modulos/avisos/avisos.routes.js';
 import { clasesRouter } from './modulos/clases/clases.routes.js';
+import { documentosRouter } from './modulos/documentos/documentos.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
 import { solicitudesRouter } from './modulos/solicitudes/solicitudes.routes.js';
+import { usuariosRouter } from './modulos/usuarios/usuarios.routes.js';
 import { tiposTramiteRouter } from './modulos/tipos-tramite/tipos-tramite.routes.js';
 
 export interface OpcionesApp {
@@ -46,8 +48,10 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/eventos', eventosRouter);
   app.use('/api/tipos-tramite', tiposTramiteRouter);
   app.use('/api/solicitudes', clasesRouter);
+  app.use('/api/solicitudes', documentosRouter);
   app.use('/api/solicitudes', solicitudesRouter);
   app.use('/api/avisos', avisosRouter);
+  app.use('/api/usuarios', usuariosRouter);
   // /api/bandeja, /api/solicitudes/:id/enviar y /api/solicitudes/:id/decisiones
   app.use('/api', aprobacionesRouter);
 

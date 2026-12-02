@@ -1,9 +1,17 @@
 import { Route, Routes } from 'react-router-dom';
 import { ConSesion } from './layout/Rutas';
 import { Marco } from './layout/Marco';
+import { Bandeja } from './pantallas/Bandeja';
+import { BandejaDetalle } from './pantallas/BandejaDetalle';
+import { Cartelera } from './pantallas/Cartelera';
 import { Entrar } from './pantallas/Entrar';
+import { Evento } from './pantallas/Evento';
+import { EventoNuevo } from './pantallas/EventoNuevo';
 import { Galeria } from './pantallas/Galeria';
 import { NoEncontrada } from './pantallas/NoEncontrada';
+import { Tramite } from './pantallas/Tramite';
+import { TramiteNuevo } from './pantallas/TramiteNuevo';
+import { Tramites } from './pantallas/Tramites';
 
 export function Aplicacion() {
   return (
@@ -17,7 +25,14 @@ export function Aplicacion() {
           </ConSesion>
         }
       >
-        <Route path="/" element={<NoEncontrada />} />
+        <Route path="/" element={<Cartelera />} />
+        <Route path="/eventos/nuevo" element={<EventoNuevo />} />
+        <Route path="/eventos/:id" element={<Evento />} />
+        <Route path="/tramites" element={<Tramites />} />
+        <Route path="/tramites/nuevo" element={<TramiteNuevo />} />
+        <Route path="/tramites/:id" element={<Tramite />} />
+        <Route path="/bandeja" element={<Bandeja />} />
+        <Route path="/bandeja/:id" element={<BandejaDetalle />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
     </Routes>

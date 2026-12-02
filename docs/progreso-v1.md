@@ -9,7 +9,7 @@ equipos, pagos, produccion y PWA offline.
 | 0    | cerrada   | 307 + 50 + 29                        |
 | 1    | cerrada   | 353 + 50 + 29                        |
 | 2    | cerrada   | 353 + 50 + 29 (+ 2 capturas e2e)     |
-| 3    | pendiente |                                      |
+| 3    | cerrada   | 361 + 50 + 29 (+ 2 capturas e2e)     |
 | 4    | pendiente |                                      |
 
 ## Fase 0 — Rescate y auditoria
@@ -115,3 +115,43 @@ Decisiones:
   icono, el borde y el fondo.
 - La franja de modalidad usa apoyo (presencial), pizarra (virtual) y ocre (hibrido), nunca el
   acento, y siempre va con el nombre de la modalidad en texto.
+
+## Fase 3 — Pantallas de la v1
+
+Hecho:
+
+- Pantallas `/` (cartelera), `/eventos/:id`, `/eventos/nuevo`, `/tramites`, `/tramites/nuevo`,
+  `/tramites/:id`, `/bandeja` y `/bandeja/:id`, cada una con esqueleto, estado vacio con
+  ilustracion y accion, y errores en lenguaje humano. Detalle en [frontend.md](frontend.md).
+- `FormularioDinamico.tsx` desde `esquemaCampos` con `construirEsquemaDatos` de compartido;
+  guarda el borrador campo por campo, sube adjuntos, agrega compañeros si el tipo es grupal y
+  envia o reenvia.
+- Bandeja con los tres botones (comentario obligatorio para observar y rechazar, validado con
+  `decisionSchema`); DIRECTOR tiene la pestaña "Eventos por verificar" (verificar, o no
+  publicar con motivo).
+- API, lo que las pantallas necesitaban:
+  - Modulo `documentos`: `POST /api/solicitudes/:id/adjuntos?campo=&nombre=` (cuerpo crudo,
+    PDF/PNG/JPG, 10 MB) y `GET /api/solicitudes/:id/adjuntos/:documentoId`.
+  - Modulo `usuarios`: `GET /api/usuarios?rol=DOCENTE` (docentes y tutores vigentes, para el
+    docente responsable) y `?rol=ESTUDIANTE&q=` (compañeros; minimo 2 letras, maximo 10).
+  - Migracion `documentos_nombre_y_tipo`: `nombre_archivo`, `tipo_mime`, `tamano_bytes`.
+  - `FichaEvento.inscrito` y `SolicitudResumen.pasoRol` (quien firma el paso actual).
+  - Tests: `test/integracion/documentos.test.ts` (MinIO simulado en memoria).
+- `docs/frontend.md` reescrito: describia la web de Codex, que ya no existe.
+
+Decisiones:
+
+- ⚠️ Los adjuntos se suben con `express.raw` (el archivo como cuerpo, nombre y campo en la
+  query) en vez de multipart: multer seria una dependencia nueva sin aprobar. El objeto se sube
+  a MinIO dentro de la transaccion; si esta falla despues queda un objeto huerfano, nunca una
+  fila sin archivo.
+- ⚠️ `GET /api/usuarios?rol=ESTUDIANTE` lo puede usar cualquier usuario con sesion (para armar
+  su grupo): devuelve solo nombre y codigo de alumno, desde 2 letras y hasta 10 resultados.
+- ⚠️ "Pedir permiso" lleva HACKATON y CONCURSO al tramite `HACKATON`, y CONGRESO a `CONGRESO`;
+  los demas tipos de evento no muestran el boton.
+- `/tramites/nuevo?tipo=&evento=` retoma el BORRADOR propio del mismo tipo y evento si existe,
+  para que volver a pulsar "Pedir permiso" no cree borradores repetidos.
+- El selector de evento del formulario lista los eventos vigentes de la cartelera (primera
+  pagina) y siempre el ya elegido.
+- Las clases afectadas que la API niega con 403 (direccion fuera de la cadena) no se muestran;
+  no es un error para quien mira.

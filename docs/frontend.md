@@ -1,67 +1,63 @@
 # Frontend web
 
+React 18 + Vite + TypeScript + Tailwind 4, en `apps/web`. El diseño sigue la skill
+`.claude/skills/convoca-ui/SKILL.md` (colores, tipografia, movimiento y reglas que no se rompen).
+
 ## Inicio
 
-Desde la raiz del monorepo, ejecuta `make dev`. La web queda en
-`http://localhost:5173` y Vite reenvia `/api` a la API en el puerto 4000. `make dev` inicia
-PostgreSQL, Redis y MinIO con Docker Compose antes de la API y la web. El primer arranque
-requiere `.env`, migraciones y `make seed`; `make install` genera el cliente Prisma y compila
-`@convoca/compartido`.
+`make dev` levanta PostgreSQL, Redis, MinIO, la API (:4000) y la web (`http://localhost:5173`);
+Vite reenvia `/api` a la API. La semilla crea las cuentas `<rol>@convoca.test` con la
+contraseña `Convoca2026!` (solo desarrollo).
 
-La semilla de desarrollo crea las cuentas `<rol>@convoca.test` con la contraseña
-`Convoca2026!`. No uses estas credenciales fuera de desarrollo.
+## Pantallas
 
-## Funcionalidad disponible
+| Ruta              | Quien              | Que hace                                                                                                        |
+| ----------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `/entrar`         | todos              | Inicio de sesion; vuelve a la pagina pedida (`?volver=`)                                                        |
+| `/`               | todos              | Cartelera de eventos verificados e importados: busqueda, modalidad, tema y fecha (filtros en la URL)            |
+| `/eventos/:id`    | todos              | Ficha; "Inscribirme" / cancelar y, para estudiantes, "Pedir permiso" (abre el tramite con tipo y evento)        |
+| `/eventos/nuevo`  | todos              | Publicar un evento; el de un estudiante queda PENDIENTE hasta que direccion lo verifica                         |
+| `/tramites`       | todos              | Mis tramites con su estado y en que paso van                                                                    |
+| `/tramites/nuevo` | todos              | Elegir el tipo; crea el borrador (o retoma el del mismo tipo y evento) y abre `/tramites/:id`                   |
+| `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                    |
+| `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                |
+| `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas) |
+| `/ui`             | sin sesion         | Galeria de componentes en todos sus estados                                                                     |
 
-- Inicio de sesión, renovación silenciosa, recuperación de sesión al recargar y cierre de sesión.
-  El access token se mantiene en memoria; el refresh token solo viaja en la cookie HttpOnly del
-  backend.
-- Inicio con información real de eventos y solicitudes devueltos por la API.
-- Cartelera con búsqueda, tipo, modalidad, fechas, gratuidad, certificado, verificación y cursor;
-  ficha del evento e inscripción.
-- Listado, filtro por estado, detalle, participantes, firmas, documentos y edición/eliminación de
-  borradores de solicitudes.
-- Alta y edición de borradores con campos dibujados desde `esquemaCampos` y validación mediante
-  `construirEsquemaDatos` de `@convoca/compartido`.
-- Perfil a partir de `GET /api/auth/yo` y navegación institucional condicionada a roles vigentes.
+La campana de la barra muestra los avisos (se refrescan cada minuto; la bandeja tambien).
 
-## Integración
+## Formulario de un tramite
 
-Las solicitudes HTTP están centralizadas en `apps/web/src/services/api.ts`. Todas consumen el
-envoltorio `{ data }` y convierten `{ error: { codigo, mensaje } }` en errores tipados. Ante un
-401 la capa renueva una vez el access token y reintenta; la cookie de refresh no se expone a
-JavaScript.
+`tramites/FormularioDinamico.tsx` se arma desde `esquemaCampos` del tipo y valida con
+`construirEsquemaDatos` de `@convoca/compartido`, el mismo esquema que usa la API:
 
-| Pantalla / acción | Endpoint                                                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sesión            | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/yo`                                                 |
-| Eventos           | `GET /api/eventos`, `GET /api/eventos/:id`, `POST /api/eventos/:id/inscribirse`                                                               |
-| Tipos de trámite  | `GET /api/tipos-tramite`                                                                                                                      |
-| Solicitudes       | `GET /api/solicitudes/mias`, `GET /api/solicitudes/:id`, `POST /api/solicitudes`, `PATCH /api/solicitudes/:id`, `DELETE /api/solicitudes/:id` |
-
-## Funcionalidad pendiente en backend
-
-La implementación se basa en rutas registradas en `apps/api/src/app.ts`, no solo en la
-documentación:
-
-- No existe endpoint para consultar las inscripciones propias, ni la lista de eventos indica si
-  el usuario ya está inscrito. Por ello “Mis inscripciones” informa esta limitación y no simula
-  resultados. Cancelar inscripción se soporta en `DELETE /api/eventos/:id/inscribirse`, pero la
-  UI no puede ofrecerlo con seguridad hasta que la API exponga el estado de inscripción.
-- No hay endpoint para subir documentos; los campos `archivo` aceptan el ID de un documento ya
-  existente y la UI explica esa limitación.
-- No hay búsqueda de eventos para asociarlos desde el formulario ni búsqueda de usuarios para
-  elegir docente responsable o gestionar integrantes; por ahora esos valores requieren sus IDs.
-- La API no tiene endpoints para enviar una solicitud a aprobación, aprobar, observar, rechazar,
-  generar constancias o tramitar notificaciones. Los borradores son funcionales, pero su envío y
-  los paneles institucionales quedan pendientes.
-- El resumen del inicio deriva sus cifras de las respuestas de listados, no de un endpoint de
-  analítica. No se inventan métricas adicionales.
-- No existe endpoint de recuperación de contraseña.
+- Las columnas que gobiernan el flujo (evento, docente responsable, fechas, monto) aparecen
+  segun el tipo (`requiereEvento`, paso TUTOR/DOCENTE, `pideFechas`, `permiteMonto`).
+- Se guarda campo por campo: los textos al salir del campo, el resto al cambiarlos, con
+  `PATCH /api/solicitudes/:id` (mezcla `datos`). El valor por defecto de cada campo en
+  react-hook-form es lo ultimo guardado, asi se sabe que falta guardar.
+- Los archivos se suben al elegirlos (`POST /api/solicitudes/:id/adjuntos?campo=&nombre=`, cuerpo
+  crudo, PDF/PNG/JPG hasta 10 MB) y se descargan con la sesion (blob).
+- Si el tipo es grupal, se agregan compañeros buscandolos por nombre o codigo.
+- Al enviar se valida todo, se guarda lo pendiente y se envia (o se reenvia si estaba
+  OBSERVADA).
 
 ## Estructura
 
-`src/pages/` contiene las vistas; `src/components/` reúne estados reutilizables; `src/layouts/`
-define la navegación autenticada; `src/session/` mantiene el contexto y hook de sesión;
-`src/services/api.ts` centraliza HTTP y `src/utils/` concentra formato y errores. `src/types/`
-reexporta tipos sin redefinir los contratos de `@convoca/compartido`. No se añadieron dependencias.
+```
+src/api/        cliente.ts (fetch, renovacion unica del token, errores tipados),
+                endpoints.ts (contratos de compartido), consultas.ts (TanStack Query)
+src/session/    sesion: access token en memoria; el refresh va en cookie httpOnly SameSite=Strict
+src/layout/     Marco (barra, navegacion lateral / inferior), Campana, rutas con sesion
+src/pantallas/  una por ruta
+src/tramites/   formulario dinamico, participantes, respuestas y clases afectadas
+src/ui/         componentes de la skill (TarjetaEvento, LineaTramite, EstadoChip, SelloConstancia, ...)
+src/utils/      formato de fechas (Intl, America/Lima) y mensajes de error humanos
+```
+
+ESLint prohibe `localStorage` y `sessionStorage` en la web.
+
+## Pruebas de punta a punta
+
+`make e2e` recrea la base `<base>_e2e`, la migra y la siembra, levanta API (:4100) y web (:5174)
+contra ella y corre Playwright (`e2e/`). Ver "Probar la v1" en el README.

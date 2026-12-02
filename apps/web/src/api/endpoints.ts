@@ -18,10 +18,11 @@ import type {
   PaginaSolicitudes,
   PerfilUsuario,
   TipoTramitePublico,
+  PersonaBuscada,
   AvisoApp,
   EventoResumen,
 } from '@convoca/compartido';
-import { api, json } from './cliente';
+import { api, apiArchivo, json } from './cliente';
 
 /** Lo que el formulario de evento manda: las fechas como texto ISO, igual que por JSON. */
 export type NuevoEvento = Omit<CrearEvento, 'fechaInicio' | 'fechaFin' | 'inscripcionCierra'> & {
@@ -85,8 +86,20 @@ export const solicitudes = {
   clasesAfectadas: (id: number) => api<ClasesAfectadas>(`/solicitudes/${id}/clases-afectadas`),
   agregarParticipante: (id: number, usuarioId: number) =>
     api<DetalleSolicitud>(`/solicitudes/${id}/participantes`, json('POST', { usuarioId })),
+  subirAdjunto: (id: number, campo: string, archivo: File) =>
+    api<DetalleSolicitud>(
+      `/solicitudes/${id}/adjuntos${consulta({ campo, nombre: archivo.name })}`,
+      { method: 'POST', body: archivo, headers: { 'Content-Type': archivo.type } },
+    ),
+  descargarAdjunto: (id: number, documentoId: number) =>
+    apiArchivo(`/solicitudes/${id}/adjuntos/${documentoId}`),
   quitarParticipante: (id: number, usuarioId: number) =>
     api<DetalleSolicitud>(`/solicitudes/${id}/participantes/${usuarioId}`, json('DELETE')),
+};
+
+export const usuarios = {
+  buscar: (rol: 'DOCENTE' | 'ESTUDIANTE', q?: string) =>
+    api<PersonaBuscada[]>(`/usuarios${consulta({ rol, q })}`),
 };
 
 export const bandeja = {

@@ -96,6 +96,8 @@ export interface SolicitudResumen<TFecha = string> {
   codigo: string;
   estado: EstadoSolicitud;
   pasoActual: number | null;
+  /** Rol que firma el paso actual (null si no hay paso pendiente). */
+  pasoRol: RolUsuario | null;
   tipo: { codigo: string; nombre: string };
   evento: { id: number; titulo: string } | null;
   montoSolicitado: string | null;
@@ -108,6 +110,11 @@ export interface SolicitudResumen<TFecha = string> {
 export interface PaginaSolicitudes<TFecha = string> {
   solicitudes: SolicitudResumen<TFecha>[];
   siguienteCursor: string | null;
+}
+
+/** Una persona en la busqueda de docentes o companeros (GET /api/usuarios). */
+export interface PersonaBuscada extends PersonaBreve {
+  codigoAlumno: string | null;
 }
 
 export interface ParticipanteSolicitud {
@@ -130,6 +137,9 @@ export interface DocumentoSolicitud<TFecha = string> {
   tipo: TipoDocumento;
   plantillaId: number | null;
   generadoEn: TFecha;
+  /** Nombre con que se subio el adjunto (null en los generados y en los antiguos). */
+  nombreArchivo: string | null;
+  tamanoBytes: number | null;
 }
 
 export interface DetalleSolicitud<TFecha = string> {

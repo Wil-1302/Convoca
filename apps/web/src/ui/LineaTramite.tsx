@@ -56,6 +56,8 @@ interface Props {
   estado: EstadoSolicitud;
   pasoActual: number | null;
   enviadaEn: string | null;
+  /** Quien mira no es quien la pidio (bandeja): se habla en tercera persona. */
+  solicitante?: string;
 }
 
 /**
@@ -63,7 +65,7 @@ interface Props {
  * cuando y su comentario). El paso que espera decision late suave; un paso OMITIDO va en
  * gris con su motivo. Un paso puede tener varias firmas (observo y despues aprobo).
  */
-export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn }: Props) {
+export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, solicitante }: Props) {
   const ordenados = [...pasos].sort((a, b) => a.orden - b.orden);
   const terminada = estado === 'RECHAZADA';
 
@@ -74,7 +76,13 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn }: P
         punto={
           enviadaEn ? 'bg-tinta text-papel' : 'border border-dashed border-tinta/30 text-tinta/50'
         }
-        titulo={enviadaEn ? 'Enviaste la solicitud' : 'Todavía no la envías'}
+        titulo={
+          enviadaEn
+            ? solicitante
+              ? `${solicitante} la envió`
+              : 'Enviaste la solicitud'
+            : 'Todavía no la envías'
+        }
         detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando la envíes, empieza la revisión.'}
         ultimo={ordenados.length === 0}
       />

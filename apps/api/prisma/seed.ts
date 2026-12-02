@@ -666,12 +666,18 @@ async function adjuntarEjemplo(
     where: { solicitudId: solicitud.id, archivoUrl },
     select: { id: true },
   });
+  const metadatos = {
+    hash,
+    nombreArchivo: `${clave}.pdf`,
+    tipoMime: 'application/pdf',
+    tamanoBytes: archivo.length,
+  };
   if (existente) {
-    await prisma.documento.update({ where: { id: existente.id }, data: { hash } });
+    await prisma.documento.update({ where: { id: existente.id }, data: metadatos });
     return existente.id;
   }
   const { id } = await prisma.documento.create({
-    data: { solicitudId: solicitud.id, tipo: 'ADJUNTO', archivoUrl, hash },
+    data: { solicitudId: solicitud.id, tipo: 'ADJUNTO', archivoUrl, ...metadatos },
     select: { id: true },
   });
   return id;

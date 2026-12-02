@@ -16,6 +16,7 @@ import {
   eventos,
   solicitudes,
   tiposTramite,
+  usuarios,
   type FiltrosCartelera,
   type NuevoEvento,
 } from './endpoints';
@@ -29,6 +30,8 @@ export const claves = {
   clases: (id: number) => ['solicitudes', id, 'clases'] as const,
   bandeja: ['bandeja'] as const,
   avisos: ['avisos'] as const,
+  docentes: ['usuarios', 'docentes'] as const,
+  estudiantes: (q: string) => ['usuarios', 'estudiantes', q] as const,
 };
 
 // --- Eventos ---------------------------------------------------------------------
@@ -145,8 +148,9 @@ export function useParticipantes(id: number) {
 
 // --- Bandeja ---------------------------------------------------------------------
 
+/** Se refresca sola cada minuto: lo que llega a tu paso aparece sin recargar. */
 export function useBandeja() {
-  return useQuery({ queryKey: claves.bandeja, queryFn: bandeja.obtener });
+  return useQuery({ queryKey: claves.bandeja, queryFn: bandeja.obtener, refetchInterval: 60_000 });
 }
 
 export function useDecidir(id: number) {
@@ -176,5 +180,38 @@ export function useMarcarLeido() {
   return useMutation({
     mutationFn: (id: number) => avisos.marcarLeido(id),
     onSuccess: () => cliente.invalidateQueries({ queryKey: claves.avisos }),
+  });
+}
+
+// --- Personas y adjuntos -----------------------------------------------------------
+
+export function useDocentes(habilitada = true) {
+  return useQuery({
+    queryKey: claves.docentes,
+    queryFn: () => usuarios.buscar('DOCENTE'),
+    staleTime: 10 * 60 * 1000,
+    enabled: habilitada,
+  });
+}
+
+/** Busca companeros desde 2 letras. */
+export function useBuscarEstudiantes(q: string) {
+  const texto = q.trim();
+  return useQuery({
+    queryKey: claves.estudiantes(texto),
+    queryFn: () => usuarios.buscar('ESTUDIANTE', texto),
+    enabled: texto.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSubirAdjunto(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ campo, archivo }: { campo: string; archivo: File }) =>
+      solicitudes.subirAdjunto(id, campo, archivo),
+    onSuccess: (detalle) => {
+      cliente.setQueryData(claves.solicitud(id), detalle);
+    },
   });
 }

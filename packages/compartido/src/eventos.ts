@@ -184,6 +184,8 @@ export interface FichaEvento<TFecha = string> extends EventoResumen<TFecha> {
   verificadoPorId: number | null;
   motivoRechazo: string | null;
   inscritos: number; // inscripciones no canceladas
+  /** Quien pregunta tiene una inscripcion no cancelada (false sin sesion). */
+  inscrito: boolean;
   equipos: number;
   creadoEn: TFecha;
   actualizadoEn: TFecha;
