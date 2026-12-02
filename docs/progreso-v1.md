@@ -4,13 +4,13 @@ Rama `v1`. Objetivo: que un estudiante, un docente y la direccion hagan el recor
 desde el navegador. Fuera de alcance: PDF y constancias, colas de PDF, panel con graficos,
 equipos, pagos, produccion y PWA offline.
 
-| Fase | Estado    | Tests (API + agregador + compartido) |
-| ---- | --------- | ------------------------------------ |
-| 0    | cerrada   | 307 + 50 + 29                        |
-| 1    | cerrada   | 353 + 50 + 29                        |
-| 2    | cerrada   | 353 + 50 + 29 (+ 2 capturas e2e)     |
-| 3    | cerrada   | 361 + 50 + 29 (+ 2 capturas e2e)     |
-| 4    | pendiente |                                      |
+| Fase | Estado  | Tests (API + agregador + compartido) |
+| ---- | ------- | ------------------------------------ |
+| 0    | cerrada | 307 + 50 + 29                        |
+| 1    | cerrada | 353 + 50 + 29                        |
+| 2    | cerrada | 353 + 50 + 29 (+ 2 capturas e2e)     |
+| 3    | cerrada | 361 + 50 + 29 (+ 2 capturas e2e)     |
+| 4    | cerrada | 361 + 50 + 29 (+ 3 e2e)              |
 
 ## Fase 0 — Rescate y auditoria
 
@@ -155,3 +155,33 @@ Decisiones:
   pagina) y siempre el ya elegido.
 - Las clases afectadas que la API niega con 403 (direccion fuera de la cadena) no se muestran;
   no es un error para quien mira.
+
+## Fase 4 — Guion de punta a punta
+
+Hecho:
+
+- `e2e/v1.spec.ts`: los siete pasos del guion a 375 px, con una captura por paso en
+  `e2e/capturas/` (mas tres a 1280 px). Corre con `make e2e` contra `<base>_e2e`.
+- Seccion "Probar la v1" en el README, con el guion y las cuentas.
+- Lo que el guion y sus capturas destaparon, ya corregido:
+  - Al volver a una solicitud observada, el evento y el docente aparecian sin elegir: la
+    opcion elegida se quitaba y volvia a aparecer cuando cargaba la lista. Ahora va fija y
+    primero, y el guion lo comprueba.
+  - Un nombre de archivo largo ensanchaba el formulario mas que su tarjeta (`fieldset` con
+    `min-width` automatico).
+  - En la bandeja la linea decia "Enviaste la solicitud" a quien firma; ahora "<nombre> la
+    envio".
+  - La bandeja no traia lo que llegaba mientras estaba abierta: se refresca cada minuto.
+  - El formulario repetia el nombre del tramite como titulo de seccion.
+
+## Pendiente para la proxima sesion
+
+- Constancias PDF y su cola en Redis (el worker), y llenar `clases_afectadas` al generarlas.
+- Recuperar contraseña, perfil y "Mis inscripciones" (no hay pantalla ni endpoint).
+- El selector de evento del formulario solo trae la primera pagina de la cartelera; con muchos
+  eventos hara falta buscarlos.
+- Las etiquetas de eventos se guardan normalizadas (sin tildes ni mayusculas): en la web solo se
+  capitaliza la primera letra.
+- Un worker propio para `vencerPasosOpcionales` (hoy un intervalo en la API detras de
+  `VENCER_PASOS_OPCIONALES`).
+- Panel de direccion con graficos, equipos, pagos, produccion y PWA offline (fuera de la v1).
