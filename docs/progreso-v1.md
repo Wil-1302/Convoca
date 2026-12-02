@@ -237,3 +237,5 @@ Hecho:
    - ⚠️ Por usuario y no por IP: en la universidad un laboratorio entero sale por la misma IP y
      se bloquearian entre ellos. 30 por minuto alcanza para armar un grupo con holgura; los
      contadores viven en memoria (como los demas limites) hasta que haya varias instancias.
+6. CLAUDE.md documenta en "Seguridad" el orden de los errores de acceso (404 -> 403 -> 409) y su
+   unica excepcion: 409 `YA_DECIDIDA` antes del 403 para quien ya firmo la solicitud.

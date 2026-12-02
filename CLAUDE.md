@@ -83,6 +83,11 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
 - Rutas protegidas: `autenticar` (`middleware/auth.ts`) y despues `exige(...roles)` o
   `permite(...reglas)` (`middleware/rbac.ts`). Las reglas de pertenencia viven en
   `modulos/auth/auth.service.ts`.
+- Orden de los errores de acceso: **404** si no puede ver el recurso, **403** si lo ve pero no le
+  toca la accion, **409** si le toca pero el estado no lo permite.
+  - Excepcion: al decidir sobre una solicitud, quien ya firmo en ella y ya no le toca firmar
+    recibe **409 `YA_DECIDIDA`** en lugar de 403. Quien firmo puede ver la solicitud, asi que
+    decirle que ya decidio no revela nada (`decidir` en `aprobaciones.service.ts`).
 - Nunca guardar ni registrar contrasenas ni tokens; los refresh tokens solo como hash.
 
 ### Proceso
