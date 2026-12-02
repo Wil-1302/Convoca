@@ -75,14 +75,16 @@ const selectResumen = {
   requiereViaje: true,
   aficheUrl: true,
   estado: true,
+  fuente: { select: { nombre: true } },
   etiquetas: { select: { etiqueta: { select: { nombre: true } } } },
 } satisfies Prisma.EventoSelect;
 
 type FilaResumen = Prisma.EventoGetPayload<{ select: typeof selectResumen }>;
 
-function aResumen({ costo, etiquetas, ...fila }: FilaResumen): EventoResumen {
+function aResumen({ costo, etiquetas, fuente, ...fila }: FilaResumen): EventoResumen {
   return {
     ...fila,
+    fuente: fuente?.nombre ?? null,
     costo: costo?.toFixed(2) ?? null,
     etiquetas: etiquetas.map((e) => e.etiqueta.nombre).sort(),
   };

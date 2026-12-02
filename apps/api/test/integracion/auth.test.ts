@@ -64,7 +64,7 @@ describe('POST /api/auth/login', () => {
       c.startsWith(`${COOKIE_REFRESH}=`),
     );
     expect(cookie).toMatch(/HttpOnly/);
-    expect(cookie).toMatch(/SameSite=Lax/);
+    expect(cookie).toMatch(/SameSite=Strict/);
     expect(cookie).toMatch(/Path=\/api\/auth/);
     expect(cookie).toMatch(/Max-Age=604800/); // 7 dias
     expect(cookie).not.toMatch(/Secure/); // solo en produccion

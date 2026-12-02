@@ -1,29 +1,97 @@
-import type { PerfilUsuario } from '../types';
+/**
+ * Formato de fechas, cifras y nombres para la web. Todo con Intl en la zona de Lima: nada
+ * de librerias de fechas. Las fechas sin hora ("AAAA-MM-DD") son dias de Lima.
+ */
+import type { PersonaBreve } from '@convoca/compartido';
 
-export function nombreCompleto(perfil: PerfilUsuario): string {
-  return `${perfil.nombres} ${perfil.apellidos}`;
-}
+const ZONA = 'America/Lima';
+const LOCALE = 'es-PE';
 
-export function hoyEnLima(): string {
-  const partes = new Intl.DateTimeFormat('en-CA', {
+const formateador = (opciones: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(LOCALE, { timeZone: ZONA, ...opciones });
+
+const fCorta = formateador({ day: 'numeric', month: 'short', year: 'numeric' });
+const fLarga = formateador({ weekday: 'long', day: 'numeric', month: 'long' });
+const fDiaMes = formateador({ day: 'numeric', month: 'short' });
+const fHora = formateador({ hour: '2-digit', minute: '2-digit', hour12: false });
+const fPartes = formateador({ day: '2-digit', month: 'short', year: 'numeric' });
+
+/** Un "AAAA-MM-DD" como instante (mediodia de Lima, lejos de cualquier borde). */
+const desdeDia = (dia: string): Date => new Date(`${dia}T12:00:00-05:00`);
+const aFecha = (valor: string): Date => (valor.length === 10 ? desdeDia(valor) : new Date(valor));
+
+export const nombre = (p: Pick<PersonaBreve, 'nombres' | 'apellidos'>): string =>
+  `${p.nombres} ${p.apellidos}`;
+
+export const iniciales = (p: Pick<PersonaBreve, 'nombres' | 'apellidos'>): string =>
+  `${p.nombres.charAt(0)}${p.apellidos.charAt(0)}`.toUpperCase();
+
+/** "AAAA-MM-DD" del dia de Lima en que cae el instante (en-CA ya formatea asi). */
+export function isoDeLima(instante: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    timeZone: 'America/Lima',
-  }).formatToParts(new Date());
-  const valor = (tipo: Intl.DateTimeFormatPartTypes): string =>
-    partes.find((parte) => parte.type === tipo)?.value ?? '';
-  return `${valor('year')}-${valor('month')}-${valor('day')}`;
+  }).format(instante);
 }
 
-export function fecha(valor: string | null): string {
-  return valor
-    ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'America/Lima' }).format(
-        new Date(valor),
-      )
-    : 'Por confirmar';
+export const hoyEnLima = (ahora = new Date()): string => isoDeLima(ahora);
+
+/** "9 dic. 2026" */
+export const fechaCorta = (valor: string): string => fCorta.format(aFecha(valor));
+
+/** "miércoles, 9 de diciembre" */
+export const fechaLarga = (valor: string): string => fLarga.format(aFecha(valor));
+
+/** "9 dic., 10:30" */
+export const fechaHora = (valor: string): string =>
+  `${fDiaMes.format(aFecha(valor))}, ${fHora.format(aFecha(valor))}`;
+
+export const hora = (valor: string): string => fHora.format(aFecha(valor));
+
+/** Para la fecha grande de TarjetaEvento: { dia: "09", mes: "dic", anio: "2026" }. */
+export function partesFecha(valor: string): { dia: string; mes: string; anio: string } {
+  const partes = fPartes.formatToParts(aFecha(valor));
+  const de = (tipo: Intl.DateTimeFormatPartTypes) =>
+    partes.find((p) => p.type === tipo)?.value ?? '';
+  return { dia: de('day'), mes: de('month').replace('.', ''), anio: de('year') };
 }
 
-export function valorCampo(valor: unknown): string {
-  return typeof valor === 'string' || typeof valor === 'number' ? String(valor) : '';
+/** "9 – 11 dic. 2026", "28 dic. 2026 – 2 ene. 2027" o un solo dia. */
+export function rangoFechas(inicio: string, fin: string): string {
+  const a = aFecha(inicio);
+  const b = aFecha(fin);
+  if (isoDeLima(a) === isoDeLima(b)) return fCorta.format(a);
+  const rango = new Intl.DateTimeFormat(LOCALE, {
+    timeZone: ZONA,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return rango.formatRange(a, b);
 }
+
+const relativo = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+
+/** "hace 5 minutos", "ayer", "hace 3 días". */
+export function haceCuanto(valor: string, ahora = new Date()): string {
+  const segundos = Math.round((aFecha(valor).getTime() - ahora.getTime()) / 1000);
+  const abs = Math.abs(segundos);
+  if (abs < 60) return 'hace un momento';
+  if (abs < 3600) return relativo.format(Math.round(segundos / 60), 'minute');
+  if (abs < 86_400) return relativo.format(Math.round(segundos / 3600), 'hour');
+  if (abs < 30 * 86_400) return relativo.format(Math.round(segundos / 86_400), 'day');
+  return fechaCorta(valor);
+}
+
+/** "S/ 150.00", "Gratis". */
+export function precio(costo: string | null, moneda: string): string {
+  if (costo === null || Number(costo) === 0) return 'Gratis';
+  return new Intl.NumberFormat(LOCALE, { style: 'currency', currency: moneda }).format(
+    Number(costo),
+  );
+}
+
+export const plural = (n: number, uno: string, varios: string): string =>
+  `${n} ${n === 1 ? uno : varios}`;

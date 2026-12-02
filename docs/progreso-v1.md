@@ -8,7 +8,7 @@ equipos, pagos, produccion y PWA offline.
 | ---- | --------- | ------------------------------------ |
 | 0    | cerrada   | 307 + 50 + 29                        |
 | 1    | cerrada   | 353 + 50 + 29                        |
-| 2    | pendiente |                                      |
+| 2    | cerrada   | 353 + 50 + 29 (+ 2 capturas e2e)     |
 | 3    | pendiente |                                      |
 | 4    | pendiente |                                      |
 
@@ -76,3 +76,42 @@ Decisiones:
 - ⚠️ Las clases afectadas se calculan al pedirlas y no se guardan en `clases_afectadas`; esa
   tabla se llenara cuando se generen las constancias (fuera de la v1).
 - Dirección ve cualquier solicitud, pero sus clases afectadas solo si firma su cadena (403).
+
+## Fase 2 — Base visual
+
+Hecho:
+
+- Skill `.claude/skills/convoca-ui/SKILL.md` (no hay skill `frontend-design` instalada).
+- Dependencias aprobadas instaladas: en la web `react-router-dom`, `@tanstack/react-query`,
+  `react-hook-form`, `@hookform/resolvers`, `motion`, `lucide-react`, las dos fuentes
+  variables; en la raiz `@playwright/test`. Tailwind 4 ya estaba.
+- Tokens en `@theme` de `apps/web/src/index.css` (en Tailwind 4 la configuracion vive en el
+  CSS). Se borra la paleta por defecto entera: `blue-*`, `indigo-*` y el blanco puro no existen.
+- Layout: navegacion inferior en movil y lateral en escritorio, campana de avisos en la barra.
+- Sesion: access token en memoria; el refresh ya iba en cookie httpOnly y pasa de
+  `SameSite=Lax` a `Strict`. ESLint prohibe `localStorage` y `sessionStorage` en la web. El
+  proxy de Vite `/api` -> `:4000` ya existia.
+- Cliente tipado (`api/endpoints.ts`) con los contratos de compartido y hooks de TanStack
+  Query (`api/consultas.ts`). Se conserva el cliente de Codex (renovacion unica, errores
+  tipados) sin la jerga de sus mensajes.
+- Galeria `/ui` con todos los componentes en todos sus estados. Revisada con capturas a 375 y
+  1280 px (`e2e/galeria.spec.ts`); se corrigio: la grilla de campos desbordaba a 375 px, el
+  chip se estiraba, la hora de una firma se partia y el codigo del sello se salia del circulo.
+- Infraestructura de Playwright: `make e2e` recrea `<base>_e2e`, la migra y la siembra, y
+  levanta API (:4100) y web (:5174) contra ella. Nunca toca la base de desarrollo.
+- `EventoResumen.fuente` (nombre de la fuente del agregador o null) para la marca de origen de
+  TarjetaEvento; la semilla agrega un evento importado ficticio (example.org).
+- Se borro la web de Codex marcada "revertir" (App.tsx, index.css, Marco, Feedback). Mientras
+  tanto `/` muestra la pagina de "no existe": las pantallas llegan en la Fase 3.
+
+Decisiones:
+
+- ⚠️ Prisma Studio deja React 19 en la raiz del monorepo y la web usa React 18: las
+  librerias nuevas veian los tipos (y en el bundle, la copia) de React 19. Se resuelve sin
+  cambiar versiones con `resolve.dedupe` en Vite y `paths` en el tsconfig de la web. Pasar la
+  web a React 19 lo evitaria, pero es un cambio de dependencia que no esta aprobado.
+- Contraste: la tinta al 60 % da 4,49:1 sobre papel; se usa solo en iconos y el texto
+  secundario va al 70 % como minimo. En EstadoChip el texto va en tinta y el color en el
+  icono, el borde y el fondo.
+- La franja de modalidad usa apoyo (presencial), pizarra (virtual) y ocre (hibrido), nunca el
+  acento, y siempre va con el nombre de la modalidad en texto.

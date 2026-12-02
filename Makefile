@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck
+.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck e2e
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ lint: ## ESLint + verificacion de formato
 
 format: ## Formatea con Prettier
 	npx prettier --write .
+
+e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada en cada corrida)
+	npm run e2e
 
 typecheck: ## Verifica tipos en todos los workspaces
 	npm run typecheck

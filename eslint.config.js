@@ -90,6 +90,12 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // Ningun token (ni nada de la sesion) va al almacenamiento del navegador.
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: 'Prohibido en la web: los tokens van en memoria.' },
+        { name: 'sessionStorage', message: 'Prohibido en la web: los tokens van en memoria.' },
+      ],
     },
   },
 

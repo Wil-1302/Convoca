@@ -33,3 +33,8 @@ infra/respaldos/
 
 # Configuracion local de Claude Code
 .claude/settings.local.json
+
+# Prueba de punta a punta (Playwright)
+e2e/capturas/
+e2e/resultados/
+playwright-report/

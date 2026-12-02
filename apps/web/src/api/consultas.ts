@@ -1,0 +1,180 @@
+/**
+ * Datos de la web con TanStack Query: una clave por recurso y las invalidaciones de cada
+ * mutacion en un solo lugar.
+ */
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type { DecisionEntrada, EditarSolicitud } from '@convoca/compartido';
+import {
+  avisos,
+  bandeja,
+  eventos,
+  solicitudes,
+  tiposTramite,
+  type FiltrosCartelera,
+  type NuevoEvento,
+} from './endpoints';
+
+export const claves = {
+  cartelera: (filtros: FiltrosCartelera) => ['eventos', 'cartelera', filtros] as const,
+  evento: (id: number) => ['eventos', id] as const,
+  tiposTramite: ['tipos-tramite'] as const,
+  misSolicitudes: ['solicitudes', 'mias'] as const,
+  solicitud: (id: number) => ['solicitudes', id] as const,
+  clases: (id: number) => ['solicitudes', id, 'clases'] as const,
+  bandeja: ['bandeja'] as const,
+  avisos: ['avisos'] as const,
+};
+
+// --- Eventos ---------------------------------------------------------------------
+
+export function useCartelera(filtros: FiltrosCartelera) {
+  return useInfiniteQuery({
+    queryKey: claves.cartelera(filtros),
+    queryFn: ({ pageParam }) => eventos.listar(filtros, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (pagina) => pagina.siguienteCursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useEvento(id: number) {
+  return useQuery({ queryKey: claves.evento(id), queryFn: () => eventos.ficha(id) });
+}
+
+export function useCrearEvento() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (evento: NuevoEvento) => eventos.crear(evento),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['eventos'] }),
+  });
+}
+
+export function useInscripcion(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (inscribir: boolean) =>
+      inscribir ? eventos.inscribirse(id) : eventos.cancelarInscripcion(id),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: claves.evento(id) }),
+  });
+}
+
+export function useVerificarEvento() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: number; motivo?: string }) =>
+      motivo === undefined ? eventos.verificar(id) : eventos.rechazar(id, motivo),
+    onSuccess: async () => {
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.bandeja }),
+        cliente.invalidateQueries({ queryKey: ['eventos'] }),
+      ]);
+    },
+  });
+}
+
+// --- Tramites --------------------------------------------------------------------
+
+export function useTiposTramite() {
+  return useQuery({
+    queryKey: claves.tiposTramite,
+    queryFn: tiposTramite.listar,
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useMisSolicitudes() {
+  return useQuery({ queryKey: claves.misSolicitudes, queryFn: () => solicitudes.mias() });
+}
+
+export function useSolicitud(id: number) {
+  return useQuery({ queryKey: claves.solicitud(id), queryFn: () => solicitudes.detalle(id) });
+}
+
+export function useClasesAfectadas(id: number, habilitada = true) {
+  return useQuery({
+    queryKey: claves.clases(id),
+    queryFn: () => solicitudes.clasesAfectadas(id),
+    enabled: habilitada,
+  });
+}
+
+/** Guarda el borrador: el PATCH mezcla `datos`, asi que basta mandar lo que cambio. */
+export function useGuardarSolicitud(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (cambios: EditarSolicitud) => solicitudes.editar(id, cambios),
+    onSuccess: (detalle) => {
+      cliente.setQueryData(claves.solicitud(id), detalle);
+      void cliente.invalidateQueries({ queryKey: claves.clases(id) });
+    },
+  });
+}
+
+export function useEnviarSolicitud(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: () => solicitudes.enviar(id),
+    onSuccess: async (detalle) => {
+      cliente.setQueryData(claves.solicitud(id), detalle);
+      await cliente.invalidateQueries({ queryKey: claves.misSolicitudes });
+    },
+  });
+}
+
+export function useParticipantes(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ usuarioId, quitar }: { usuarioId: number; quitar?: boolean }) =>
+      quitar
+        ? solicitudes.quitarParticipante(id, usuarioId)
+        : solicitudes.agregarParticipante(id, usuarioId),
+    onSuccess: async () => {
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.solicitud(id) }),
+        cliente.invalidateQueries({ queryKey: claves.clases(id) }),
+      ]);
+    },
+  });
+}
+
+// --- Bandeja ---------------------------------------------------------------------
+
+export function useBandeja() {
+  return useQuery({ queryKey: claves.bandeja, queryFn: bandeja.obtener });
+}
+
+export function useDecidir(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (decision: DecisionEntrada) => solicitudes.decidir(id, decision),
+    onSuccess: async (detalle) => {
+      cliente.setQueryData(claves.solicitud(id), detalle);
+      await cliente.invalidateQueries({ queryKey: claves.bandeja });
+    },
+  });
+}
+
+// --- Avisos ----------------------------------------------------------------------
+
+export function useAvisos(habilitada: boolean) {
+  return useQuery({
+    queryKey: claves.avisos,
+    queryFn: avisos.listar,
+    enabled: habilitada,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarcarLeido() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => avisos.marcarLeido(id),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: claves.avisos }),
+  });
+}

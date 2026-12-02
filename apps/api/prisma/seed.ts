@@ -792,6 +792,50 @@ async function sembrarFuentes(): Promise<void> {
   console.log('  fuentes del agregador: 1 (devpost)');
 }
 
+/**
+ * Un evento como los que trae el agregador desde Devpost (ficticio: example.org), para que
+ * la cartelera de desarrollo muestre las dos marcas de origen. Nace VERIFICADO porque la
+ * fuente es confiable (autoVerificar).
+ */
+async function sembrarEventoImportado(): Promise<void> {
+  const fuente = await prisma.fuenteExterna.findUniqueOrThrow({
+    where: { codigo: 'devpost' },
+    select: { id: true },
+  });
+  const ref = 'semilla-hackaton-clima-2027';
+  const datos = {
+    titulo: 'Global Climate Data Hackathon 2027',
+    tipo: TipoEvento.HACKATON,
+    descripcion:
+      'Hackaton en linea para construir herramientas abiertas con datos climaticos publicos. Equipos de hasta 4 personas.',
+    organizador: 'Open Climate Collective',
+    modalidad: ModalidadEvento.VIRTUAL,
+    sede: null,
+    ciudad: null,
+    pais: 'Internacional',
+    // Viernes 15 a domingo 17 de enero de 2027
+    fechaInicio: new Date('2027-01-15T14:00:00Z'),
+    fechaFin: new Date('2027-01-17T23:00:00Z'),
+    inscripcionCierra: new Date('2027-01-10T04:59:59Z'),
+    costo: 0,
+    moneda: 'USD',
+    urlOficial: 'https://example.org/climate-data-hackathon-2027',
+    otorgaCertificado: false,
+    premio: 'USD 5 000 en premios',
+    requiereViaje: false,
+    estado: EstadoEvento.VERIFICADO,
+    fuenteId: fuente.id,
+    fuenteExternaRef: ref,
+  };
+  const existente = await prisma.evento.findFirst({
+    where: { fuenteId: fuente.id, fuenteExternaRef: ref },
+    select: { id: true },
+  });
+  if (existente) await prisma.evento.update({ where: { id: existente.id }, data: datos });
+  else await prisma.evento.create({ data: datos });
+  console.log('  eventos importados: 1 (devpost, ficticio)');
+}
+
 // ---------------------------------------------------------------------------
 
 function idDe(usuarios: Map<RolUsuario, number>, rol: RolUsuario): number {
@@ -808,6 +852,7 @@ async function main(): Promise<void> {
   await sembrarEventos(usuarios);
   await sembrarSolicitudes(usuarios);
   await sembrarFuentes();
+  await sembrarEventoImportado();
   console.log('Semilla completa.');
 }
 

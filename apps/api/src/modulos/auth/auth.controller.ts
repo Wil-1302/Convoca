@@ -9,7 +9,7 @@ import { cerrarSesion, iniciarSesion, obtenerPerfil, renovarSesion } from './aut
 // Path /api/auth: el navegador solo envia el refresh a estas rutas, no a toda la API.
 const opcionesCookie = {
   httpOnly: true,
-  sameSite: 'lax',
+  sameSite: 'strict',
   secure: env.NODE_ENV === 'production',
   path: '/api/auth',
 } as const;

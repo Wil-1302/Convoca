@@ -1,27 +1,38 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Login, PerfilUsuario } from '@convoca/compartido';
-import { alPerderSesion, api, fijarAccessToken, json, recuperarSesion } from '../services/api';
+import type { Login, PerfilUsuario, RolUsuario } from '@convoca/compartido';
+import { alPerderSesion, fijarAccessToken, recuperarSesion } from '../api/cliente';
+import { auth } from '../api/endpoints';
 import { SesionContext } from './contexto';
 
+/**
+ * Sesion de la web. Al cargar intenta renovar con la cookie de refresh; el access token
+ * queda en memoria (api/cliente.ts). Cerrar sesion o perderla borra la cache de datos.
+ */
 export function SesionProveedor({ children }: { children: ReactNode }) {
+  const cliente = useQueryClient();
   const [usuario, setUsuario] = useState<PerfilUsuario | null>(null);
   const [cargando, setCargando] = useState(true);
 
   const perder = useCallback(() => {
     fijarAccessToken(null);
     setUsuario(null);
-  }, []);
+    cliente.clear();
+  }, [cliente]);
 
   useEffect(() => {
     alPerderSesion(perder);
     let vigente = true;
     void recuperarSesion()
-      .then(() => api<PerfilUsuario>('/auth/yo'))
+      .then(() => auth.yo())
       .then((perfil) => {
         if (vigente) setUsuario(perfil);
       })
       .catch(() => {
-        if (vigente) perder();
+        if (vigente) {
+          fijarAccessToken(null);
+          setUsuario(null);
+        }
       })
       .finally(() => {
         if (vigente) setCargando(false);
@@ -33,22 +44,27 @@ export function SesionProveedor({ children }: { children: ReactNode }) {
   }, [perder]);
 
   const iniciar = useCallback(async (credenciales: Login) => {
-    const resultado = await api<{ accessToken: string; usuario: PerfilUsuario }>(
-      '/auth/login',
-      json('POST', credenciales),
-    );
+    const resultado = await auth.login(credenciales);
     fijarAccessToken(resultado.accessToken);
     setUsuario(resultado.usuario);
   }, []);
 
   const cerrar = useCallback(async () => {
-    await api<{ sesionCerrada: boolean }>('/auth/logout', json('POST'));
-    perder();
+    try {
+      await auth.logout();
+    } finally {
+      perder();
+    }
   }, [perder]);
 
+  const tieneRol = useCallback(
+    (...roles: RolUsuario[]) => usuario?.roles.some((r) => roles.includes(r.rol)) ?? false,
+    [usuario],
+  );
+
   const valor = useMemo(
-    () => ({ usuario, cargando, iniciar, cerrar }),
-    [usuario, cargando, iniciar, cerrar],
+    () => ({ usuario, cargando, iniciar, cerrar, tieneRol }),
+    [usuario, cargando, iniciar, cerrar, tieneRol],
   );
   return <SesionContext.Provider value={valor}>{children}</SesionContext.Provider>;
 }

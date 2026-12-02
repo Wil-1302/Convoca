@@ -1,3 +1,9 @@
+/**
+ * Cliente HTTP de la web. El access token vive solo en memoria (nunca en localStorage); el
+ * refresh viaja en una cookie httpOnly SameSite=Strict que la API pone en /api/auth, y el
+ * proxy de Vite deja todo en el mismo origen. Un 401 dispara una sola renovacion
+ * compartida y reintenta una vez.
+ */
 import type { Respuesta, RespuestaError } from '@convoca/compartido';
 
 let accessToken: string | null = null;
@@ -54,7 +60,7 @@ async function renovarAccessToken(): Promise<boolean> {
 /** Recupera una sesión al iniciar la app; comparte la misma renovación entre efectos concurrentes. */
 export async function recuperarSesion(): Promise<void> {
   if (!(await renovarAccessToken())) {
-    throw new ErrorApi(401, 'SESION_INVALIDA', 'Inicia sesión para continuar');
+    throw new ErrorApi(401, 'SESION_INVALIDA', 'Entra con tu cuenta para continuar');
   }
 }
 
@@ -70,14 +76,14 @@ async function decodificarError(respuesta: Response): Promise<ErrorApi> {
     return new ErrorApi(
       respuesta.status,
       'RESPUESTA_INVALIDA',
-      'No se pudo leer la respuesta del servidor',
+      'Recibimos una respuesta que no esperábamos. Inténtalo de nuevo.',
     );
   }
   if (esObjeto(cuerpo) && 'error' in cuerpo && esObjeto(cuerpo.error)) {
     const error = cuerpo.error as RespuestaError['error'];
     return new ErrorApi(respuesta.status, error.codigo, error.mensaje, error.detalles);
   }
-  return new ErrorApi(respuesta.status, 'ERROR_HTTP', 'La solicitud no pudo completarse');
+  return new ErrorApi(respuesta.status, 'ERROR_HTTP', 'No pudimos completar lo que pediste.');
 }
 
 export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
@@ -114,7 +120,7 @@ export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<
     throw new ErrorApi(
       respuesta.status,
       'RESPUESTA_INVALIDA',
-      'La API devolvió una respuesta inesperada',
+      'Recibimos una respuesta que no esperábamos. Inténtalo de nuevo.',
     );
   return cuerpo.data;
 }

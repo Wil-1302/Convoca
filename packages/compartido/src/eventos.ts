@@ -164,6 +164,8 @@ export interface EventoResumen<TFecha = string> {
   requiereViaje: boolean;
   aficheUrl: string | null;
   estado: EstadoEvento;
+  /** Nombre de la fuente de la que lo importo el agregador ("Devpost"); null si se publico en Convoca. */
+  fuente: string | null;
   etiquetas: string[];
 }
 
