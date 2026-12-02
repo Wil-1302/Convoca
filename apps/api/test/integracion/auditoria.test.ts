@@ -3,7 +3,12 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ejecutarConContexto } from '../../src/lib/contexto.js';
 import { responder } from '../../src/lib/respuesta.js';
-import { desconectarPrisma, prisma, transaccion } from '../../src/lib/prisma.js';
+import {
+  desconectarPrisma,
+  prisma,
+  transaccion,
+  type ClienteTransaccion,
+} from '../../src/lib/prisma.js';
 import { contextoAuditoria } from '../../src/middleware/audit.js';
 import { autenticar } from '../../src/middleware/auth.js';
 import { manejarErrores } from '../../src/middleware/error.js';
@@ -202,18 +207,98 @@ describe('auditoria automatica de escrituras', () => {
     });
     expect(fila?.entidadId).toMatch(new RegExp(`^${usuario.id}:TUTOR:\\d{4}-\\d{2}-\\d{2}$`));
   });
+});
 
-  it('todas las tablas del dominio tienen el trigger (salvo auditoria y tokens_refresh)', async () => {
-    const sinTrigger = await prisma.$queryRaw<{ tabla: string }[]>`
-      SELECT c.relname AS tabla
-      FROM pg_class c
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relkind = 'r'
-        AND c.relname NOT IN ('_prisma_migrations', 'auditoria', 'tokens_refresh')
-        AND NOT EXISTS (
-          SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'auditoria_cambios'
-        )`;
-    expect(sinTrigger.map((t) => t.tabla)).toEqual([]);
+// ---------------------------------------------------------------------------
+// Cobertura del trigger: CLAUDE.md exige auditoria_cambios en toda tabla nueva.
+// ---------------------------------------------------------------------------
+
+/**
+ * Las unicas tablas sin trigger, cada una con su motivo. Agregar una es una decision de
+ * diseno que necesita motivo y revision: correlativos_solicitud se agrego aqui sin motivo y
+ * el test dejo de ver que le faltaba el trigger.
+ */
+const SIN_AUDITORIA: Readonly<Record<string, string>> = {
+  _prisma_migrations: 'Registro interno de Prisma Migrate: no son datos del dominio.',
+  auditoria: 'Es la propia bitacora: se registraria a si misma (y es solo de insercion).',
+  tokens_refresh:
+    'Guarda hashes de tokens, que nunca deben llegar a la auditoria; login, renovacion y ' +
+    'logout se auditan desde la API (ver "auditoria de sesiones").',
+};
+
+interface TablaRevisada {
+  tabla: string;
+  /** null si no tiene un trigger auditoria_cambios. */
+  problema: string | null;
+}
+
+/**
+ * Todas las tablas de la base (cualquier esquema que no sea del sistema, incluidas las
+ * particionadas), leidas del catalogo, con lo que le falta a su trigger auditoria_cambios:
+ * existir, estar habilitado, ser AFTER ... FOR EACH ROW sobre INSERT, UPDATE y DELETE, y
+ * llamar a registrar_auditoria(). tgtype: 1 ROW, 2 BEFORE, 4 INSERT, 8 DELETE, 16 UPDATE,
+ * 64 INSTEAD OF.
+ */
+async function revisarTriggers(
+  cliente: ClienteTransaccion | typeof prisma,
+): Promise<TablaRevisada[]> {
+  return cliente.$queryRaw<TablaRevisada[]>`
+    SELECT c.relname AS tabla,
+      CASE
+        WHEN t.oid IS NULL THEN 'sin trigger'
+        WHEN t.tgenabled = 'D' THEN 'trigger deshabilitado'
+        WHEN t.tgtype & 1 = 0 THEN 'no es FOR EACH ROW'
+        WHEN t.tgtype & 66 <> 0 THEN 'no es AFTER'
+        WHEN t.tgtype & 28 <> 28 THEN 'no cubre INSERT, UPDATE y DELETE'
+        WHEN t.tgfoid <> 'registrar_auditoria'::regproc THEN 'no llama a registrar_auditoria'
+      END AS problema
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_trigger t ON t.tgrelid = c.oid AND t.tgname = 'auditoria_cambios'
+    WHERE c.relkind IN ('r', 'p')
+      AND NOT c.relispartition
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg_toast%'
+    ORDER BY c.relname`;
+}
+
+const conProblema = (tablas: TablaRevisada[]): string[] =>
+  tablas
+    .filter((t) => !(t.tabla in SIN_AUDITORIA) && t.problema !== null)
+    .map((t) => `${t.tabla}: ${t.problema ?? ''}`);
+
+describe('trigger auditoria_cambios en todas las tablas', () => {
+  it('toda tabla del catalogo lo tiene bien puesto, salvo las excepciones con motivo', async () => {
+    const tablas = await revisarTriggers(prisma);
+    expect(tablas.length).toBeGreaterThan(20); // leyo el catalogo de verdad
+    expect(conProblema(tablas)).toEqual([]);
+  });
+
+  it('cada excepcion existe, no tiene trigger y explica por que', async () => {
+    const tablas = new Map((await revisarTriggers(prisma)).map((t) => [t.tabla, t.problema]));
+    for (const [tabla, motivo] of Object.entries(SIN_AUDITORIA)) {
+      expect(motivo.length, tabla).toBeGreaterThan(20);
+      // Una excepcion de una tabla que ya no existe, o que ya tiene trigger, sobra.
+      expect(tablas.get(tabla), tabla).toBe('sin trigger');
+    }
+  });
+
+  it('detecta un trigger que falta o esta deshabilitado (y lo deshace)', async () => {
+    const deshacer = new Error('deshacer');
+    let encontrados: string[] = [];
+    await expect(
+      transaccion(async (tx) => {
+        await tx.$executeRaw`DROP TRIGGER auditoria_cambios ON "correlativos_solicitud"`;
+        await tx.$executeRaw`ALTER TABLE "plantillas" DISABLE TRIGGER auditoria_cambios`;
+        encontrados = conProblema(await revisarTriggers(tx));
+        throw deshacer; // la transaccion se revierte: el trigger vuelve
+      }),
+    ).rejects.toBe(deshacer);
+    expect(encontrados).toEqual([
+      'correlativos_solicitud: sin trigger',
+      'plantillas: trigger deshabilitado',
+    ]);
+    expect(conProblema(await revisarTriggers(prisma))).toEqual([]);
   });
 });
 

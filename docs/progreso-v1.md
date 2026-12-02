@@ -205,3 +205,13 @@ Hecho:
    - ⚠️ Encontrado al revisar el bundle: `NODE_ENV=development` del `.env` raiz hace que
      `vite build` empaquete React de desarrollo. No afecta a la v1 (produccion esta fuera de
      alcance), pero el despliegue tendra que construir la web con `NODE_ENV=production`.
+3. Test de triggers de auditoria: ya leia `pg_class`, pero la excepcion de
+   `correlativos_solicitud` se habia escrito dentro del SQL sin motivo y nadie lo noto. Ahora
+   las excepciones son una constante con su motivo (`_prisma_migrations`, `auditoria`,
+   `tokens_refresh`) y el test lee todas las tablas de todos los esquemas que no son del sistema,
+   incluidas las particionadas. Exige que el trigger este habilitado, sea AFTER ... FOR EACH ROW
+   sobre INSERT, UPDATE y DELETE y llame a `registrar_auditoria`. Una excepcion que ya no existe
+   o que ya tiene trigger hace fallar el test. Hay una autoprueba: dentro de una transaccion que
+   se revierte, quita el trigger de correlativos y deshabilita el de plantillas, y comprueba que
+   los detecta. Demostrado a mano: al hacer `DROP TRIGGER` en `convoca_test` el test falla con
+   `correlativos_solicitud: sin trigger`, y pasa de nuevo al restaurarlo.
