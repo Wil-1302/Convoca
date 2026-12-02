@@ -12,8 +12,6 @@ export default defineConfig(({ mode }) => {
     // @convoca/compartido desde su fuente (ver packages/compartido/package.json).
     resolve: {
       conditions: ['convoca-fuente', ...defaultClientConditions],
-      // Prisma Studio deja React 19 en la raiz del monorepo: una sola copia, la de la web.
-      dedupe: ['react', 'react-dom'],
     },
     envDir: '../../',
     server: {

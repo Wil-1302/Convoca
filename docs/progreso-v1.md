@@ -106,10 +106,8 @@ Hecho:
 
 Decisiones:
 
-- ⚠️ Prisma Studio deja React 19 en la raiz del monorepo y la web usa React 18: las
-  librerias nuevas veian los tipos (y en el bundle, la copia) de React 19. Se resuelve sin
-  cambiar versiones con `resolve.dedupe` en Vite y `paths` en el tsconfig de la web. Pasar la
-  web a React 19 lo evitaria, pero es un cambio de dependencia que no esta aprobado.
+- (Corregido en "Ajustes a la v1") Prisma Studio deja React 19 en la raiz y la web usaba React 18;
+  se resolvia con `resolve.dedupe` y `paths`. Ahora la web usa React 19 y no hace falta.
 - Contraste: la tinta al 60 % da 4,49:1 sobre papel; se usa solo en iconos y el texto
   secundario va al 70 % como minimo. En EstadoChip el texto va en tinta y el color en el
   icono, el borde y el fondo.
@@ -198,3 +196,12 @@ Hecho:
      APOYO_ECONOMICO y JUSTIFICACION ← todos; VISITA_TECNICA, MOVILIDAD y PRACTICAS ← ninguno.
      Los nombres de HACKATON y CONGRESO se ampliaron para que se lean bien desde un concurso o
      una feria.
+2. Una sola version de React: la web pasa a React 19.3 (react, react-dom y sus tipos) y se
+   quitan `resolve.dedupe` de Vite y `paths` del tsconfig. Ninguna otra dependencia de la web
+   necesito cambiar (router 7, TanStack Query 5, react-hook-form 7, motion, lucide ya admiten
+   React 19). Verificado: `npm ls` muestra una sola version de react, react-dom y sus tipos; los
+   sourcemaps del bundle y el prebundle de Vite en desarrollo resuelven todos a
+   `node_modules/react` de la raiz; el e2e pasa.
+   - ⚠️ Encontrado al revisar el bundle: `NODE_ENV=development` del `.env` raiz hace que
+     `vite build` empaquete React de desarrollo. No afecta a la v1 (produccion esta fuera de
+     alcance), pero el despliegue tendra que construir la web con `NODE_ENV=production`.
