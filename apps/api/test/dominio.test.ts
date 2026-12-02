@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import {
+  limpiarNombreArchivo,
+  nombreAscii,
+  nombreRfc8187,
+  tipoPorContenido,
+} from '../src/dominio/archivos.js';
 import { cruzarClases, rangoDeDias, type HorarioClase } from '../src/dominio/clases/cruce.js';
 import {
   HASH_INICIAL,
@@ -164,5 +170,48 @@ describe('firma encadenada', () => {
 
     const sinUna = [filas[0], filas[2]].filter((f) => f !== undefined);
     expect(verificarCadena(sinUna)).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Adjuntos
+// ---------------------------------------------------------------------------
+
+describe('archivos', () => {
+  const bytes = (hex: string) => Buffer.from(hex, 'hex');
+
+  it('reconoce PDF, PNG y JPG por sus primeros bytes', () => {
+    expect(tipoPorContenido(Buffer.from('%PDF-1.7\n'))).toBe('application/pdf');
+    expect(tipoPorContenido(bytes('89504e470d0a1a0a00'))).toBe('image/png');
+    expect(tipoPorContenido(bytes('ffd8ffe0'))).toBe('image/jpeg');
+  });
+
+  it('rechaza lo demas, tambien una firma corrida o cortada', () => {
+    expect(tipoPorContenido(Buffer.from(''))).toBeNull();
+    expect(tipoPorContenido(Buffer.from('%PDF'))).toBeNull(); // le falta el guion
+    expect(tipoPorContenido(Buffer.from(' %PDF-1.7'))).toBeNull();
+    expect(tipoPorContenido(bytes('4d5a9000'))).toBeNull(); // ejecutable
+    expect(tipoPorContenido(Buffer.from('GIF89a'))).toBeNull();
+  });
+
+  it('limpia el nombre: NFC, sin carpetas ni controles, espacios juntos', () => {
+    expect(limpiarNombreArchivo('Constancia de inscripción - Ñahui.pdf')).toBe(
+      'Constancia de inscripción - Ñahui.pdf',
+    );
+    expect(limpiarNombreArchivo('Ñahui.pdf'.normalize('NFD'))).toBe('Ñahui.pdf');
+    expect(limpiarNombreArchivo('C:\\Users\\ana\\cv.pdf')).toBe('cv.pdf');
+    expect(limpiarNombreArchivo('../a\r\nb.pdf')).toBe('ab.pdf');
+    expect(limpiarNombreArchivo('  dos   espacios .pdf ')).toBe('dos espacios .pdf');
+    expect(limpiarNombreArchivo('carpeta/')).toBe('');
+  });
+
+  it('arma los dos nombres de Content-Disposition', () => {
+    const nombre = "Constancia de inscripción - Ñahui (O'Higgins).pdf";
+    expect(nombreAscii(nombre)).toBe("Constancia de inscripcion - Nahui (O'Higgins).pdf");
+    expect(nombreAscii('a"b\\c€.pdf')).toBe('a_b_c_.pdf');
+    expect(nombreRfc8187(nombre)).toBe(
+      'Constancia%20de%20inscripci%C3%B3n%20-%20%C3%91ahui%20%28O%27Higgins%29.pdf',
+    );
+    expect(decodeURIComponent(nombreRfc8187(nombre))).toBe(nombre);
   });
 });

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { nombreAscii, nombreRfc8187 } from '../../dominio/archivos.js';
 import { AppError } from '../../lib/app-error.js';
 import { responder } from '../../lib/respuesta.js';
 import type { SubirAdjuntoQuery } from './documentos.schema.js';
@@ -30,9 +31,11 @@ export async function getAdjunto(req: Request, res: Response): Promise<void> {
   res.setHeader('Content-Type', archivo.tipoMime);
   res.setHeader(
     'Content-Disposition',
-    `inline; filename*=UTF-8''${encodeURIComponent(archivo.nombre)}`,
+    // RFC 6266: filename ASCII de respaldo y filename* con el nombre real en UTF-8.
+    `inline; filename="${nombreAscii(archivo.nombre)}"; filename*=UTF-8''${nombreRfc8187(archivo.nombre)}`,
   );
   if (archivo.tamanoBytes !== null) res.setHeader('Content-Length', archivo.tamanoBytes);
   res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   archivo.contenido.pipe(res);
 }

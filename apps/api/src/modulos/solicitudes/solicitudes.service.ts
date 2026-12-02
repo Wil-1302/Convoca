@@ -263,6 +263,7 @@ const selectDetalle = {
       plantillaId: true,
       generadoEn: true,
       nombreArchivo: true,
+      tipoMime: true,
       tamanoBytes: true,
     },
   },

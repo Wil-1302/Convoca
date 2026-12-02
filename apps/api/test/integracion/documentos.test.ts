@@ -138,6 +138,102 @@ describe('adjuntos', () => {
   });
 });
 
+describe('adjuntos: tamaño, tipo real y nombres', () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const JPG = Buffer.from('ffd8ffe000104a46494600010100', 'hex');
+  const subirCrudo = (contenido: Buffer, tipo: string, nombre = 'archivo.pdf') =>
+    pedir(
+      'post',
+      `/api/solicitudes/${solicitudId}/adjuntos?${new URLSearchParams({
+        campo: 'constanciaInscripcion',
+        nombre,
+      }).toString()}`,
+      'estudiante',
+    )
+      .set('Content-Type', tipo)
+      .send(contenido);
+  const ultimo = (res: request.Response) => (res.body.data as DetalleSolicitud).documentos.at(-1);
+
+  it('rechaza un archivo de mas de 10 MB con un mensaje claro', async () => {
+    const grande = Buffer.concat([PDF, Buffer.alloc(10 * 1024 * 1024)]);
+    const res = await subirCrudo(grande, 'application/pdf');
+    expect(res.status).toBe(413);
+    expect(res.body.error).toEqual({
+      codigo: 'ARCHIVO_DEMASIADO_GRANDE',
+      mensaje: 'El archivo pasa de 10 MB',
+    });
+  });
+
+  it('acepta justo 10 MB', async () => {
+    const justo = Buffer.concat([PDF, Buffer.alloc(10 * 1024 * 1024 - PDF.length)]);
+    expect((await subirCrudo(justo, 'application/pdf')).status).toBe(201);
+  });
+
+  it('mira los bytes: un texto o un ejecutable que dicen ser PDF no pasan', async () => {
+    for (const falso of [
+      Buffer.from('hola, no soy un pdf'),
+      Buffer.from('4d5a90000300000004000000', 'hex'), // MZ: ejecutable de Windows
+      Buffer.from('<html><script>alert(1)</script></html>'),
+    ]) {
+      const res = await subirCrudo(falso, 'application/pdf');
+      expect(res.status, falso.toString('hex', 0, 4)).toBe(415);
+      expect(res.body.error.codigo).toBe('TIPO_NO_ADMITIDO');
+    }
+  });
+
+  it('el tipo declarado tiene que coincidir con el contenido', async () => {
+    const res = await subirCrudo(PNG, 'application/pdf', 'foto.pdf');
+    expect(res.status).toBe(415);
+    expect(res.body.error.codigo).toBe('TIPO_NO_COINCIDE');
+  });
+
+  it('acepta PNG y JPG reales y guarda el tipo de los bytes', async () => {
+    const png = await subirCrudo(PNG, 'image/png', 'foto.png');
+    expect(png.status).toBe(201);
+    expect(ultimo(png)?.tipoMime).toBe('image/png');
+    const jpg = await subirCrudo(JPG, 'image/jpeg', 'foto.jpg');
+    expect(jpg.status).toBe(201);
+    expect(ultimo(jpg)?.tipoMime).toBe('image/jpeg');
+  });
+
+  it('conserva un nombre con tildes y ñ, y lo devuelve al descargar', async () => {
+    const nombre = 'Constancia de inscripción - Ñahui.pdf';
+    const res = await subirCrudo(PDF, 'application/pdf', nombre);
+    expect(res.status).toBe(201);
+    const documento = ultimo(res);
+    expect(documento?.nombreArchivo).toBe(nombre);
+
+    const descarga = await pedir(
+      'get',
+      `/api/solicitudes/${solicitudId}/adjuntos/${documento?.id}`,
+      'estudiante',
+    ).buffer(true);
+    expect(descarga.status).toBe(200);
+    const disposicion = descarga.headers['content-disposition'] as string;
+    // RFC 6266: filename* con UTF-8 para quien lo entiende y filename ASCII de respaldo.
+    expect(disposicion).toContain(`filename*=UTF-8''${encodeURIComponent(nombre)}`);
+    expect(disposicion).toContain('filename="Constancia de inscripcion - Nahui.pdf"');
+  });
+
+  it('normaliza el nombre: misma forma Unicode, sin rutas ni saltos de linea', async () => {
+    // macOS manda las tildes descompuestas (n + ~ combinable).
+    const descompuesto = 'Ñahui.pdf'.normalize('NFD');
+    const res = await subirCrudo(PDF, 'application/pdf', descompuesto);
+    expect(ultimo(res)?.nombreArchivo).toBe('Ñahui.pdf');
+
+    const raro = await subirCrudo(PDF, 'application/pdf', '../../etc/x"\r\nSet-Cookie: a=b.pdf');
+    expect(raro.status).toBe(201);
+    const documento = ultimo(raro);
+    expect(documento?.nombreArchivo).not.toMatch(/[/\r\n]/);
+    const descarga = await pedir(
+      'get',
+      `/api/solicitudes/${solicitudId}/adjuntos/${documento?.id}`,
+      'estudiante',
+    );
+    expect(descarga.headers['set-cookie']).toBeUndefined();
+  });
+});
+
 describe('GET /api/usuarios', () => {
   it('lista los docentes responsables posibles, sin correo', async () => {
     const res = await pedir('get', '/api/usuarios?rol=DOCENTE', 'estudiante');

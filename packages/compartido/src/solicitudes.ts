@@ -141,6 +141,7 @@ export interface DocumentoSolicitud<TFecha = string> {
   generadoEn: TFecha;
   /** Nombre con que se subio el adjunto (null en los generados y en los antiguos). */
   nombreArchivo: string | null;
+  tipoMime: string | null;
   tamanoBytes: number | null;
 }
 

@@ -20,6 +20,11 @@ const POR_CODIGO: Record<string, string> = {
   INSCRIPCION_CERRADA: 'La inscripción a este evento ya cerró.',
   YA_PARTICIPA: 'Esa persona ya está en la solicitud.',
   TRAMITE_INDIVIDUAL: 'Este trámite es individual: no admite más participantes.',
+  TIPO_NO_ADMITIDO: 'Sube un PDF o una imagen PNG o JPG.',
+  TIPO_NO_COINCIDE:
+    'Ese archivo no es lo que dice su extensión. Vuelve a guardarlo como PDF, PNG o JPG y súbelo otra vez.',
+  ARCHIVO_DEMASIADO_GRANDE: 'El archivo pasa de 10 MB. Prueba con uno más liviano.',
+  ARCHIVO_VACIO: 'Ese archivo está vacío.',
   CADENA_VACIA: 'Este trámite todavía no tiene quién lo apruebe. Avísale a la dirección.',
 };
 

@@ -13,10 +13,12 @@ import type { DetalleSolicitud } from '../solicitudes/solicitudes.schema.js';
 import { aTipoPublico } from '../tipos-tramite/tipos-tramite.service.js';
 import {
   MAXIMO_ADJUNTO_BYTES,
-  TIPOS_ADJUNTO,
-  type ArchivoDescarga,
-  type SubirAdjuntoQuery,
-} from './documentos.schema.js';
+  NOMBRE_TIPO,
+  esTipoAdjunto,
+  tipoPorContenido,
+  type TipoAdjunto,
+} from '../../dominio/archivos.js';
+import type { ArchivoDescarga, SubirAdjuntoQuery } from './documentos.schema.js';
 
 /**
  * Adjuntos de una solicitud: el estudiante sube un archivo para un campo `archivo` de su
@@ -24,14 +26,11 @@ import {
  * la solicitud. Los GENERADOS (constancias) llegaran con el worker.
  */
 
-const EXTENSION: Record<(typeof TIPOS_ADJUNTO)[number], string> = {
+const EXTENSION: Record<TipoAdjunto, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
   'image/jpeg': 'jpg',
 };
-
-const esTipoAdjunto = (tipo: string): tipo is (typeof TIPOS_ADJUNTO)[number] =>
-  (TIPOS_ADJUNTO as readonly string[]).includes(tipo);
 
 /**
  * 404 / 403 / 409 como al editar; 400 si el campo no es un archivo del formulario; 415 si
@@ -60,6 +59,18 @@ export async function subirAdjunto(
     if (contenido.length === 0) throw new AppError(400, 'ARCHIVO_VACIO', 'El archivo esta vacio');
     if (contenido.length > MAXIMO_ADJUNTO_BYTES) {
       throw new AppError(413, 'ARCHIVO_DEMASIADO_GRANDE', 'El archivo pasa de 10 MB');
+    }
+    // La cabecera la escribe el cliente: el tipo se decide por los bytes.
+    const real = tipoPorContenido(contenido);
+    if (real === null) {
+      throw new AppError(415, 'TIPO_NO_ADMITIDO', 'Sube un PDF o una imagen PNG o JPG');
+    }
+    if (real !== tipo) {
+      throw new AppError(
+        415,
+        'TIPO_NO_COINCIDE',
+        `El archivo dice ser ${NOMBRE_TIPO[tipo]} pero es ${NOMBRE_TIPO[real]}`,
+      );
     }
 
     const archivoUrl = `adjuntos/${solicitud.codigo}/${randomUUID()}.${EXTENSION[tipo]}`;

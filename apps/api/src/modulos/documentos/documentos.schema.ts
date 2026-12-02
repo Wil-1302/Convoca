@@ -1,8 +1,7 @@
 import { z } from 'zod';
+import { limpiarNombreArchivo } from '../../dominio/archivos.js';
 
-/** Tipos de archivo que se aceptan como adjunto y su tope (10 MB). */
-export const TIPOS_ADJUNTO = ['application/pdf', 'image/png', 'image/jpeg'] as const;
-export const MAXIMO_ADJUNTO_BYTES = 10 * 1024 * 1024;
+export { MAXIMO_ADJUNTO_BYTES, TIPOS_ADJUNTO } from '../../dominio/archivos.js';
 
 export const idSolicitudParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -16,7 +15,10 @@ export const documentoParamsSchema = z.object({
 /** El archivo va en el cuerpo, crudo; el campo del formulario y el nombre, en la query. */
 export const subirAdjuntoQuerySchema = z.object({
   campo: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/, 'Campo no valido'),
-  nombre: z.string().trim().min(1).max(255),
+  nombre: z
+    .string()
+    .transform(limpiarNombreArchivo)
+    .pipe(z.string().min(1, 'El archivo necesita un nombre').max(255)),
 });
 
 export type SubirAdjuntoQuery = z.infer<typeof subirAdjuntoQuerySchema>;

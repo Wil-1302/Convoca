@@ -215,3 +215,16 @@ Hecho:
    se revierte, quita el trigger de correlativos y deshabilita el de plantillas, y comprueba que
    los detecta. Demostrado a mano: al hacer `DROP TRIGGER` en `convoca_test` el test falla con
    `correlativos_solicitud: sin trigger`, y pasa de nuevo al restaurarlo.
+4. Adjuntos. Lo que fallaba, con su test:
+   - El tipo solo se miraba en la cabecera: un texto o un ejecutable declarado como PDF se
+     guardaba. Ahora se decide por los primeros bytes (`dominio/archivos.ts`) y si no coincide con
+     el tipo declarado responde 415 `TIPO_NO_COINCIDE`; se guarda el tipo de los bytes.
+   - Pasar de 10 MB respondia el 413 generico ("El cuerpo excede el limite"); ahora
+     `ARCHIVO_DEMASIADO_GRANDE`, "El archivo pasa de 10 MB". Justo 10 MB pasa.
+   - "Constancia de inscripción - Ñahui.pdf" ya ida y vuelta bien, pero la descarga no tenia
+     `filename=` ASCII de respaldo y `filename*` no escapaba `'`, `(` y `)`. Los nombres se
+     normalizan a NFC (macOS manda las tildes descompuestas) y se les quitan carpetas y
+     caracteres de control. La descarga lleva `X-Content-Type-Options: nosniff`.
+   - ⚠️ La firma tiene que estar al principio del archivo: un PDF con bytes antes de `%PDF-`
+     (los lectores lo toleran) se rechaza, porque asi se arman los archivos que son dos cosas a
+     la vez. Si algun escaner institucional genera PDFs asi, habra que revisarlo.
