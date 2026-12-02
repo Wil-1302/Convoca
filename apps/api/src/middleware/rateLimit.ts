@@ -1,38 +1,44 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { AppError } from '../lib/app-error.js';
 
 export interface OpcionesLimite {
-  /** Peticiones permitidas por IP en cada ventana. */
+  /** Peticiones permitidas a cada clave (por defecto, cada IP) en cada ventana. */
   max: number;
   ventanaMs: number;
+  /** De quien se cuentan las peticiones. Por defecto la IP. */
+  clave?: (req: Request) => string;
 }
 
 /**
- * Limite por IP con ventana fija, en memoria del proceso. Alcanza mientras la API
- * corra en un solo proceso detras de nginx; con varias instancias habria que mover
- * los contadores a Redis. req.ip es la IP real del cliente gracias a 'trust proxy'.
+ * Limite por IP (o por la clave que se indique) con ventana fija, en memoria del proceso.
+ * Alcanza mientras la API corra en un solo proceso detras de nginx; con varias instancias
+ * habria que mover los contadores a Redis. req.ip es la IP real del cliente gracias a 'trust proxy'.
  *
  * Responde 429 DEMASIADAS_PETICIONES y publica las cabeceras RateLimit-* y Retry-After.
  */
-export function limitarPeticiones({ max, ventanaMs }: OpcionesLimite): RequestHandler {
+export function limitarPeticiones({
+  max,
+  ventanaMs,
+  clave = (req) => req.ip ?? 'desconocida',
+}: OpcionesLimite): RequestHandler {
   const contadores = new Map<string, { cuenta: number; reinicio: number }>();
 
   // Limpieza periodica para que IPs que ya no vuelven no se acumulen.
   const limpieza = setInterval(() => {
     const ahora = Date.now();
-    for (const [ip, contador] of contadores) {
-      if (contador.reinicio <= ahora) contadores.delete(ip);
+    for (const [quien, contador] of contadores) {
+      if (contador.reinicio <= ahora) contadores.delete(quien);
     }
   }, ventanaMs);
   limpieza.unref();
 
   return (req, res, next) => {
     const ahora = Date.now();
-    const ip = req.ip ?? 'desconocida';
-    let contador = contadores.get(ip);
+    const quien = clave(req);
+    let contador = contadores.get(quien);
     if (!contador || contador.reinicio <= ahora) {
       contador = { cuenta: 0, reinicio: ahora + ventanaMs };
-      contadores.set(ip, contador);
+      contadores.set(quien, contador);
     }
     contador.cuenta += 1;
 

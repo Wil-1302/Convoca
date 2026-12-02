@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { desconectarSemilla, sembrarTramites } from '../../prisma/seed.js';
 import { instanteLima } from '../../src/dominio/tiempo-lima.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
+import { crearApp } from '../../src/app.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
 /** Adjuntos, busqueda de personas y los campos que agrego la web (inscrito, pasoRol, fuente). */
@@ -250,6 +251,42 @@ describe('GET /api/usuarios', () => {
     expect((porCodigo.body.data as PersonaBuscada[])[0]?.codigoAlumno).toBe('2021100555');
     expect((await pedir('get', '/api/usuarios?rol=ESTUDIANTE', 'estudiante')).status).toBe(400);
     expect((await request(app).get('/api/usuarios?rol=DOCENTE')).status).toBe(401);
+  });
+
+  describe('limite de peticiones de la busqueda de estudiantes', () => {
+    const buscar = (limitada: ReturnType<typeof crearApp>, persona: Persona, rol = 'ESTUDIANTE') =>
+      request(limitada)
+        .get(`/api/usuarios?rol=${rol}&q=lucia`)
+        .set('Authorization', tokens[persona]);
+
+    it('pasado el limite responde 429 con Retry-After, y cuenta por usuario', async () => {
+      const limitada = crearApp({ limites: { auth: 10_000, general: 10_000, busqueda: 3 } });
+      const estados = [];
+      for (let i = 0; i < 4; i++) estados.push((await buscar(limitada, 'estudiante')).status);
+      expect(estados).toEqual([200, 200, 200, 429]);
+
+      const bloqueada = await buscar(limitada, 'estudiante');
+      expect(bloqueada.body.error.codigo).toBe('DEMASIADAS_PETICIONES');
+      expect(Number(bloqueada.headers['retry-after'])).toBeGreaterThan(0);
+      expect(bloqueada.headers['ratelimit-limit']).toBe('3');
+
+      // Otro usuario desde la misma IP (un laboratorio) tiene su propia cuenta.
+      expect((await buscar(limitada, 'ajeno')).status).toBe(200);
+    });
+
+    it('la lista de docentes no consume la cuota de busqueda', async () => {
+      const limitada = crearApp({ limites: { auth: 10_000, general: 10_000, busqueda: 1 } });
+      expect((await buscar(limitada, 'tutor')).status).toBe(200);
+      for (let i = 0; i < 3; i++) {
+        expect((await buscar(limitada, 'tutor', 'DOCENTE')).status).toBe(200);
+      }
+      expect((await buscar(limitada, 'tutor')).status).toBe(429);
+    });
+
+    it('por defecto son 30 por minuto', async () => {
+      const res = await buscar(crearApp(), 'estudiante');
+      expect(res.headers['ratelimit-limit']).toBe('30');
+    });
   });
 });
 

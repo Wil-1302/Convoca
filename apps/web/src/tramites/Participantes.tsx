@@ -1,6 +1,6 @@
 import type { DetalleSolicitud, RolParticipante } from '@convoca/compartido';
 import { Search, UserMinus, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBuscarEstudiantes, useParticipantes } from '../api/consultas';
 import { Boton } from '../ui/Boton';
 import { EntradaTexto } from '../ui/Campos';
@@ -23,7 +23,17 @@ export function Participantes({
   editable: boolean;
 }) {
   const [busqueda, setBusqueda] = useState('');
-  const resultados = useBuscarEstudiantes(editable ? busqueda : '');
+  // Busca cuando dejas de escribir, no por tecla: la API limita las busquedas por minuto.
+  const [buscado, setBuscado] = useState('');
+  useEffect(() => {
+    const espera = setTimeout(() => {
+      setBuscado(busqueda);
+    }, 300);
+    return () => {
+      clearTimeout(espera);
+    };
+  }, [busqueda]);
+  const resultados = useBuscarEstudiantes(editable ? buscado : '');
   const cambio = useParticipantes(detalle.id);
   const ya = new Set(detalle.participantes.map((p) => p.usuario.id));
 
@@ -83,16 +93,18 @@ export function Participantes({
             />
           </div>
           {busqueda.trim().length >= 2 &&
-            (resultados.isPending ? (
+            (resultados.isPending || buscado !== busqueda ? (
               <Bloque className="h-11 w-full" />
-            ) : resultados.data && resultados.data.length === 0 ? (
+            ) : resultados.isError ? (
+              <ErrorEnLinea error={resultados.error} />
+            ) : resultados.data.length === 0 ? (
               <p className="text-[14px] text-tinta/70">
                 No encontramos a nadie con ese nombre o código.
               </p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {resultados.data
-                  ?.filter((p) => !ya.has(p.id))
+                  .filter((p) => !ya.has(p.id))
                   .map((p) => (
                     <li key={p.id}>
                       <button

@@ -9,7 +9,7 @@ export const PASSWORD = 'Clave-de-prueba-2026';
 
 /** La app real con limites altos (el rate limit tiene su propio test). */
 export function appDePruebas(): Express {
-  return crearApp({ limites: { auth: 10_000, general: 10_000 } });
+  return crearApp({ limites: { auth: 10_000, general: 10_000, busqueda: 10_000 } });
 }
 
 /**

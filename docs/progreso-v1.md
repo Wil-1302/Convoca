@@ -228,3 +228,12 @@ Hecho:
    - ⚠️ La firma tiene que estar al principio del archivo: un PDF con bytes antes de `%PDF-`
      (los lectores lo toleran) se rechaza, porque asi se arman los archivos que son dos cosas a
      la vez. Si algun escaner institucional genera PDFs asi, habra que revisarlo.
+5. Busqueda de estudiantes con limite: `limitarPeticiones` (el middleware que ya existia) acepta
+   ahora de quien contar (`clave`); `GET /api/usuarios?rol=ESTUDIANTE` usa un limite propio de
+   30 por minuto **por usuario** (`limites.busqueda` en `crearApp`), aparte del general por IP.
+   La lista de docentes no lo consume. La web espera 300 ms sin teclear antes de buscar y muestra
+   el aviso si se pasa. Tests: 429 con `Retry-After` al pasar el limite, cuota propia de otro
+   usuario desde la misma IP, docentes fuera de la cuota y 30 por defecto.
+   - ⚠️ Por usuario y no por IP: en la universidad un laboratorio entero sale por la misma IP y
+     se bloquearian entre ellos. 30 por minuto alcanza para armar un grupo con holgura; los
+     contadores viven en memoria (como los demas limites) hasta que haya varias instancias.
