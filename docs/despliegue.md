@@ -1,0 +1,287 @@
+# Despliegue de Convoca en produccion
+
+Guia para seguir por SSH en el servidor, desde una maquina Linux recien instalada hasta el
+primer respaldo. Todo corre en Docker con `compose.prod.yml`; en el servidor no hace falta
+Node, ni Postgres, ni nginx instalados aparte.
+
+Antes de llevarlo al servidor se puede probar todo en local con `make prod-check` (ver al
+final).
+
+## Que se levanta
+
+| Servicio       | Que hace                                                               | Puertos en el host |
+| -------------- | ---------------------------------------------------------------------- | ------------------ |
+| `nginx`        | Sirve la web (estaticos) y hace de proxy a la API. TLS.                | 80 y 443           |
+| `api`          | API Express. **Una sola instancia** (limite de peticiones en memoria). | ninguno            |
+| `migraciones`  | `prisma migrate deploy` y termina; la API espera a que acabe bien.     | ninguno            |
+| `postgres`     | PostgreSQL 16                                                          | ninguno            |
+| `redis`        | Redis 7 (cola de PDFs cuando exista el worker)                         | ninguno            |
+| `minio`        | Adjuntos y PDFs                                                        | ninguno            |
+| `minio-init`   | Crea el bucket y el usuario de la app en MinIO, y termina              | ninguno            |
+| `certbot`      | Obtiene y renueva el certificado (solo modo `letsencrypt`)             | ninguno            |
+| `agregador`    | Importa convocatorias externas. Tarea: la dispara el cron del host     | ninguno            |
+| `herramientas` | Carga inicial y otras tareas de una vez (CLI de Prisma)                | ninguno            |
+
+Postgres, Redis, MinIO y la API estan en una red interna sin salida a internet y sin acceso
+desde el host. Los datos viven en volumenes con nombre (`convoca-prod_postgres_datos`,
+`convoca-prod_minio_datos`, ...): `docker compose down` no los borra; `down -v` si.
+
+### Tareas programadas: cron del host
+
+El agregador (cada 6 horas) y el respaldo diario corren desde el cron del **host**, no desde un
+contenedor con cron propio:
+
+- El respaldo necesita el host de todos modos (escribe en una carpeta del host y llama a
+  `docker compose exec`); un contenedor con cron tendria que montar el socket de Docker, que
+  equivale a dar root del servidor a ese contenedor.
+- `docker compose run --rm agregador` levanta un contenedor nuevo con la imagen actual cada
+  vez: despues de un despliegue usa el codigo nuevo sin reiniciar nada, y no hay un proceso
+  ocioso ocupando memoria entre corridas.
+- Sus registros quedan en `/var/log/convoca/` con logrotate, donde se miran con `tail`.
+
+## Requisitos del servidor
+
+- Linux de 64 bits (x86_64 o arm64). La guia usa Ubuntu 24.04 o Debian 12/13.
+- 2 nucleos, **4 GB de RAM** (la primera construccion de las imagenes es lo que mas pide) y
+  20 GB libres, mas lo que ocupen los adjuntos y los respaldos.
+- **Docker Engine 28 o superior** con el plugin Compose v2. La red interna usa una opcion de
+  Docker 28 (`inhibit_ipv4`) para que ni el propio host llegue a la base.
+- Acceso de salida a internet (descargar imagenes y paquetes, y el agregador).
+- Para el modo `letsencrypt`: un dominio que apunte a la IP publica del servidor y los
+  puertos 80 y 443 abiertos desde internet. Sin eso, modo `autofirmado`.
+
+## 1. Instalar Docker
+
+Con un usuario con `sudo` (no root):
+
+```bash
+sudo apt update && sudo apt install -y ca-certificates curl git openssl make
+# Repositorio oficial de Docker (Ubuntu; en Debian cambia "ubuntu" por "debian")
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+  https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" |
+  sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+
+# Usar docker sin sudo (cerrar la sesion SSH y volver a entrar despues)
+sudo usermod -aG docker "$USER"
+```
+
+Comprobar, ya en la sesion nueva:
+
+```bash
+docker version --format '{{.Server.Version}}'   # 28.x o mas
+docker compose version                           # v2 o mas
+docker run --rm hello-world
+```
+
+No instales el `docker.io` de los repositorios de la distribucion: suele ser una version
+anterior a la 28.
+
+## 2. Cortafuegos
+
+Solo 22 (SSH), 80 y 443. Con `ufw`:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+Ojo: los puertos que publica Docker no pasan por las reglas de `ufw`. Aqui no importa porque
+el unico contenedor que publica puertos es nginx (80 y 443), pero no agregues `ports:` a otro
+servicio de `compose.prod.yml` creyendo que `ufw` lo va a tapar.
+
+## 3. Traer el codigo
+
+```bash
+sudo mkdir -p /opt/convoca && sudo chown "$USER": /opt/convoca
+git clone <url-del-repositorio> /opt/convoca
+cd /opt/convoca
+git checkout main            # o la etiqueta de la version a desplegar
+```
+
+Todos los comandos que siguen se corren desde `/opt/convoca`.
+
+## 4. Variables y secretos
+
+```bash
+make prod-secretos           # crea .env.produccion (permisos 600) con secretos nuevos de openssl
+nano .env.produccion         # completa lo marcado con COMPLETAR
+```
+
+Cada variable esta explicada en `.env.produccion.ejemplo`. Las que se completan a mano:
+
+- **Modo TLS**, una de dos:
+  - Con dominio: `TLS_MODO=letsencrypt`, `DOMINIO=convoca.undac.edu.pe` (ejemplo),
+    `LETSENCRYPT_EMAIL` (avisos de vencimiento). `SERVIDOR_NOMBRE` puede quedar en
+    `COMPLETAR`: en este modo se usa `DOMINIO`.
+  - Sin dominio: `TLS_MODO=autofirmado` y `SERVIDOR_NOMBRE` con la IP (`10.10.4.20`) o el
+    nombre con el que se entra. El navegador mostrara una advertencia la primera vez; el
+    trafico va cifrado igual.
+- `AGREGADOR_CONTACTO`: un correo institucional que alguien lea. Va en el User-Agent de cada
+  peticion del agregador a sitios externos.
+- `DIRECTOR_EMAIL`, `DIRECTOR_NOMBRES`, `DIRECTOR_APELLIDOS`: el primer DIRECTOR (paso 6).
+- `RESPALDO_DIR` (por defecto `/var/backups/convoca`) y `RESPALDO_DIAS` (14).
+
+Si queda algun `GENERAR` o `COMPLETAR`, `make prod-up` se niega a seguir y dice la linea. Si
+falta una variable obligatoria, `docker compose` no arranca y dice cual; y si un valor es
+invalido, la API, el agregador o nginx no arrancan y lo dicen en sus logs.
+
+**Guarda una copia de `.env.produccion` fuera del servidor** (un gestor de contrasenas o un
+archivo cifrado). Sin ella un respaldo se puede restaurar igual, pero hay que volver a generar
+los secretos y todas las sesiones se cierran.
+
+## 5. Construir y levantar
+
+```bash
+make prod-up
+```
+
+Hace, en orden (`infra/scripts/desplegar.sh`): verifica `.env.produccion`, respalda si ya
+habia una instalacion corriendo, construye las imagenes, levanta todo (las migraciones antes
+que la API) y comprueba `/api/salud` a traves de nginx. La primera vez tarda varios minutos
+por la construccion.
+
+Al terminar dice la URL. Para ver el estado y los logs:
+
+```bash
+make prod-ps
+make prod-logs               # Ctrl+C para salir
+```
+
+En modo `letsencrypt`, nginx arranca con un certificado autofirmado provisional y cambia solo
+al de Let's Encrypt en cuanto `certbot` lo obtiene (un minuto o dos). Si no llega, mira
+`docker compose -f compose.prod.yml --env-file .env.produccion logs certbot`: casi siempre es
+que el dominio no apunta al servidor o el puerto 80 no llega desde internet. Para probar sin
+gastar intentos (Let's Encrypt limita los fallidos), primero `LETSENCRYPT_PRUEBA=true`.
+
+## 6. Datos iniciales: tramites y primer DIRECTOR
+
+```bash
+make prod-inicial
+```
+
+Carga los tipos de tramite con sus formularios y cadenas de aprobacion, las fuentes del
+agregador (sin verificar: un ADMIN decide cuales son confiables) y crea el DIRECTOR de
+`DIRECTOR_EMAIL`. **Pide la contrasena por la terminal** (minimo 12 caracteres, sin eco): no
+va en ningun archivo. No crea usuarios de prueba. La semilla de desarrollo (`make seed`) se
+niega a correr con `NODE_ENV=production`.
+
+Se puede volver a correr: recarga el catalogo y, si ya hay un DIRECTOR vigente, no crea otro
+ni cambia contrasenas.
+
+Entra a la web con ese usuario. Desde ahi el DIRECTOR crea al resto de usuarios y roles.
+
+## 7. Tareas programadas y primer respaldo
+
+```bash
+sudo infra/scripts/instalar-cron.sh          # agregador cada 6 h y respaldo a las 03:30 de Lima
+make prod-respaldo                           # el primer respaldo, ahora
+ls -l /var/backups/convoca/
+```
+
+`instalar-cron.sh` escribe `/etc/cron.d/convoca` (las tareas corren con tu usuario, que
+debe estar en el grupo `docker`), crea `RESPALDO_DIR` y `/var/log/convoca/` y deja la rotacion
+de logs. Cron usa la hora del servidor, que puede no ser la de Lima: el script convierte las
+03:30 de Lima a la hora local (Peru no tiene horario de verano) y muestra la hora que quedo
+programada. Si despues cambias la zona horaria del servidor, vuelve a correrlo. Para probar el agregador sin esperar:
+
+```bash
+docker compose -f compose.prod.yml --env-file .env.produccion run --rm agregador
+```
+
+Cada respaldo es una carpeta `RESPALDO_DIR/AAAAMMDD-HHMMSS/` con:
+
+- `postgres.dump`: `pg_dump` en formato custom (base completa, con auditoria y triggers).
+- `minio.tar.gz`: el bucket completo (adjuntos y PDFs).
+- `SHA256SUMS`: para verificar que no se corrompieron.
+
+Se conservan los ultimos `RESPALDO_DIAS`. **Copialos a otra maquina**: un respaldo en el mismo
+disco no sirve si se pierde el disco. Por ejemplo, desde otra maquina:
+
+```bash
+rsync -a usuario@servidor:/var/backups/convoca/ /ruta/de/copias/convoca/
+```
+
+## Operacion diaria
+
+### Actualizar a una version nueva
+
+```bash
+cd /opt/convoca
+git pull                     # o git checkout <etiqueta>
+make prod-up                 # respalda, reconstruye, migra y levanta
+```
+
+Las migraciones nuevas se aplican solas (`prisma migrate deploy`) antes de que arranque la
+API. Si una falla, la API no arranca y la version anterior de los datos queda intacta en el
+respaldo que se acaba de hacer.
+
+Si el despliegue sale bien, `make prod-up` borra las imagenes viejas de Convoca (las que
+quedaron sin nombre al reconstruir y las de otra `CONVOCA_VERSION`); si falla, no borra nada.
+Solo toca imagenes con la etiqueta `convoca.proyecto`, nunca otras del servidor. La cache de
+construccion de Docker si crece con el tiempo; se ve con `docker system df` y se limpia con
+`docker builder prune`.
+
+### Restaurar un respaldo
+
+```bash
+make prod-restaurar DESDE=/var/backups/convoca/20261207-033000
+```
+
+Verifica las sumas, pide escribir `RESTAURAR`, detiene nginx y la API, **reemplaza** la base y
+el bucket por los del respaldo y vuelve a levantar todo. Las migraciones que el respaldo no
+tuviera se aplican al arrancar. Para restaurar en un servidor nuevo: pasos 1 a 5, copiar la
+carpeta del respaldo y `make prod-restaurar` (no hace falta `make prod-inicial`).
+
+`make prod-check` prueba este camino completo en cada corrida: respalda, borra los volumenes,
+levanta una base limpia, restaura y comprueba que vuelven los usuarios, la auditoria y los
+archivos.
+
+### Rotar un secreto
+
+Edita `.env.produccion` y aplica segun cual sea:
+
+- `JWT_SECRET`: `make prod-up`. Cierra todas las sesiones (todos vuelven a entrar).
+- `REDIS_PASSWORD`, `MINIO_ROOT_PASSWORD`, `MINIO_APP_PASSWORD`: `make prod-up`. `minio-init`
+  actualiza la contrasena del usuario de la app.
+- `POSTGRES_PASSWORD`: Postgres solo la lee al crear la base, asi que primero hay que
+  cambiarla dentro, **antes** de editar el archivo:
+
+  ```bash
+  docker compose -f compose.prod.yml --env-file .env.produccion exec postgres \
+    psql -U convoca -d convoca -c "ALTER USER convoca PASSWORD 'la-nueva'"
+  ```
+
+  y despues ponerla en `.env.produccion` y `make prod-up`. Genera la nueva con
+  `openssl rand -hex 32`.
+
+### Otros comandos
+
+```bash
+make prod-ps                 # estado
+make prod-logs               # logs de todo
+make prod-down               # detiene todo (conserva los datos)
+```
+
+## Probar en local antes de desplegar
+
+```bash
+make prod-check
+```
+
+Levanta `compose.prod.yml` en un proyecto aparte (`convoca-prodcheck`, puertos 18080 y
+18443, secretos nuevos y volumenes propios: no toca el entorno de desarrollo) y comprueba:
+`/api/salud`, que la web carga sin React de desarrollo, la redireccion a HTTPS, las cabeceras
+de seguridad, la carga inicial y que el DIRECTOR entra, que la API rechaza peticiones sin
+token, que la semilla se niega a correr, que Postgres, Redis, MinIO y la API no son
+alcanzables desde el host, que nada corre como root, y un respaldo restaurado sobre una base
+limpia. Al terminar lo baja todo, tambien si algo falla (`PRODCHECK_CONSERVAR=1` lo deja
+levantado para inspeccionarlo).
+
+No prueba el modo `letsencrypt`, que necesita un dominio real apuntando a la maquina.

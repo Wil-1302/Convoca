@@ -98,3 +98,5 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
   esa app no arranca.
 - Mensajes de commit **en espanol, en imperativo, una sola linea**
   (ej.: `Agrega modulo de solicitudes`).
+- **Ninguna sesion termina con cambios sin commitear.** Antes de cerrar, todo lo hecho queda
+  en commits (separados por tema) en la rama de trabajo; `git status` tiene que quedar limpio.
