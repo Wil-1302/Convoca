@@ -5,10 +5,11 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck e2e
+.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck e2e \
+        prod-secretos prod-up prod-inicial prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check
 
 help: ## Muestra esta ayuda
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 install: ## Instala dependencias del monorepo y genera el cliente de Prisma
 	npm install
@@ -62,3 +63,33 @@ e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada 
 
 typecheck: ## Verifica tipos en todos los workspaces
 	npm run typecheck
+
+# --- Produccion (compose.prod.yml + .env.produccion). Guia: docs/despliegue.md --------------
+PROD := docker compose -f compose.prod.yml --env-file .env.produccion
+
+prod-secretos: ## Produccion: crea .env.produccion con secretos nuevos (no sobrescribe)
+	infra/scripts/generar-secretos.sh
+
+prod-up: ## Produccion: respalda si hay algo corriendo, construye y levanta (desplegar.sh)
+	infra/scripts/desplegar.sh
+
+prod-inicial: ## Produccion: carga los tramites y crea el primer DIRECTOR (pide la contrasena)
+	$(PROD) run --rm herramientas npm run --silent db:inicial
+
+prod-respaldo: ## Produccion: respaldo de Postgres y MinIO en RESPALDO_DIR
+	infra/scripts/respaldo.sh
+
+prod-restaurar: ## Produccion: restaura un respaldo (DESDE=/ruta/al/respaldo)
+	infra/scripts/restaurar.sh $(DESDE)
+
+prod-logs: ## Produccion: sigue los logs
+	$(PROD) logs -f --tail=100
+
+prod-ps: ## Produccion: estado de los contenedores
+	$(PROD) ps -a
+
+prod-down: ## Produccion: detiene todo (conserva los volumenes)
+	$(PROD) down
+
+prod-check: ## Levanta compose.prod.yml en local, lo comprueba de punta a punta y lo baja
+	infra/scripts/prod-check.sh

@@ -1,0 +1,19 @@
+# Lo que nunca entra a una imagen: secretos, dependencias y builds locales (se rehacen
+# dentro), clientes de Prisma generados, respaldos y artefactos de pruebas.
+.git
+.env
+.env.*
+!.env.example
+!.env.produccion.ejemplo
+**/node_modules
+**/dist
+apps/api/src/generated
+apps/agregador/src/generated
+packages/compartido/src/generated
+infra/respaldos
+e2e/capturas
+e2e/resultados
+playwright-report
+coverage
+.claude
+*.log

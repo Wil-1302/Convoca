@@ -1,0 +1,250 @@
+# Convoca en produccion. Se usa siempre con su archivo de variables:
+#
+#   docker compose -f compose.prod.yml --env-file .env.produccion up -d --build
+#
+# (make prod-up hace lo mismo). Guia completa: docs/despliegue.md.
+#
+# - Solo nginx publica puertos (80 y 443). Postgres, Redis, MinIO y la API viven en la red
+#   "interna": sin salida a internet y sin acceso desde el host (ni por IP de contenedor).
+# - Las migraciones (prisma migrate deploy) corren antes de que arranque la API.
+# - Una sola instancia de la API: los contadores del limite de peticiones viven en su
+#   memoria. No escalar con --scale ni replicas sin moverlos antes a Redis.
+# - Tareas programadas (agregador cada 6 horas y respaldo diario): cron del HOST, instalado
+#   por infra/scripts/instalar-cron.sh. Ver docs/despliegue.md, "Tareas programadas".
+name: convoca-prod
+
+x-imagen: &construir
+  context: .
+  dockerfile: Dockerfile
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?falta POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?falta POSTGRES_DB}
+      TZ: America/Lima
+      PGTZ: America/Lima
+    volumes:
+      - postgres_datos:/var/lib/postgresql/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
+      # redis-cli lo toma de aqui (healthcheck) sin ponerlo en la linea de comandos.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis_datos:/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # MinIO ya no publica imagenes de la edicion comunitaria; se usa el fork de pgsty,
+  # compilado desde el mismo codigo (igual que en desarrollo).
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?falta MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?falta MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: 'off'
+    volumes:
+      - minio_datos:/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Crea el bucket y un usuario propio de la aplicacion, con permiso solo sobre ese bucket
+  # (la API no usa las credenciales de administrador de MinIO). Idempotente.
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:?falta MINIO_BUCKET}
+      MINIO_APP_USER: ${MINIO_APP_USER:?falta MINIO_APP_USER}
+      MINIO_APP_PASSWORD: ${MINIO_APP_PASSWORD:?falta MINIO_APP_PASSWORD}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null
+        mc mb --ignore-existing "local/$$MINIO_BUCKET"
+        cat > /tmp/politica.json <<FIN
+        {"Version":"2012-10-17","Statement":[
+          {"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket"],
+           "Resource":["arn:aws:s3:::$$MINIO_BUCKET"]},
+          {"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],
+           "Resource":["arn:aws:s3:::$$MINIO_BUCKET/*"]}]}
+        FIN
+        mc admin policy create local convoca-app /tmp/politica.json >/dev/null
+        mc admin user add local "$$MINIO_APP_USER" "$$MINIO_APP_PASSWORD" >/dev/null
+        mc admin policy attach local convoca-app --user "$$MINIO_APP_USER" >/dev/null 2>&1 || true
+        echo "bucket $$MINIO_BUCKET y usuario $$MINIO_APP_USER listos"
+    networks: [interna]
+    restart: 'no'
+
+  # prisma migrate deploy (nunca migrate dev): aplica las migraciones pendientes y termina.
+  migraciones:
+    build:
+      <<: *construir
+      target: herramientas
+    image: convoca/herramientas:${CONVOCA_VERSION:-local}
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    environment: &bd
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interna]
+    restart: 'no'
+
+  api:
+    build:
+      <<: *construir
+      target: api
+    image: convoca/api:${CONVOCA_VERSION:-local}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: '4000'
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: '9000'
+      MINIO_USE_SSL: 'false'
+      MINIO_ACCESS_KEY: ${MINIO_APP_USER}
+      MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET}
+      # Una sola instancia: es la que omite los pasos opcionales vencidos.
+      VENCER_PASOS_OPCIONALES: 'true'
+      TZ: America/Lima
+    depends_on:
+      migraciones:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks: [interna]
+    # Una sola instancia (contadores del limite de peticiones en memoria).
+    deploy:
+      replicas: 1
+
+  nginx:
+    build:
+      <<: *construir
+      target: web
+    image: convoca/web:${CONVOCA_VERSION:-local}
+    restart: unless-stopped
+    environment:
+      TLS_MODO: ${TLS_MODO:?falta TLS_MODO (letsencrypt o autofirmado)}
+      DOMINIO: ${DOMINIO:-}
+      SERVIDOR_NOMBRE: ${SERVIDOR_NOMBRE:-}
+      HTTPS_PUERTO: ${HTTPS_PUERTO:-443}
+    ports:
+      - '${HTTP_PUERTO:-80}:8080'
+      - '${HTTPS_PUERTO:-443}:8443'
+    volumes:
+      - certificados:/etc/nginx/certs
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/certbot
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [interna, publica]
+
+  # Obtiene y renueva el certificado en el modo letsencrypt; en el autofirmado queda en
+  # espera sin hacer nada.
+  certbot:
+    image: certbot/certbot:v5.10.0
+    entrypoint: ['/bin/sh', '/certbot.sh']
+    environment:
+      TLS_MODO: ${TLS_MODO}
+      DOMINIO: ${DOMINIO:-}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+      LETSENCRYPT_PRUEBA: ${LETSENCRYPT_PRUEBA:-false}
+    volumes:
+      - ./infra/certbot/certbot.sh:/certbot.sh:ro
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/certbot
+    depends_on:
+      - nginx
+    networks: [publica]
+    restart: unless-stopped
+
+  # --- Tareas (perfil "tareas": no arrancan con `up`) ---------------------------
+
+  # Lo dispara el cron del host: docker compose ... run --rm agregador
+  agregador:
+    build:
+      <<: *construir
+      target: agregador
+    image: convoca/agregador:${CONVOCA_VERSION:-local}
+    profiles: ['tareas']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      AGREGADOR_CONTACTO: ${AGREGADOR_CONTACTO:?falta AGREGADOR_CONTACTO}
+      TZ: America/Lima
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # "publica" para salir a internet (las fuentes externas); "interna" para la base.
+    networks: [interna, publica]
+    restart: 'no'
+
+  # Carga inicial (make prod-inicial) y otras tareas de mantenimiento con el CLI de Prisma.
+  herramientas:
+    image: convoca/herramientas:${CONVOCA_VERSION:-local}
+    profiles: ['tareas']
+    environment:
+      <<: *bd
+      DIRECTOR_EMAIL: ${DIRECTOR_EMAIL:-}
+      DIRECTOR_NOMBRES: ${DIRECTOR_NOMBRES:-}
+      DIRECTOR_APELLIDOS: ${DIRECTOR_APELLIDOS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interna]
+    restart: 'no'
+
+networks:
+  # Solo la ven los contenedores: sin salida a internet (internal) y sin IP del host en el
+  # bridge (inhibit_ipv4). Sin esto ultimo, el propio host llega a Postgres, Redis y MinIO por
+  # la IP del contenedor aunque no publiquen puertos. Docker 28 o superior.
+  interna:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+  publica: {}
+
+volumes:
+  postgres_datos:
+  redis_datos:
+  minio_datos:
+  certificados:
+  letsencrypt:
+  acme:
