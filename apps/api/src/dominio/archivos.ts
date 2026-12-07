@@ -23,13 +23,30 @@ const FIRMAS: { tipo: TipoAdjunto; bytes: number[] }[] = [
 ];
 
 /**
- * El tipo que dicen los bytes, o null si no es uno de los admitidos. La firma tiene que
- * estar al principio: un PDF con algo antes de %PDF- (que los lectores toleran) se rechaza,
- * porque asi se arman los archivos que son dos cosas a la vez.
+ * Hasta donde se busca %PDF-. Acrobat acepta la cabecera dentro del primer KB, y algunos
+ * escaneres y generadores escriben bytes antes de ella; PNG y JPG si van al principio.
+ */
+export const PDF_CABECERA_HASTA = 1024;
+
+const empiezaEn = (contenido: Uint8Array, bytes: number[], desde: number): boolean =>
+  bytes.every((b, i) => contenido[desde + i] === b);
+
+/**
+ * El tipo que dicen los bytes, o null si no es uno de los admitidos. PNG y JPG tienen que
+ * empezar con su firma; un PDF, tenerla completa dentro de los primeros 1024 bytes.
  */
 export function tipoPorContenido(contenido: Uint8Array): TipoAdjunto | null {
-  const firma = FIRMAS.find(({ bytes }) => bytes.every((b, i) => contenido[i] === b));
-  return firma?.tipo ?? null;
+  for (const { tipo, bytes } of FIRMAS) {
+    if (tipo !== 'application/pdf') {
+      if (empiezaEn(contenido, bytes, 0)) return tipo;
+      continue;
+    }
+    const ultimoInicio = Math.min(PDF_CABECERA_HASTA, contenido.length) - bytes.length;
+    for (let desde = 0; desde <= ultimoInicio; desde++) {
+      if (empiezaEn(contenido, bytes, desde)) return tipo;
+    }
+  }
+  return null;
 }
 
 export const esTipoAdjunto = (tipo: string): tipo is TipoAdjunto =>

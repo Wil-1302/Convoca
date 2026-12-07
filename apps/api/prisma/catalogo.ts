@@ -100,7 +100,7 @@ export const TRAMITES: DefinicionTramite[] = [
   },
   {
     codigo: 'CONGRESO',
-    nombre: 'Permiso para asistir o exponer en congreso, taller o feria',
+    nombre: 'Congreso, taller o feria',
     descripcion:
       'Autorizacion para participar en un congreso academico como ponente, presentador de poster o asistente.',
     requiereEvento: true,

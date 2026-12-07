@@ -189,9 +189,22 @@ describe('archivos', () => {
   it('rechaza lo demas, tambien una firma corrida o cortada', () => {
     expect(tipoPorContenido(Buffer.from(''))).toBeNull();
     expect(tipoPorContenido(Buffer.from('%PDF'))).toBeNull(); // le falta el guion
-    expect(tipoPorContenido(Buffer.from(' %PDF-1.7'))).toBeNull();
     expect(tipoPorContenido(bytes('4d5a9000'))).toBeNull(); // ejecutable
     expect(tipoPorContenido(Buffer.from('GIF89a'))).toBeNull();
+  });
+
+  it('acepta un PDF con %PDF- dentro de los primeros 1024 bytes, como Acrobat', () => {
+    expect(tipoPorContenido(Buffer.from(' %PDF-1.7'))).toBe('application/pdf');
+    const relleno = (n: number) => Buffer.alloc(n, 0x00);
+    // Cabecera completa justo al final del primer KB (bytes 1019 a 1023).
+    const alBorde = Buffer.concat([relleno(1019), Buffer.from('%PDF-1.7\n')]);
+    expect(tipoPorContenido(alBorde)).toBe('application/pdf');
+    // Un byte mas alla ya no: el guion cae en el byte 1024.
+    const fuera = Buffer.concat([relleno(1020), Buffer.from('%PDF-1.7\n')]);
+    expect(tipoPorContenido(fuera)).toBeNull();
+    // PNG y JPG siguen exigiendo la firma al principio.
+    expect(tipoPorContenido(Buffer.concat([relleno(1), bytes('89504e470d0a1a0a')]))).toBeNull();
+    expect(tipoPorContenido(Buffer.concat([relleno(1), bytes('ffd8ffe0')]))).toBeNull();
   });
 
   it('limpia el nombre: NFC, sin carpetas ni controles, espacios juntos', () => {

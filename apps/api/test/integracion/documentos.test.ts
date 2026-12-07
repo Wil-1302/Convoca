@@ -197,6 +197,13 @@ describe('adjuntos: tamaño, tipo real y nombres', () => {
     expect(ultimo(jpg)?.tipoMime).toBe('image/jpeg');
   });
 
+  it('acepta un PDF con bytes antes de %PDF- dentro del primer KB, como hace Acrobat', async () => {
+    const escaneado = Buffer.concat([Buffer.alloc(512, 0x20), PDF]);
+    const res = await subirCrudo(escaneado, 'application/pdf', 'escaneado.pdf');
+    expect(res.status).toBe(201);
+    expect(ultimo(res)?.tipoMime).toBe('application/pdf');
+  });
+
   it('conserva un nombre con tildes y ñ, y lo devuelve al descargar', async () => {
     const nombre = 'Constancia de inscripción - Ñahui.pdf';
     const res = await subirCrudo(PDF, 'application/pdf', nombre);

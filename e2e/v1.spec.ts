@@ -69,7 +69,7 @@ test('guion de la v1', async ({ browser }) => {
     // Los tramites que se piden desde el evento vienen de la API (tipos_tramite.tipos_evento).
     await estudiante.getByRole('button', { name: 'Hacer un trámite' }).click();
     await expect(estudiante.getByRole('link', { name: /Apoyo economico/ })).toBeVisible();
-    await expect(estudiante.getByRole('link', { name: /congreso/ })).toHaveCount(0);
+    await expect(estudiante.getByRole('link', { name: /congreso/i })).toHaveCount(0);
     await sacar(estudiante, '01d-tramites-del-evento');
     await estudiante
       .getByRole('link', { name: /Permiso para participar en hackaton o concurso/ })
