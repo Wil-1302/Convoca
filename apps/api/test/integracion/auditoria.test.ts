@@ -1,6 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PROXIES_DE_CONFIANZA } from '../../src/app.js';
 import { ejecutarConContexto } from '../../src/lib/contexto.js';
 import { responder } from '../../src/lib/respuesta.js';
 import {
@@ -94,7 +95,7 @@ describe('aprobaciones y auditoria son solo de insercion', () => {
 describe('auditoria automatica de escrituras', () => {
   // Una ruta de escritura de prueba con la cadena real de middleware.
   const app = express();
-  app.set('trust proxy', 'loopback');
+  app.set('trust proxy', PROXIES_DE_CONFIANZA);
   app.use(express.json());
   app.use(contextoAuditoria);
   app.patch('/perfil', autenticar, async (req, res) => {

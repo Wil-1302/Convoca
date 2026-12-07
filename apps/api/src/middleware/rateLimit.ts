@@ -12,7 +12,8 @@ export interface OpcionesLimite {
 /**
  * Limite por IP (o por la clave que se indique) con ventana fija, en memoria del proceso.
  * Alcanza mientras la API corra en un solo proceso detras de nginx; con varias instancias
- * habria que mover los contadores a Redis. req.ip es la IP real del cliente gracias a 'trust proxy'.
+ * habria que mover los contadores a Redis.
+ * req.ip es la IP real del cliente gracias a 'trust proxy' (PROXIES_DE_CONFIANZA en app.ts).
  *
  * Responde 429 DEMASIADAS_PETICIONES y publica las cabeceras RateLimit-* y Retry-After.
  */

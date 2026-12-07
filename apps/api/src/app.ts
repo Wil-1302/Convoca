@@ -23,11 +23,19 @@ export interface OpcionesApp {
 
 const UN_MINUTO = 60_000;
 
+/**
+ * Proxies cuya cabecera X-Forwarded-For se cree: nginx en la misma maquina (desarrollo) o en
+ * la red interna de Docker (produccion, 172.16.0.0/12). Sin esto req.ip seria la IP de nginx y
+ * todos compartirian el limite por IP y la IP de la auditoria. nginx reemplaza la cabecera con
+ * $remote_addr, asi que un cliente no puede inyectar otra IP.
+ */
+export const PROXIES_DE_CONFIANZA = 'loopback, uniquelocal';
+
 export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  app.set('trust proxy', 'loopback'); // detras de nginx
+  app.set('trust proxy', PROXIES_DE_CONFIANZA);
 
   // Rate limit antes de parsear nada: /api/auth y el resto de /api con limites propios.
   const limiteAuth = limitarPeticiones({ max: limites.auth, ventanaMs: UN_MINUTO });

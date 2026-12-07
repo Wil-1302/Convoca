@@ -382,6 +382,20 @@ describe('rate limit', () => {
     expect(resto.map((r) => r.status)).toEqual([404, 404, 404, 429]);
   });
 
+  it('cuenta por la IP que manda nginx, tambien desde la red interna de Docker', async () => {
+    // supertest llega desde 127.0.0.1: hace de nginx, que pone X-Forwarded-For = $remote_addr.
+    const limitada = crearApp({ limites: { auth: 1, general: 10 } });
+    const desde = (ip: string) =>
+      request(limitada).post('/api/auth/logout').set('X-Forwarded-For', ip);
+    expect((await desde('203.0.113.7')).status).toBe(200);
+    expect((await desde('203.0.113.7')).status).toBe(429);
+    // Otro cliente (un estudiante en la red del campus) tiene su propio contador.
+    expect((await desde('10.20.30.40')).status).toBe(200);
+    // Detras de un nginx en 172.18.0.5 (red de compose) sigue contando por el cliente.
+    expect((await desde('198.51.100.2, 172.18.0.5')).status).toBe(200);
+    expect((await desde('198.51.100.2, 172.18.0.5')).status).toBe(429);
+  });
+
   it('los limites por defecto son 60 y 300', async () => {
     const res = await request(crearApp()).post('/api/auth/logout');
     expect(res.headers['ratelimit-limit']).toBe('60');
