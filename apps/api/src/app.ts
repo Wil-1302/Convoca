@@ -9,6 +9,7 @@ import { clasesRouter } from './modulos/clases/clases.routes.js';
 import { documentosRouter } from './modulos/documentos/documentos.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
+import { tablerosRouter } from './modulos/tableros/tableros.routes.js';
 import { solicitudesRouter } from './modulos/solicitudes/solicitudes.routes.js';
 import { crearUsuariosRouter } from './modulos/usuarios/usuarios.routes.js';
 import { tiposTramiteRouter } from './modulos/tipos-tramite/tipos-tramite.routes.js';
@@ -69,6 +70,7 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/solicitudes', documentosRouter);
   app.use('/api/solicitudes', solicitudesRouter);
   app.use('/api/avisos', avisosRouter);
+  app.use('/api/tableros', tablerosRouter);
   app.use('/api/usuarios', crearUsuariosRouter(limiteBusqueda));
   // /api/bandeja, /api/solicitudes/:id/enviar y /api/solicitudes/:id/decisiones
   app.use('/api', aprobacionesRouter);

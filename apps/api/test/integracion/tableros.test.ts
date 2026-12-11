@@ -1,0 +1,244 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { calcularHashFirma } from '../../src/dominio/solicitudes/firma.js';
+import { instanteLima } from '../../src/dominio/tiempo-lima.js';
+import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
+import {
+  tableroComunidad,
+  tableroDireccion,
+  tableroEstudiante,
+  tableroFirmante,
+} from '../../src/modulos/tableros/tableros.service.js';
+import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
+
+/**
+ * Un semestre pequeno y con fecha fija (hoy = 15 de octubre de 2026, semestre 2026-II):
+ *   - ana (2023) fue a un hackaton de septiembre con permiso APROBADO, con beto (2023)
+ *   - ana tiene ademas un congreso RECHAZADO (no cuenta) y un apoyo ENVIADO hace 3 dias
+ *   - caro (2024) no fue a nada
+ *   - un hackaton de marzo (2026-I) aprobado para ana: cuenta para insignias, no para el semestre
+ * Cadena de los tramites de prueba: un solo paso DIRECTOR (sin docente responsable).
+ */
+const AHORA = instanteLima('2026-10-15', '12:00');
+const app = appDePruebas();
+
+let ana: { id: number };
+let director: { id: number };
+let promotor: { id: number };
+
+async function estudiante(codigo: string, ciclo: number) {
+  const u = await crearUsuario(['ESTUDIANTE']);
+  await prisma.usuario.update({ where: { id: u.id }, data: { codigoAlumno: codigo, ciclo } });
+  return u;
+}
+
+beforeAll(async () => {
+  await limpiarBase();
+  ana = await estudiante('2023200001', 8);
+  const beto = await estudiante('2023200002', 8);
+  await estudiante('2024200001', 6); // caro
+  director = await crearUsuario(['DIRECTOR']);
+  promotor = await crearUsuario(['PROMOTOR']);
+
+  const tipo = (codigo: string, permiteMonto = false) =>
+    prisma.tipoTramite.create({
+      data: {
+        codigo,
+        nombre: codigo,
+        descripcion: '-',
+        esquemaCampos: [],
+        esGrupal: true,
+        permiteMonto,
+        pasos: { create: [{ orden: 1, rolAprobador: 'DIRECTOR', diasLimite: 5 }] },
+      },
+    });
+  const permiso = await tipo('PERMISO');
+  const apoyo = await tipo('APOYO', true);
+
+  const evento = (
+    titulo: string,
+    tipoEvento: 'HACKATON' | 'CONGRESO',
+    dia: string,
+    cierre?: string,
+  ) =>
+    prisma.evento.create({
+      data: {
+        titulo,
+        tipo: tipoEvento,
+        descripcion: '-',
+        organizador: '-',
+        modalidad: 'PRESENCIAL',
+        fechaInicio: instanteLima(dia, '09:00'),
+        fechaFin: instanteLima(dia, '18:00'),
+        inscripcionCierra: cierre ? instanteLima(cierre, '23:59') : null,
+        estado: 'VERIFICADO',
+      },
+    });
+  const hackSep = await evento('Hackaton de septiembre', 'HACKATON', '2026-09-10');
+  const hackMar = await evento('Hackaton de marzo', 'HACKATON', '2026-03-10');
+  const congreso = await evento('Congreso de octubre', 'CONGRESO', '2026-10-01');
+  await evento('Hackaton de noviembre', 'HACKATON', '2026-11-20', '2026-10-30');
+
+  let numero = 0;
+  const solicitud = async (
+    tipoTramiteId: number,
+    estado: 'APROBADA' | 'RECHAZADA' | 'ENVIADA',
+    eventoId: number | null,
+    personas: number[],
+    enviadaEn: Date,
+    extra: { montoSolicitado?: number } = {},
+  ) => {
+    numero += 1;
+    const abierta = estado === 'ENVIADA';
+    const s = await prisma.solicitud.create({
+      data: {
+        codigo: `PRUEBA-2026-${String(numero).padStart(6, '0')}`,
+        tipoTramiteId,
+        eventoId,
+        solicitanteId: personas[0] ?? ana.id,
+        estado,
+        pasoActual: abierta ? 1 : null,
+        enviadaEn,
+        pasoIniciadoEn: abierta ? enviadaEn : null,
+        ...extra,
+        participantes: {
+          create: personas.map((usuarioId, i) => ({
+            usuarioId,
+            rol: i === 0 ? 'LIDER' : 'INTEGRANTE',
+            confirmado: true,
+          })),
+        },
+      },
+    });
+    if (!abierta) {
+      const contenido = {
+        solicitudId: s.id,
+        paso: 1,
+        aprobadorId: director.id,
+        decision: estado === 'APROBADA' ? ('APROBADA' as const) : ('RECHAZADA' as const),
+        comentario: estado === 'APROBADA' ? null : 'No',
+        // El director decidio 10 horas despues del envio.
+        firmadaEn: new Date(enviadaEn.getTime() + 10 * 3_600_000),
+      };
+      await prisma.aprobacion.create({
+        data: { ...contenido, hashFirma: calcularHashFirma(null, contenido) },
+      });
+    }
+    return s;
+  };
+
+  await solicitud(
+    permiso.id,
+    'APROBADA',
+    hackSep.id,
+    [ana.id, beto.id],
+    instanteLima('2026-09-01', '10:00'),
+  );
+  await solicitud(
+    permiso.id,
+    'APROBADA',
+    hackMar.id,
+    [ana.id],
+    instanteLima('2026-03-01', '10:00'),
+  );
+  await solicitud(
+    permiso.id,
+    'RECHAZADA',
+    congreso.id,
+    [ana.id],
+    instanteLima('2026-09-20', '10:00'),
+  );
+  await solicitud(apoyo.id, 'APROBADA', hackSep.id, [ana.id], instanteLima('2026-09-02', '10:00'), {
+    montoSolicitado: 800,
+  });
+  await solicitud(apoyo.id, 'ENVIADA', congreso.id, [ana.id], instanteLima('2026-10-12', '12:00'), {
+    montoSolicitado: 500,
+  });
+  await prisma.presupuesto.create({ data: { periodo: '2026-II', montoTotal: 10000 } });
+}, 30_000);
+
+afterAll(desconectarPrisma);
+
+describe('permisos', () => {
+  it('cada tablero es de su rol; comunidad es de todos', async () => {
+    const pedir = async (ruta: string, usuario: { id: number }) =>
+      (
+        await request(app)
+          .get(`/api/tableros/${ruta}`)
+          .set('Authorization', await tokenPara(usuario))
+      ).status;
+    expect(await pedir('estudiante', ana)).toBe(200);
+    expect(await pedir('direccion', ana)).toBe(403);
+    expect(await pedir('firmante', ana)).toBe(403);
+    expect(await pedir('direccion', director)).toBe(200);
+    expect(await pedir('firmante', director)).toBe(200);
+    expect(await pedir('estudiante', promotor)).toBe(403);
+    expect(await pedir('comunidad', promotor)).toBe(200);
+    expect((await request(app).get('/api/tableros/comunidad')).status).toBe(401);
+  });
+});
+
+describe('cifras', () => {
+  it('estudiante: participaciones del semestre, insignias y su promocion', async () => {
+    const t = await tableroEstudiante({ id: ana.id, roles: ['ESTUDIANTE'] }, AHORA);
+    expect(t.semestre.codigo).toBe('2026-II');
+    // El hackaton de septiembre (dos tramites aprobados, una sola participacion); el de
+    // marzo es de otro semestre y el congreso fue rechazado.
+    expect(t.participaciones).toBe(1);
+    expect(t.insignias.map((i) => [i.clave, i.avance])).toEqual([
+      ['PRIMER_HACKATON', 1],
+      ['PRIMER_CONGRESO', 0],
+      ['TRES_EN_SEMESTRE', 1],
+    ]);
+    expect(t.insignias[0]?.obtenidaEn).toEqual(instanteLima('2026-03-10', '09:00'));
+    expect(t.eventos.find((e) => e.titulo === 'Hackaton de septiembre')?.participo).toBe(true);
+    expect(t.cierres.map((c) => c.titulo)).toEqual(['Hackaton de noviembre']);
+    // Sin la rechazada (ya termino): la enviada y las tres aprobadas.
+    expect(t.tramites.map((s) => s.estado)).toEqual([
+      'ENVIADA',
+      'APROBADA',
+      'APROBADA',
+      'APROBADA',
+    ]);
+    expect(t.tramites[0]?.pasos).toEqual([{ orden: 1, rol: 'DIRECTOR', estado: 'actual' }]);
+    expect(t.ranking.miPromocion).toBe('2023');
+  });
+
+  it('ranking: por promocion, la que mas participa primero, nunca por persona', async () => {
+    const { ranking } = await tableroComunidad({ id: promotor.id, roles: ['PROMOTOR'] }, AHORA);
+    expect(ranking.filas).toEqual([
+      { promocion: '2023', estudiantes: 2, participantes: 2, participaciones: 2 },
+      { promocion: '2024', estudiantes: 1, participantes: 0, participaciones: 0 },
+    ]);
+    expect(ranking.miPromocion).toBeNull();
+  });
+
+  it('firmante: pendientes con semaforo, tiempo de respuesta y la semana', async () => {
+    const t = await tableroFirmante({ id: director.id, roles: ['DIRECTOR'] }, AHORA);
+    // Enviada el lunes 12 a mediodia con 5 dias habiles: va por la mitad.
+    expect(t.pendientes.map((p) => [p.codigo, p.semaforo])).toEqual([
+      ['PRUEBA-2026-000005', 'verde'],
+    ]);
+    expect(t.respuestaHoras).toBeCloseTo(10, 5);
+    expect(t.semana).toHaveLength(7);
+    expect(t.semana.at(-1)?.dia).toBe('2026-10-15');
+  });
+
+  it('direccion: participacion por ciclo, eventos por mes, atascos y apoyo', async () => {
+    const t = await tableroDireccion({ id: director.id, roles: ['DIRECTOR'] }, AHORA);
+    expect([t.participantes, t.estudiantes]).toEqual([2, 3]);
+    expect(t.porCiclo).toEqual([
+      { ciclo: 6, estudiantes: 1, participantes: 0 },
+      { ciclo: 8, estudiantes: 2, participantes: 2 },
+    ]);
+    expect(t.eventosPorMes).toEqual([
+      { mes: '2026-08', eventos: 0 },
+      { mes: '2026-09', eventos: 1 },
+      { mes: '2026-10', eventos: 1 },
+      { mes: '2026-11', eventos: 1 },
+      { mes: '2026-12', eventos: 0 },
+    ]);
+    expect(t.atascos).toEqual([{ rol: 'DIRECTOR', pendientes: 1, diasPromedio: 3 }]);
+    expect(t.apoyo).toEqual({ aprobado: '800.00', solicitudes: 1, presupuesto: '10000.00' });
+  });
+});
