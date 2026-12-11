@@ -4,7 +4,9 @@ import type { RolUsuario } from '@convoca/compartido';
 // Compartidos con la web.
 export { loginSchema, type Login, type PerfilUsuario, type RolVigente } from '@convoca/compartido';
 
-export const COOKIE_REFRESH = 'convoca_refresh';
+import { COOKIE_REFRESH } from '../../lib/cookies.js';
+
+export { COOKIE_REFRESH };
 
 /** El refresh es opcional en el esquema: si falta, el servicio responde 401, no 400. */
 export const cookiesRefreshSchema = z.object({

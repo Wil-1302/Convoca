@@ -147,17 +147,33 @@ export async function iniciarSesion({
     select: { id: true, passwordHash: true, activo: true },
   });
   const valida = await verificarPassword(password, usuario?.passwordHash ?? (await hashFicticio));
+  // Cuenta desactivada (p. ej. un estudiante RETIRADO del padron): el mismo error que una
+  // contrasena incorrecta, para no revelar que cuentas existen.
   if (!usuario || !valida || !usuario.activo) throw credencialesInvalidas();
+  return abrirSesion(usuario.id);
+}
 
+/** Sesion nueva (login, o recien registrado): refresh de una familia nueva y access. */
+export async function abrirSesion(
+  usuarioId: number,
+): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
   const familia = randomUUID();
-  const refreshToken = await emitirRefresh(usuario.id, familia);
-  await auditarSesion('LOGIN', usuario.id, { familia });
+  const refreshToken = await emitirRefresh(usuarioId, familia);
+  await auditarSesion('LOGIN', usuarioId, { familia });
 
   return {
-    accessToken: await firmarAccessToken(usuario.id),
+    accessToken: await firmarAccessToken(usuarioId),
     refreshToken,
-    usuario: await obtenerPerfil(usuario.id),
+    usuario: await obtenerPerfil(usuarioId),
   };
+}
+
+/** Cierra todas las sesiones de un usuario (cambio de contrasena, cuenta desactivada). */
+export async function revocarSesionesDe(usuarioId: number): Promise<void> {
+  await prisma.tokenRefresh.updateMany({
+    where: { usuarioId, revocadoEn: null },
+    data: { revocadoEn: new Date() },
+  });
 }
 
 /** La rotacion perdio la carrera contra otra peticion con el mismo token. */
