@@ -1,0 +1,157 @@
+import type { PerfilUsuario } from '@convoca/compartido';
+import { LogOut } from 'lucide-react';
+import { motion } from 'motion/react';
+import { NavLink } from 'react-router-dom';
+import { cx } from '../ui/cx';
+import { EASE_SALIDA } from '../ui/movimiento';
+import { iniciales, nombre } from '../utils/formato';
+import type { ItemNavegacion } from './navegacion';
+
+/** El indicador del destino activo se desliza de un destino a otro (layout: solo transform). */
+const deslizar = { type: 'tween', duration: 0.24, ease: EASE_SALIDA } as const;
+
+/**
+ * Navegacion lateral (escritorio). El destino activo va sobre la capa elevada con una barra
+ * cian a la izquierda; la barra se desliza al cambiar de pantalla.
+ */
+export function NavLateral({
+  items,
+  grupo = 'lateral',
+}: {
+  items: ItemNavegacion[];
+  grupo?: string;
+}) {
+  return (
+    <nav aria-label="Principal" className="flex flex-col gap-1">
+      {items.map(({ a, texto, icono: Icono }) => (
+        <NavLink
+          key={a}
+          to={a}
+          end={a === '/'}
+          className={({ isActive }) =>
+            cx(
+              'relative flex min-h-11 items-center gap-3 rounded-control px-3 font-medium',
+              isActive ? 'text-texto' : 'text-texto-2 hover:bg-texto/6 hover:text-texto',
+            )
+          }
+        >
+          {({ isActive }) => (
+            <>
+              {isActive && (
+                <motion.span
+                  layoutId={`${grupo}-activo`}
+                  transition={deslizar}
+                  aria-hidden
+                  className="absolute inset-0 rounded-control border border-borde bg-elevada"
+                >
+                  <span className="absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full bg-acento" />
+                </motion.span>
+              )}
+              <Icono aria-hidden className="relative size-5" strokeWidth={isActive ? 2.3 : 2} />
+              <span className="relative">{texto}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Navegacion inferior (movil): capa flotante con desenfoque, fija abajo. El activo lleva el
+ * icono sobre una pastilla y una linea cian arriba, que se desliza entre destinos.
+ */
+export function NavInferior({
+  items,
+  grupo = 'inferior',
+  className,
+}: {
+  items: ItemNavegacion[];
+  grupo?: string;
+  className?: string;
+}) {
+  return (
+    <nav
+      aria-label="Principal"
+      className={cx(
+        'capa-flotante border-t border-borde pb-[env(safe-area-inset-bottom)]',
+        className,
+      )}
+    >
+      <ul className="mx-auto flex max-w-md">
+        {items.map(({ a, texto, icono: Icono }) => (
+          <li key={a} className="flex-1">
+            <NavLink
+              to={a}
+              end={a === '/'}
+              className={({ isActive }) =>
+                cx(
+                  'se-presiona relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-medium',
+                  isActive ? 'text-texto' : 'text-texto-2',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId={`${grupo}-activo`}
+                      transition={deslizar}
+                      aria-hidden
+                      className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-acento"
+                    />
+                  )}
+                  <span
+                    className={cx(
+                      'flex h-7 w-12 items-center justify-center rounded-full',
+                      isActive && 'bg-acento/15 text-acento',
+                    )}
+                  >
+                    <Icono aria-hidden className="size-5" strokeWidth={isActive ? 2.4 : 2} />
+                  </span>
+                  {texto}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Quien esta en la sesion, con su boton de salir (pie de la navegacion lateral). */
+export function Persona({ usuario, onSalir }: { usuario: PerfilUsuario; onSalir: () => void }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-borde pt-4">
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-borde-fuerte bg-elevada font-cifra text-[12px] font-semibold"
+      >
+        {iniciales(usuario)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[14px] font-medium">{nombre(usuario)}</p>
+        <p className="truncate text-[12px] text-texto-2">{usuario.email}</p>
+      </div>
+      <BotonSalir onSalir={onSalir} />
+    </div>
+  );
+}
+
+export function BotonSalir({ onSalir, className }: { onSalir: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onSalir}
+      aria-label="Salir"
+      title="Salir"
+      className={cx(
+        'se-presiona inline-flex size-11 items-center justify-center rounded-control text-texto-2 hover:bg-texto/8 hover:text-texto',
+        className,
+      )}
+    >
+      <LogOut aria-hidden className="size-5" />
+    </button>
+  );
+}

@@ -7,7 +7,6 @@ import {
   useTableroFirmante,
 } from '../api/consultas';
 import { EnVivo } from '../ui/mando/EnVivo';
-import { Reticula } from '../ui/mando/Reticula';
 import { useSesion } from '../session/useSesion';
 import { TableroComunidad } from './inicio/Comunidad';
 import { EsqueletoTablero, ErrorTablero } from './inicio/comunes';
@@ -35,8 +34,8 @@ const TITULOS: Record<Tablero, { titulo: string; bajada: string }> = {
 };
 
 /**
- * Inicio: el centro de mando de cada rol (la cara oscura de Convoca; ver la skill
- * convoca-ui). El Marco le pone la superficie de tinta cuando la ruta es "/".
+ * Inicio: el centro de mando de cada rol (ver la skill convoca-ui, "Centro de mando"). El
+ * fondo, la reticula y el paralaje los pone el Marco.
  */
 export function Inicio() {
   const { usuario, tieneRol } = useSesion();
@@ -62,18 +61,15 @@ export function Inicio() {
 
   const { titulo, bajada } = TITULOS[tablero];
   return (
-    <div className="relative isolate">
-      <div aria-hidden className="absolute inset-x-[-2rem] -top-6 -z-10 h-full overflow-hidden">
-        <Reticula />
-      </div>
+    <div>
       <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <p className="font-cifra text-[12px] tracking-[0.08em] text-tinta/60 uppercase">
+          <p className="font-cifra text-[12px] tracking-[0.08em] text-texto-2 uppercase">
             Centro de mando
-            {usuario && <span className="text-tinta/40"> · {usuario.nombres.split(' ')[0]}</span>}
+            {usuario && <span className="text-texto-3"> · {usuario.nombres.split(' ')[0]}</span>}
           </p>
           <h1 className="text-[28px] sm:text-[34px]">{titulo}</h1>
-          <p className="text-tinta/70">{bajada}</p>
+          <p className="text-texto-2">{bajada}</p>
         </div>
         {consulta.isSuccess && <EnVivo actualizado={consulta.dataUpdatedAt} />}
       </header>

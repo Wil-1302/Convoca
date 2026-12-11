@@ -52,11 +52,11 @@ export function Campana() {
         aria-expanded={abierta}
         aria-controls={panelId}
         aria-label={noLeidos > 0 ? `Avisos: ${noLeidos} sin leer` : 'Avisos'}
-        className="relative inline-flex size-11 items-center justify-center rounded-control border border-transparent hover:border-tinta/15 hover:bg-papel"
+        className="se-presiona relative inline-flex size-11 items-center justify-center rounded-control border border-transparent text-texto-2 hover:border-borde hover:bg-texto/6 hover:text-texto"
       >
         <Bell aria-hidden className="size-5" />
         {noLeidos > 0 && (
-          <span className="absolute top-1 right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-tinta px-1 text-[11px] font-semibold text-papel tabular-nums">
+          <span className="absolute top-1 right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-acento px-1 font-cifra text-[11px] font-semibold text-invertido tabular-nums">
             {noLeidos > 9 ? '9+' : noLeidos}
           </span>
         )}
@@ -73,14 +73,14 @@ export function Campana() {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
             className={cx(
-              'fixed inset-x-3 top-16 z-40 flex max-h-[70vh] flex-col overflow-hidden rounded-tarjeta border border-tinta/15 bg-papel',
+              'capa-flotante fixed inset-x-3 top-16 z-40 flex max-h-[70vh] flex-col overflow-hidden rounded-tarjeta border border-borde-fuerte',
               'sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96',
             )}
           >
-            <div className="flex items-center justify-between border-b border-tinta/10 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-borde px-4 py-3">
               <h2 className="text-[16px]">Avisos</h2>
               {noLeidos > 0 && (
-                <span className="text-[13px] text-tinta/70 tabular-nums">{noLeidos} sin leer</span>
+                <span className="text-[13px] text-texto-2 tabular-nums">{noLeidos} sin leer</span>
               )}
             </div>
             <div className="overflow-y-auto">
@@ -107,14 +107,14 @@ export function Campana() {
                   Aquí te avisaremos cuando alguien revise tus trámites o te toque firmar uno.
                 </Vacio>
               ) : (
-                <ul className="divide-y divide-tinta/8">
+                <ul className="divide-y divide-borde">
                   {consulta.data.avisos.map((aviso) => (
                     <li key={aviso.id}>
                       <button
                         type="button"
                         className={cx(
-                          'flex w-full gap-3 px-4 py-3 text-left hover:bg-tinta/4',
-                          !aviso.leida && 'bg-apoyo/5',
+                          'flex w-full gap-3 px-4 py-3 text-left hover:bg-texto/4',
+                          !aviso.leida && 'bg-acento/6',
                         )}
                         onClick={() => {
                           if (!aviso.leida) marcar.mutate(aviso.id);
@@ -126,7 +126,7 @@ export function Campana() {
                           aria-hidden
                           className={cx(
                             'mt-2 size-2 shrink-0 rounded-full',
-                            aviso.leida ? 'bg-transparent' : 'bg-apoyo',
+                            aviso.leida ? 'bg-transparent' : 'bg-acento',
                           )}
                         />
                         <span className="flex min-w-0 flex-col gap-0.5">
@@ -134,8 +134,8 @@ export function Campana() {
                             {!aviso.leida && <span className="sr-only">Sin leer: </span>}
                             {aviso.titulo}
                           </span>
-                          <span className="text-[13px] text-tinta/70">{aviso.cuerpo}</span>
-                          <span className="text-[12px] text-tinta/70 tabular-nums">
+                          <span className="text-[13px] text-texto-2">{aviso.cuerpo}</span>
+                          <span className="text-[12px] text-texto-2 tabular-nums">
                             {haceCuanto(aviso.creadaEn)}
                           </span>
                         </span>
@@ -146,10 +146,10 @@ export function Campana() {
               )}
             </div>
             {noLeidos > 0 && (
-              <div className="border-t border-tinta/10 p-2">
+              <div className="border-t border-borde p-2">
                 <button
                   type="button"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control text-[14px] hover:bg-tinta/5"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control text-[14px] hover:bg-texto/5"
                   onClick={() => {
                     for (const a of consulta.data?.avisos ?? []) if (!a.leida) marcar.mutate(a.id);
                   }}
