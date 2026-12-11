@@ -100,7 +100,7 @@ test('guion de la v1', async ({ browser }) => {
     await expect(estudiante).toHaveURL(urlTramite);
     await expect(estudiante.getByLabel('Nombre del equipo')).toHaveValue('Los Cóndores');
     await expect(estudiante.getByLabel('Hasta (retorno)')).toHaveValue('2026-12-11');
-    codigo = (await estudiante.locator('header p').first().textContent()) ?? '';
+    codigo = (await estudiante.locator('main header p').first().textContent()) ?? '';
     expect(codigo).toMatch(/^HACKATON-/);
 
     await estudiante

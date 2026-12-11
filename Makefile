@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
+.PHONY: capturas-rediseno rendimiento help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
         prod-secretos prod-up prod-inicial prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check
 
 help: ## Muestra esta ayuda
@@ -63,6 +63,13 @@ format: ## Formatea con Prettier
 
 e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada en cada corrida)
 	npm run e2e
+
+capturas-rediseno: infra ## Capturas del rediseno a 375 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2...)
+	@test -n "$(R)" || (echo "Falta R, por ejemplo: make capturas-rediseno R=r1" && exit 1)
+	CAPTURAS_REDISENO=$(R) E2E_SEMILLA_DEMO=1 npm run e2e -- rediseno.spec.ts
+
+rendimiento: infra ## Fluidez de navegacion y scroll con la CPU 4x mas lenta
+	RENDIMIENTO=1 npm run e2e -- rendimiento.spec.ts
 
 typecheck: ## Verifica tipos en todos los workspaces
 	npm run typecheck
