@@ -14,6 +14,7 @@ const valido = {
   MINIO_BUCKET: 'convoca',
   JWT_SECRET: 'x'.repeat(32),
   VENCER_PASOS_OPCIONALES: 'true',
+  CORREO_MODO: 'consola',
 };
 
 describe('parsearEnv', () => {

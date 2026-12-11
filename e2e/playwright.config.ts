@@ -37,6 +37,7 @@ export default defineConfig({
         DATABASE_URL: URL_BD_E2E,
         API_PORT: String(PUERTO_API_E2E),
         VENCER_PASOS_OPCIONALES: 'false',
+        CORREO_MODO: 'consola',
       },
     },
     {
