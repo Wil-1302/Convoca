@@ -28,8 +28,9 @@ Consola de MinIO: http://localhost:9001 (credenciales `MINIO_ROOT_*` del `.env`)
 
 ## Probar la v1
 
-Con `make dev` corriendo (y `make seed` hecho), entra en http://localhost:5173 con cualquiera de
-estas cuentas; la contraseña de todas es `Convoca2026!`:
+Con `make dev` corriendo (y `make seed` hecho; o `make seed-demo` para tener ademas un semestre
+con 120 estudiantes y 40 tramites que llenan los tableros), entra en http://localhost:5173 con
+cualquiera de estas cuentas; la contraseña de todas es `Convoca2026!`:
 
 | Cuenta                                                                                         | Rol                                                                    |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -40,8 +41,10 @@ estas cuentas; la contraseña de todas es `Convoca2026!`:
 
 El guion, paso a paso:
 
-1. Como estudiante, filtra la cartelera (Presencial, busca "andina"), abre la hackaton y pulsa
-   **Hacer un trámite**: elige el permiso para la hackaton (desde la ficha se ofrecen los
+0. Al entrar llegas al **Inicio**: el tablero de tu rol (tu temporada, tu mesa de firmas o la
+   escuela en vivo).
+1. Como estudiante, ve a **Cartelera**, filtrala (Presencial, busca "andina"), abre la hackaton
+   y pulsa **Hacer un trámite**: elige el permiso para la hackaton (desde la ficha se ofrecen los
    trámites que aplican a ese tipo de evento).
 2. Llena la mitad del formulario (equipo, docente responsable, fechas), vete a **Mis tramites**
    y vuelve: el borrador sigue ahi. Elige "Si" en la justificacion, adjunta un PDF como

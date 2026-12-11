@@ -7,7 +7,7 @@ export function Logo({ className }: { className?: string }) {
     <Link
       to="/"
       className={cx('inline-flex min-h-11 items-center gap-2.5 rounded-control', className)}
-      aria-label="Convoca, ir a la cartelera"
+      aria-label="Convoca, ir al inicio"
     >
       <svg viewBox="0 0 32 32" aria-hidden className="size-8 text-tinta">
         <circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" strokeWidth="2" />

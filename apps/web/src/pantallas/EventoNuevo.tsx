@@ -97,7 +97,7 @@ export function EventoNuevo() {
   return (
     <div className="mx-auto max-w-2xl">
       <Link
-        to="/"
+        to="/cartelera"
         className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
       >
         <ArrowLeft aria-hidden className="size-4" />

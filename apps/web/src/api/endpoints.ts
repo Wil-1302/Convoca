@@ -21,6 +21,10 @@ import type {
   PersonaBuscada,
   AvisoApp,
   EventoResumen,
+  TableroComunidad,
+  TableroDireccion,
+  TableroEstudiante,
+  TableroFirmante,
 } from '@convoca/compartido';
 import { api, apiArchivo, json } from './cliente';
 
@@ -112,3 +116,10 @@ export const avisos = {
 };
 
 export type { EventoResumen };
+
+export const tableros = {
+  estudiante: () => api<TableroEstudiante>('/tableros/estudiante'),
+  firmante: () => api<TableroFirmante>('/tableros/firmante'),
+  direccion: () => api<TableroDireccion>('/tableros/direccion'),
+  comunidad: () => api<TableroComunidad>('/tableros/comunidad'),
+};

@@ -8,6 +8,7 @@ import { Entrar } from './pantallas/Entrar';
 import { Evento } from './pantallas/Evento';
 import { EventoNuevo } from './pantallas/EventoNuevo';
 import { Galeria } from './pantallas/Galeria';
+import { Inicio } from './pantallas/Inicio';
 import { NoEncontrada } from './pantallas/NoEncontrada';
 import { Tramite } from './pantallas/Tramite';
 import { TramiteNuevo } from './pantallas/TramiteNuevo';
@@ -25,7 +26,8 @@ export function Aplicacion() {
           </ConSesion>
         }
       >
-        <Route path="/" element={<Cartelera />} />
+        <Route path="/" element={<Inicio />} />
+        <Route path="/cartelera" element={<Cartelera />} />
         <Route path="/eventos/nuevo" element={<EventoNuevo />} />
         <Route path="/eventos/:id" element={<Evento />} />
         <Route path="/tramites" element={<Tramites />} />

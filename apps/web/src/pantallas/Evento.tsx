@@ -120,7 +120,7 @@ export function Evento() {
   return (
     <article className="flex flex-col gap-6">
       <Link
-        to="/"
+        to="/cartelera"
         className="inline-flex min-h-11 w-fit items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
       >
         <ArrowLeft aria-hidden className="size-4" />

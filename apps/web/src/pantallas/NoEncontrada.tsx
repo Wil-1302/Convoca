@@ -6,7 +6,7 @@ export function NoEncontrada() {
     <Vacio
       ilustracion="lupa"
       titulo="Esta página no existe"
-      accion={<BotonEnlace to="/">Volver a la cartelera</BotonEnlace>}
+      accion={<BotonEnlace to="/">Volver al inicio</BotonEnlace>}
     >
       Puede que el enlace esté mal escrito o que la página se haya movido.
     </Vacio>

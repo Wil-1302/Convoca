@@ -15,6 +15,7 @@ import {
   bandeja,
   eventos,
   solicitudes,
+  tableros,
   tiposTramite,
   usuarios,
   type FiltrosCartelera,
@@ -32,6 +33,7 @@ export const claves = {
   avisos: ['avisos'] as const,
   docentes: ['usuarios', 'docentes'] as const,
   estudiantes: (q: string) => ['usuarios', 'estudiantes', q] as const,
+  tablero: (tablero: string) => ['tableros', tablero] as const,
 };
 
 // --- Eventos ---------------------------------------------------------------------
@@ -125,7 +127,10 @@ export function useEnviarSolicitud(id: number) {
     mutationFn: () => solicitudes.enviar(id),
     onSuccess: async (detalle) => {
       cliente.setQueryData(claves.solicitud(id), detalle);
-      await cliente.invalidateQueries({ queryKey: claves.misSolicitudes });
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.misSolicitudes }),
+        cliente.invalidateQueries({ queryKey: ['tableros'] }),
+      ]);
     },
   });
 }
@@ -159,7 +164,10 @@ export function useDecidir(id: number) {
     mutationFn: (decision: DecisionEntrada) => solicitudes.decidir(id, decision),
     onSuccess: async (detalle) => {
       cliente.setQueryData(claves.solicitud(id), detalle);
-      await cliente.invalidateQueries({ queryKey: claves.bandeja });
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.bandeja }),
+        cliente.invalidateQueries({ queryKey: ['tableros'] }),
+      ]);
     },
   });
 }
@@ -213,5 +221,46 @@ export function useSubirAdjunto(id: number) {
     onSuccess: (detalle) => {
       cliente.setQueryData(claves.solicitud(id), detalle);
     },
+  });
+}
+
+// --- Tableros del Inicio -------------------------------------------------------------
+
+/** Los tableros son datos vivos: se refrescan solos cada minuto mientras estan a la vista. */
+const VIVO = { refetchInterval: 60_000, staleTime: 30_000 } as const;
+
+export function useTableroEstudiante(activo: boolean) {
+  return useQuery({
+    queryKey: claves.tablero('estudiante'),
+    queryFn: tableros.estudiante,
+    enabled: activo,
+    ...VIVO,
+  });
+}
+
+export function useTableroFirmante(activo: boolean) {
+  return useQuery({
+    queryKey: claves.tablero('firmante'),
+    queryFn: tableros.firmante,
+    enabled: activo,
+    ...VIVO,
+  });
+}
+
+export function useTableroDireccion(activo: boolean) {
+  return useQuery({
+    queryKey: claves.tablero('direccion'),
+    queryFn: tableros.direccion,
+    enabled: activo,
+    ...VIVO,
+  });
+}
+
+export function useTableroComunidad(activo: boolean) {
+  return useQuery({
+    queryKey: claves.tablero('comunidad'),
+    queryFn: tableros.comunidad,
+    enabled: activo,
+    ...VIVO,
   });
 }

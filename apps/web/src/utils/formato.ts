@@ -95,3 +95,34 @@ export function precio(costo: string | null, moneda: string): string {
 
 export const plural = (n: number, uno: string, varios: string): string =>
   `${n} ${n === 1 ? uno : varios}`;
+
+// --- Cifras del centro de mando ------------------------------------------------
+
+const entero = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const soles = new Intl.NumberFormat(LOCALE, {
+  style: 'currency',
+  currency: 'PEN',
+  maximumFractionDigits: 0,
+});
+const fMes = formateador({ month: 'short' });
+
+/** "1,250" */
+export const cifra = (n: number): string => entero.format(n);
+
+/** "S/ 1,250" (sin centimos: es un tablero, no un recibo). */
+export const enSoles = (n: number): string => soles.format(n);
+
+/** "ago" para "2026-08". */
+export const mesCorto = (mes: string): string =>
+  fMes.format(desdeDia(`${mes}-15`)).replace('.', '');
+
+/** Duracion legible de un tiempo de respuesta: "6 h", "1,5 d". */
+export function duracionHoras(horas: number): string {
+  if (horas < 1) return `${Math.max(1, Math.round(horas * 60))} min`;
+  if (horas < 48) return `${Math.round(horas)} h`;
+  return `${new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(horas / 24)} d`;
+}
+
+/** Porcentaje entero, "38 %". */
+export const porcentaje = (parte: number, total: number): string =>
+  `${total === 0 ? 0 : Math.round((parte / total) * 100)} %`;

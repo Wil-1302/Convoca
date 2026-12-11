@@ -195,7 +195,7 @@ export function Bandeja() {
           <Vacio
             ilustracion="sello"
             titulo="No hay eventos por verificar"
-            accion={<BotonEnlace to="/">Ver la cartelera</BotonEnlace>}
+            accion={<BotonEnlace to="/cartelera">Ver la cartelera</BotonEnlace>}
           >
             Cuando un estudiante publique un evento, lo verás aquí.
           </Vacio>
@@ -212,7 +212,7 @@ export function Bandeja() {
         <Vacio
           ilustracion="bandeja"
           titulo="Nada por firmar"
-          accion={<BotonEnlace to="/">Ver la cartelera</BotonEnlace>}
+          accion={<BotonEnlace to="/cartelera">Ver la cartelera</BotonEnlace>}
         >
           Te avisaremos cuando una solicitud llegue a tu paso.
         </Vacio>

@@ -4,7 +4,8 @@ import { CONTRASENA } from './entorno';
 
 /**
  * Guion de la v1, de punta a punta y a 375 px (sirve tambien como demo):
- *   1. El estudiante entra, filtra la cartelera, abre una hackaton, pulsa "Hacer un trámite" y elige el permiso.
+ *   1. El estudiante entra y llega a su tablero ("Tu temporada"); va a la cartelera, la
+ *      filtra, abre una hackaton, pulsa "Hacer un trámite" y elige el permiso.
  *   2. Llena la mitad del formulario, sale, vuelve y el borrador sigue ahi. Adjunta la
  *      constancia y envia.
  *   3. En /tramites/:id ve el paso actual y sus clases afectadas.
@@ -38,7 +39,8 @@ async function entrarComo(navegador: Browser, rol: string, escritorio = false): 
   await pagina.getByLabel('Correo').fill(`${rol}@convoca.test`);
   await pagina.getByLabel('Contraseña', { exact: true }).fill(CONTRASENA);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await expect(pagina.getByRole('heading', { name: 'Cartelera' })).toBeVisible();
+  // Despues de entrar se llega al Inicio: el centro de mando del rol.
+  await expect(pagina.getByText(/Centro de mando/)).toBeVisible();
   return pagina;
 }
 
@@ -56,6 +58,10 @@ test('guion de la v1', async ({ browser }) => {
   let urlTramite = '';
 
   await test.step('1. filtra la cartelera, abre la hackatón y elige el permiso', async () => {
+    await expect(estudiante.getByRole('heading', { level: 1, name: 'Tu temporada' })).toBeVisible();
+    await sacar(estudiante, '00-inicio');
+    await menu(estudiante, 'Cartelera').click();
+    await expect(estudiante.getByRole('heading', { name: 'Cartelera' })).toBeVisible();
     await sacar(estudiante, '01a-cartelera');
     await estudiante.getByRole('radio', { name: 'Presencial' }).click();
     await estudiante.getByRole('searchbox', { name: 'Buscar eventos' }).fill('andina');
@@ -208,6 +214,8 @@ test('guion de la v1', async ({ browser }) => {
   // No es parte del guion: las mismas pantallas a 1280 px, para revisarlas.
   await test.step('capturas de escritorio', async () => {
     const escritorio = await entrarComo(browser, 'estudiante', true);
+    await sacar(escritorio, 'escritorio-inicio');
+    await menu(escritorio, 'Cartelera').click();
     await sacar(escritorio, 'escritorio-cartelera');
     await escritorio.goto(urlTramite);
     await expect(escritorio.getByText('Tu solicitud está aprobada')).toBeVisible();

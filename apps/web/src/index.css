@@ -29,6 +29,14 @@
 
   --font-titulo: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Cifras del centro de mando. */
+  --font-cifra: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Solo para indicadores en vivo (ver la skill: el brillo es solo de lo vivo). */
+  --color-vivo: #4fe3c8;
+  --shadow-vivo:
+    0 0 0 1px color-mix(in srgb, var(--color-vivo) 45%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--color-vivo) 45%, transparent);
 
   --text-base: 15px;
   --text-base--line-height: 1.5;
@@ -44,6 +52,7 @@
 
   --animate-latido: latido 1.8s ease-in-out infinite;
   --animate-esqueleto: esqueleto 1.4s ease-in-out infinite;
+  --animate-latido-vivo: latido-vivo 1.8s ease-in-out infinite;
 
   @keyframes latido {
     0%,
@@ -52,6 +61,20 @@
     }
     50% {
       box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-tinta) 0%, transparent);
+    }
+  }
+
+  @keyframes latido-vivo {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 color-mix(in srgb, var(--color-vivo) 55%, transparent),
+        0 0 10px 1px color-mix(in srgb, var(--color-vivo) 40%, transparent);
+    }
+    50% {
+      box-shadow:
+        0 0 0 7px color-mix(in srgb, var(--color-vivo) 0%, transparent),
+        0 0 16px 3px color-mix(in srgb, var(--color-vivo) 25%, transparent);
     }
   }
 
@@ -66,8 +89,48 @@
   }
 }
 
+/*
+ * Cara "centro de mando" (el Inicio): reasigna los mismos tokens a tinta profunda. Todo lo
+ * que use bg-papel, text-tinta/70, border-tinta/12... se ve bien en las dos caras.
+ */
+.cara-mando {
+  --color-superficie: #0a0f1e;
+  --color-papel: #111a30;
+  --color-tinta: #e8e5dc;
+  --color-acento: #e2662f;
+  --color-acento-hondo: #c2410c;
+  --color-apoyo: #3fb8a6;
+  --color-aprobado: #5dc383;
+  --color-observado: #e4a54f;
+  --color-rechazado: #ef7070;
+  --color-presencial: #3fb8a6;
+  --color-virtual: #9aa3c0;
+  --color-hibrido: #d39a62;
+  background-color: var(--color-superficie);
+  color: var(--color-tinta);
+  color-scheme: dark;
+}
+
+/* Reticula fina del mando: lineas de 1 px cada 24 px que se desvanecen hacia abajo. */
+.reticula {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-tinta) 6%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-tinta) 6%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+}
+
 @layer base {
   html {
+    scroll-behavior: smooth;
     background-color: var(--color-superficie);
     color: var(--color-tinta);
     font-family: var(--font-sans);

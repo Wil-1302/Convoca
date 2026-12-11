@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useSesion } from '../session/useSesion';
 import { cx } from '../ui/cx';
 import { iniciales, nombre } from '../utils/formato';
@@ -11,13 +12,24 @@ import { NAVEGACION } from './navegacion';
  * Marco de la app. Movil (primero): barra superior con logo y campana, y navegacion
  * inferior fija. Escritorio (md+): barra lateral con la navegacion y la persona, y la
  * campana arriba a la derecha.
+ *
+ * En el Inicio ("/") todo el marco toma la cara de centro de mando (clase cara-mando, que
+ * reasigna los tokens a tinta profunda). Al cambiar de pantalla, el contenido entra con un
+ * desplazamiento corto.
  */
 export function Marco() {
   const { usuario, cerrar, tieneRol } = useSesion();
   const items = NAVEGACION.filter((i) => !i.roles || tieneRol(...i.roles));
+  const { pathname } = useLocation();
+  const mando = pathname === '/';
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr]">
+    <div
+      className={cx(
+        'min-h-dvh transition-colors duration-200 ease-out md:grid md:grid-cols-[248px_1fr]',
+        mando ? 'cara-mando' : 'bg-superficie',
+      )}
+    >
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-papel focus:px-3 focus:py-2"
@@ -75,7 +87,8 @@ export function Marco() {
 
       <div className="flex min-w-0 flex-col">
         {/* Barra superior */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-tinta/12 bg-superficie px-3 md:justify-end md:px-8">
+        {/* Translucida (sin desenfoque): el contenido se insinua al pasar por debajo. */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-tinta/12 bg-superficie/90 px-3 md:justify-end md:px-8">
           <Logo className="md:hidden" />
           <div className="flex items-center gap-1">
             <Campana />
@@ -92,16 +105,26 @@ export function Marco() {
 
         <main
           id="contenido"
-          className="mx-auto w-full max-w-5xl flex-1 px-3 pt-4 pb-28 sm:px-6 md:px-8 md:pt-6 md:pb-12"
+          className={cx(
+            'mx-auto w-full flex-1 px-3 pt-4 pb-28 sm:px-6 md:px-8 md:pt-6 md:pb-12',
+            mando ? 'max-w-6xl overflow-x-clip' : 'max-w-5xl',
+          )}
         >
-          <Outlet />
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
 
       {/* Inferior (movil) */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-tinta/12 bg-superficie pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-tinta/12 bg-superficie/90 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="mx-auto flex max-w-md">
           {items.map(({ a, texto, icono: Icono }) => (
