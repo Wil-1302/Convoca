@@ -1,0 +1,150 @@
+/**
+ * Registro de estudiantes con su correo institucional, recuperacion de contrasena y alta
+ * de personal por el admin. Los codigos por correo son de 6 digitos.
+ */
+import { z } from 'zod';
+import { RolUsuario } from './enums.js';
+
+export const CODIGO_CORREO = {
+  digitos: 6,
+  minutosVigencia: 15,
+  intentosMaximos: 5,
+  /** Envios por correo y proposito en una hora. */
+  enviosPorHora: 5,
+  /** Espera minima entre dos envios. */
+  segundosEntreEnvios: 60,
+} as const;
+
+export const MINIMO_CONTRASENA = 10;
+
+export const MENSAJE_FUERA_DEL_PADRON =
+  'Este correo no está en el padrón de la EFPISC. Si eres estudiante de la escuela, pide a dirección que te agregue.';
+
+const correo = z.string().trim().toLowerCase().min(3).max(150);
+const codigo = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'El código tiene 6 dígitos');
+export const contrasenaSchema = z
+  .string()
+  .min(MINIMO_CONTRASENA, `Usa al menos ${MINIMO_CONTRASENA} caracteres`)
+  .max(200)
+  .refine((c) => c.trim() === c, 'No empieces ni termines con un espacio');
+
+export const pedirCodigoSchema = z.object({ correo });
+export const verificarCodigoSchema = z.object({ correo, codigo });
+
+const etiquetas = z
+  .array(z.string().trim().min(1).max(40))
+  .max(15)
+  .transform((lista) => [...new Set(lista)]);
+
+/** Lo que completa el estudiante (el nombre viene del padron y no se edita). */
+export const perfilEstudianteSchema = z.object({
+  ciclo: z.number().int().min(1).max(10),
+  telefono: z
+    .string()
+    .trim()
+    .regex(/^9\d{8}$/, 'Un celular de 9 dígitos que empieza con 9')
+    .nullable(),
+  intereses: etiquetas,
+  tecnologias: etiquetas,
+});
+
+export const completarRegistroSchema = verificarCodigoSchema
+  .extend({ password: contrasenaSchema })
+  .and(perfilEstudianteSchema);
+export type CompletarRegistro = z.infer<typeof completarRegistroSchema>;
+
+export const cambiarContrasenaSchema = verificarCodigoSchema.extend({ password: contrasenaSchema });
+
+/** Respuesta al verificar el codigo de registro: lo que el padron dice de esa persona. */
+export interface DatosDelPadron {
+  nombres: string;
+  apellidos: string;
+  correo: string;
+  anioIngreso: number;
+}
+
+export interface CodigoEnviado {
+  /** Cuando vence (ISO). */
+  venceEn: string;
+  /** Desde cuando se puede pedir otro (ISO). */
+  reenviarDesde: string;
+}
+
+/** Sugerencias para el perfil; el estudiante puede escribir otras. */
+export const SUGERENCIAS_INTERESES = [
+  'Desarrollo web',
+  'Inteligencia artificial',
+  'Ciencia de datos',
+  'Ciberseguridad',
+  'Robótica',
+  'Videojuegos',
+  'Emprendimiento',
+  'Investigación',
+] as const;
+
+export const SUGERENCIAS_TECNOLOGIAS = [
+  'JavaScript',
+  'TypeScript',
+  'Python',
+  'Java',
+  'C++',
+  'SQL',
+  'React',
+  'Node.js',
+  'Docker',
+  'Linux',
+] as const;
+
+// ---------------------------------------------------------------------------
+// Personal: lo crea el admin (los estudiantes se registran solos)
+// ---------------------------------------------------------------------------
+
+export const ROLES_DE_PERSONAL = [
+  RolUsuario.DOCENTE,
+  RolUsuario.TUTOR,
+  RolUsuario.SECRETARIA,
+  RolUsuario.DIRECTOR,
+  RolUsuario.DECANO,
+  RolUsuario.PROMOTOR,
+  RolUsuario.ADMIN,
+] as const;
+
+const rolDePersonal = z.enum(ROLES_DE_PERSONAL);
+
+export const crearPersonalSchema = z.object({
+  email: z.email('Escribe un correo válido').trim().toLowerCase().max(150),
+  nombres: z.string().trim().min(2).max(100),
+  apellidos: z.string().trim().min(2).max(100),
+  rol: rolDePersonal,
+});
+export type CrearPersonal = z.infer<typeof crearPersonalSchema>;
+
+/** Un cambio a la vez: agregar un rol, quitar un rol o activar / desactivar la cuenta. */
+export const editarUsuarioSchema = z
+  .object({ agregarRol: rolDePersonal, quitarRol: rolDePersonal, activo: z.boolean() })
+  .partial()
+  .refine(
+    (d) => [d.agregarRol, d.quitarRol, d.activo].filter((v) => v !== undefined).length === 1,
+    'Envía un solo cambio: agregarRol, quitarRol o activo',
+  );
+export type EditarUsuario = z.infer<typeof editarUsuarioSchema>;
+
+export const listarUsuariosSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  rol: z.enum(RolUsuario).optional(),
+});
+
+export interface UsuarioAdmin {
+  id: number;
+  nombres: string;
+  apellidos: string;
+  email: string;
+  activo: boolean;
+  /** Roles vigentes hoy. */
+  roles: RolUsuario[];
+  /** Esta en el padron (su rol ESTUDIANTE viene de ahi, no de esta pantalla). */
+  enPadron: boolean;
+}

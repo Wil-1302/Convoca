@@ -47,6 +47,19 @@ enum RolUsuario {
   ADMIN
 }
 
+/// Estado de un estudiante en el padron de la escuela.
+enum EstadoPadron {
+  PENDIENTE // esta en el padron y todavia no crea su cuenta
+  REGISTRADO // ya tiene cuenta
+  RETIRADO // salio del padron: su cuenta se desactiva y su historial se conserva
+}
+
+/// Para que sirve un codigo enviado por correo.
+enum PropositoCodigo {
+  REGISTRO
+  RECUPERACION
+}
+
 enum TipoEvento {
   HACKATON
   CONGRESO
@@ -182,6 +195,9 @@ model Usuario {
   ciclo         Int?     @db.SmallInt
   fotoUrl       String?  @map("foto_url")
   activo        Boolean  @default(true)
+  // Lo llena el estudiante al crear su cuenta.
+  intereses     String[] @default([])
+  tecnologias   String[] @default([])
   creadoEn      DateTime @default(now()) @map("creado_en")
   actualizadoEn DateTime @updatedAt @map("actualizado_en")
 
@@ -205,8 +221,47 @@ model Usuario {
   suscripciones          Suscripcion[]
   auditoria              Auditoria[]
   tokensRefresh          TokenRefresh[]
+  padron                 PadronEstudiante?
 
   @@map("usuarios")
+}
+
+/// Padron de estudiantes de la EFPISC: solo quien esta aqui puede crear su cuenta, con su
+/// correo institucional. Del padron se guarda solo esto (ver docs/modelo-datos.md).
+model PadronEstudiante {
+  id              Int          @id @default(autoincrement())
+  apellidoPaterno String       @map("apellido_paterno") @db.VarChar(60)
+  apellidoMaterno String?      @map("apellido_materno") @db.VarChar(60)
+  nombres         String       @db.VarChar(100)
+  correo          String       @unique @db.VarChar(150) // en minusculas (CHECK)
+  anioIngreso     Int          @map("anio_ingreso") @db.SmallInt
+  estado          EstadoPadron @default(PENDIENTE)
+  usuarioId       Int?         @unique @map("usuario_id") // la cuenta que creo, si la creo
+  creadoEn        DateTime     @default(now()) @map("creado_en")
+  actualizadoEn   DateTime     @updatedAt @map("actualizado_en")
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([anioIngreso])
+  @@index([estado])
+  @@map("padron_estudiantes")
+}
+
+/// Codigos de 6 digitos enviados por correo (registro y recuperacion de contrasena). Solo
+/// se guarda su HMAC; vencen a los 15 minutos y admiten 5 intentos.
+model CodigoVerificacion {
+  id           Int             @id @default(autoincrement())
+  correo       String          @db.VarChar(150)
+  proposito    PropositoCodigo
+  codigoHash   String          @map("codigo_hash") @db.Char(64)
+  expiraEn     DateTime        @map("expira_en")
+  intentos     Int             @default(0) @db.SmallInt
+  verificadoEn DateTime?       @map("verificado_en")
+  usadoEn      DateTime?       @map("usado_en") // consumido o reemplazado por uno nuevo
+  creadoEn     DateTime        @default(now()) @map("creado_en")
+
+  @@index([correo, proposito, creadoEn])
+  @@map("codigos_verificacion")
 }
 
 // Un usuario puede tener varios roles y cada uno con vigencia
