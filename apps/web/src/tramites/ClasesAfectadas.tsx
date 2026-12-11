@@ -34,7 +34,7 @@ export function ClasesAfectadas({ solicitudId }: { solicitudId: number }) {
   const { total, participantes, origen } = consulta.data;
   if (origen === 'SIN_FECHAS') {
     return (
-      <p className="text-[14px] text-tinta/70">
+      <p className="text-[14px] text-texto-2">
         Cuando indiques las fechas de salida y retorno, aquí verás las clases que se pierden.
       </p>
     );
@@ -55,23 +55,23 @@ export function ClasesAfectadas({ solicitudId }: { solicitudId: number }) {
         Se pierden <span className="tabular-nums">{plural(total.clases, 'clase', 'clases')}</span>{' '}
         de <span className="tabular-nums">{plural(total.cursos, 'curso', 'cursos')}</span>
         {origen === 'EVENTO' && (
-          <span className="font-normal text-tinta/70"> (según las fechas del evento)</span>
+          <span className="font-normal text-texto-2"> (según las fechas del evento)</span>
         )}
       </p>
       {participantes.map(({ usuario, clases }) => (
         <details
           key={usuario.id}
           open={!varios}
-          className="rounded-control border border-tinta/12 bg-papel open:pb-2"
+          className="rounded-control border border-borde bg-superficie open:pb-2"
         >
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 font-medium">
             {nombre(usuario)}
-            <span className="text-[13px] font-normal text-tinta/70 tabular-nums">
+            <span className="text-[13px] font-normal text-texto-2 tabular-nums">
               {plural(clases.length, 'clase', 'clases')}
             </span>
           </summary>
           {clases.length > 0 && (
-            <ul className="flex flex-col divide-y divide-tinta/8 px-3">
+            <ul className="flex flex-col divide-y divide-borde px-3">
               {clases.map((c, i) => (
                 <li
                   key={`${c.curso.id}-${c.fecha}-${i}`}
@@ -79,9 +79,9 @@ export function ClasesAfectadas({ solicitudId }: { solicitudId: number }) {
                 >
                   <span className="min-w-0">
                     <span className="font-medium">{c.curso.nombre}</span>
-                    <span className="block text-[13px] text-tinta/70">{nombre(c.docente)}</span>
+                    <span className="block text-[13px] text-texto-2">{nombre(c.docente)}</span>
                   </span>
-                  <span className="text-tinta/75 tabular-nums">
+                  <span className="text-texto-2 tabular-nums">
                     {fechaCorta(c.fecha)} · {c.horaInicio}–{c.horaFin}
                   </span>
                 </li>

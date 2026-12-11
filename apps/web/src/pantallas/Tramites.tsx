@@ -71,29 +71,29 @@ export function Tramites() {
             <ElementoCascada key={s.id}>
               <Link
                 to={`/tramites/${s.id}`}
-                className="group flex items-center gap-3 rounded-tarjeta border border-tinta/12 bg-papel p-3 transition-[border-color] duration-150 hover:border-tinta/35 sm:p-4"
+                className="group flex items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-3 transition-[border-color] duration-150 hover:border-borde-fuerte sm:p-4"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="text-[12px] font-semibold tracking-wide text-tinta/70 tabular-nums">
+                  <p className="text-[12px] font-semibold tracking-wide text-texto-2 tabular-nums">
                     {s.codigo}
                   </p>
                   <h2 className="text-[17px]">
                     {s.tipo.nombre}
                     {s.evento && (
-                      <span className="font-normal text-tinta/70"> · {s.evento.titulo}</span>
+                      <span className="font-normal text-texto-2"> · {s.evento.titulo}</span>
                     )}
                   </h2>
-                  <p className="text-[14px] text-tinta/75">{enQueVa(s)}</p>
+                  <p className="text-[14px] text-texto-2">{enQueVa(s)}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <EstadoChip estado={s.estado} />
-                    <span className="text-[13px] text-tinta/70">
+                    <span className="text-[13px] text-texto-2">
                       Actualizada {haceCuanto(s.actualizadaEn)}
                     </span>
                   </div>
                 </div>
                 <ChevronRight
                   aria-hidden
-                  className="size-5 shrink-0 text-tinta/50 group-hover:text-tinta"
+                  className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
                 />
               </Link>
             </ElementoCascada>

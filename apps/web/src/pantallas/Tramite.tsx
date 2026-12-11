@@ -59,7 +59,7 @@ export function Tramite() {
     <>
       <Link
         to="/tramites"
-        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
+        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-texto-2 hover:text-texto"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Mis trámites
@@ -96,7 +96,7 @@ export function Tramite() {
                   correcciones
                 </p>
                 {observacion.comentario && <p className="mt-1">«{observacion.comentario}»</p>}
-                <p className="mt-1 text-[14px] text-tinta/75">
+                <p className="mt-1 text-[14px] text-texto-2">
                   Corrige lo que te piden y reenvíala: vuelve al mismo paso.
                 </p>
               </div>
@@ -108,7 +108,7 @@ export function Tramite() {
               <SelloConstancia codigo={detalle.codigo} fecha={ultimaFirma?.firmadaEn ?? null} />
               <div>
                 <p className="font-titulo text-[20px] font-semibold">Tu solicitud está aprobada</p>
-                <p className="text-tinta/75">
+                <p className="text-texto-2">
                   Firmaron todos los pasos
                   {ultimaFirma ? `, el último el ${fechaHora(ultimaFirma.firmadaEn)}` : ''}.
                 </p>

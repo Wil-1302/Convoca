@@ -1,82 +1,133 @@
 @import 'tailwindcss';
 
 /*
- * Tokens de Convoca (ver .claude/skills/convoca-ui/SKILL.md). En Tailwind 4 la configuracion
- * vive aqui, en @theme. La paleta por defecto se borra entera: blue-*, indigo-* y el blanco
- * puro no existen, y solo quedan los colores del sistema.
+ * Tokens de Convoca (fuente unica: .claude/skills/convoca-ui/SKILL.md).
+ *
+ * Dos pisos:
+ *   1. Valores del tema en :root (oscuro, el de siempre). Un tema claro futuro solo
+ *      reasigna estas variables en [data-tema='claro']; ningun componente cambia.
+ *   2. @theme inline: los nombres semanticos que usan los componentes (bg-superficie,
+ *      text-texto-2, border-borde...). "inline" hace que la utilidad lea la variable del
+ *      tema en el propio elemento, asi que el cambio de tema funciona en cualquier subarbol.
+ *
+ * La paleta por defecto de Tailwind se borra entera: blue-*, indigo-*, purple-* no existen.
  */
-@theme {
+
+:root {
+  /* Lienzo: tinta profunda. */
+  --fondo: #070b15;
+
+  /*
+   * Niveles de superficie translucida (ver la skill, "Capas"). El texto solo va sobre ellas:
+   * el contraste AA esta calculado sobre el peor fondo (una linea de la reticula) y lo
+   * comprueba e2e/galeria.spec.ts.
+   */
+  --superficie: rgb(17 26 46 / 0.72); /* 1: tarjetas y paneles sobre la reticula */
+  --elevada: rgb(24 34 58 / 0.94); /* 2: controles, filas destacadas, la tarjeta del login */
+  --flotante: rgb(10 16 32 / 0.84); /* 3: barras, menus y modales; la unica con desenfoque */
+
+  /* Lo que queda detras de las capas: la luz de arriba y las lineas de la reticula. */
+  --luz-alta: rgb(232 236 244 / 0.045);
+  --reticula-mayor: rgb(232 236 244 / 0.07);
+  --reticula-menor: rgb(232 236 244 / 0.035);
+
+  --borde: rgb(232 236 244 / 0.1);
+  --borde-fuerte: rgb(232 236 244 / 0.24);
+
+  --texto: #e8ecf4;
+  --texto-2: #a4aec3; /* secundario: bajadas, metadatos (AA en todas las capas) */
+  --texto-3: #7d88a0; /* terciario: iconos de apoyo, marcadores, desactivado (3:1 minimo) */
+  /* Texto sobre un relleno de color solido (boton principal, punto de una firma). */
+  --invertido: #070b15;
+
+  /* Acento: el cian de la EFPISC. Accion principal, foco, lo activo. */
+  --acento: #2cc6ef;
+  --acento-hondo: #13a7d3;
+  /* Brillo de lo vivo y lo activo (misma familia, mas luz). */
+  --vivo: #6be6ff;
+
+  /* Estados: los colores del escudo de la UNDAC, aclarados para leerse sobre tinta. */
+  --aprobado: #5fc777; /* verde del escudo */
+  --observado: #e9c24f; /* oro de la llama */
+  --rechazado: #f2766a; /* rojo del cuartel */
+  --apoyo: #6fa9f2; /* azul del libro: informacion, verificado, en curso */
+
+  /* Franja de modalidad de TarjetaEvento (siempre con el texto de la modalidad). */
+  --presencial: #6fa9f2;
+  --virtual: #9aa3c0;
+  --hibrido: #d3a06a;
+
+  /* Colores exactos de los logos: solo para ilustracion, nunca para texto. */
+  --marca-efpisc: #0fbbe6;
+  --marca-undac-azul: #1570d9;
+  --marca-undac-oro: #e1d319;
+  --marca-undac-verde: #25651b;
+  --marca-undac-rojo: #aa291d;
+
+  color-scheme: dark;
+}
+
+@theme inline {
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --color-superficie: #f6f4ef;
-  /* Tarjetas y controles: un tono mas claro que la superficie, nunca blanco puro. */
-  --color-papel: #fbfaf6;
-  --color-tinta: #141a2b;
-  --color-acento: #c2410c;
-  --color-acento-hondo: #9a3412;
-  --color-apoyo: #0f766e;
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-elevada: var(--elevada);
+  --color-flotante: var(--flotante);
+  --color-borde: var(--borde);
+  --color-borde-fuerte: var(--borde-fuerte);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-texto-3: var(--texto-3);
+  --color-invertido: var(--invertido);
+  --color-acento: var(--acento);
+  --color-acento-hondo: var(--acento-hondo);
+  --color-vivo: var(--vivo);
+  --color-aprobado: var(--aprobado);
+  --color-observado: var(--observado);
+  --color-rechazado: var(--rechazado);
+  --color-apoyo: var(--apoyo);
+  --color-presencial: var(--presencial);
+  --color-virtual: var(--virtual);
+  --color-hibrido: var(--hibrido);
+  --color-marca-efpisc: var(--marca-efpisc);
+  --color-marca-undac-azul: var(--marca-undac-azul);
+  --color-marca-undac-oro: var(--marca-undac-oro);
+  --color-marca-undac-verde: var(--marca-undac-verde);
+  --color-marca-undac-rojo: var(--marca-undac-rojo);
+}
 
-  --color-aprobado: #15803d;
-  --color-observado: #b45309;
-  --color-rechazado: #b91c1c;
-
-  /* Franja de modalidad de TarjetaEvento (siempre acompanada del texto de la modalidad). */
-  --color-presencial: #0f766e;
-  --color-virtual: #4b5470;
-  --color-hibrido: #8a5a2b;
-
+@theme {
   --font-titulo: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  /* Cifras del centro de mando. */
+  /* Cifras, codigos y etiquetas tecnicas. */
   --font-cifra: 'JetBrains Mono Variable', ui-monospace, monospace;
-
-  /* Solo para indicadores en vivo (ver la skill: el brillo es solo de lo vivo). */
-  --color-vivo: #4fe3c8;
-  --shadow-vivo:
-    0 0 0 1px color-mix(in srgb, var(--color-vivo) 45%, transparent),
-    0 0 14px 2px color-mix(in srgb, var(--color-vivo) 45%, transparent);
 
   --text-base: 15px;
   --text-base--line-height: 1.5;
 
   --radius-chip: 6px;
   --radius-control: 8px;
-  --radius-tarjeta: 10px;
+  --radius-tarjeta: 12px;
 
   /* Base de 12 px: p-3 = 12 px, p-6 = 24 px. */
   --spacing: 4px;
 
+  /* Brillo: solo lo vivo y lo activo (ver la skill, "Brillo"). */
+  --shadow-vivo:
+    0 0 0 1px color-mix(in srgb, var(--vivo) 50%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--vivo) 40%, transparent);
+
+  /*
+   * Movimiento (ver la skill, "Movimiento"). Las mismas cifras, en segundos, estan en
+   * src/ui/movimiento.ts para motion. Solo se animan transform y opacity.
+   */
   --ease-salida: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-presion: cubic-bezier(0.3, 0, 0.2, 1);
 
-  --animate-latido: latido 1.8s ease-in-out infinite;
   --animate-esqueleto: esqueleto 1.4s ease-in-out infinite;
-  --animate-latido-vivo: latido-vivo 1.8s ease-in-out infinite;
-
-  @keyframes latido {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-tinta) 28%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-tinta) 0%, transparent);
-    }
-  }
-
-  @keyframes latido-vivo {
-    0%,
-    100% {
-      box-shadow:
-        0 0 0 0 color-mix(in srgb, var(--color-vivo) 55%, transparent),
-        0 0 10px 1px color-mix(in srgb, var(--color-vivo) 40%, transparent);
-    }
-    50% {
-      box-shadow:
-        0 0 0 7px color-mix(in srgb, var(--color-vivo) 0%, transparent),
-        0 0 16px 3px color-mix(in srgb, var(--color-vivo) 25%, transparent);
-    }
-  }
 
   @keyframes esqueleto {
     0%,
@@ -84,55 +135,127 @@
       opacity: 1;
     }
     50% {
-      opacity: 0.55;
+      opacity: 0.5;
     }
   }
 }
 
-/*
- * Cara "centro de mando" (el Inicio): reasigna los mismos tokens a tinta profunda. Todo lo
- * que use bg-papel, text-tinta/70, border-tinta/12... se ve bien en las dos caras.
- */
-.cara-mando {
-  --color-superficie: #0a0f1e;
-  --color-papel: #111a30;
-  --color-tinta: #e8e5dc;
-  --color-acento: #e2662f;
-  --color-acento-hondo: #c2410c;
-  --color-apoyo: #3fb8a6;
-  --color-aprobado: #5dc383;
-  --color-observado: #e4a54f;
-  --color-rechazado: #ef7070;
-  --color-presencial: #3fb8a6;
-  --color-virtual: #9aa3c0;
-  --color-hibrido: #d39a62;
-  background-color: var(--color-superficie);
-  color: var(--color-tinta);
-  color-scheme: dark;
+:root {
+  --duracion-hover: 150ms;
+  --duracion-presion: 90ms;
+  --duracion-latido: 1.8s;
 }
 
-/* Reticula fina del mando: lineas de 1 px cada 24 px que se desvanecen hacia abajo. */
+/*
+ * Latido de lo vivo: una onda que crece y se apaga desde el punto (transform + opacity, nunca
+ * box-shadow animado). .latido-vivo brilla en cian; .latido usa el color del texto del
+ * elemento (el semaforo rojo, por ejemplo).
+ */
+.latido-vivo,
+.latido {
+  position: relative;
+}
+.latido-vivo {
+  box-shadow: var(--shadow-vivo);
+}
+.latido-vivo::after,
+.latido::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: onda var(--duracion-latido) var(--ease-salida) infinite;
+}
+.latido-vivo::after {
+  box-shadow: 0 0 0 2px var(--vivo);
+}
+.latido::after {
+  box-shadow: 0 0 0 2px currentColor;
+}
+@keyframes onda {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+/*
+ * Brillo al pasar el cursor (solo el boton principal): una capa con el halo que aparece por
+ * opacidad. No retrasa nada: el clic responde igual.
+ */
+.brillo-hover {
+  position: relative;
+  isolation: isolate;
+}
+.brillo-hover::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--vivo) 60%, transparent),
+    0 0 22px 2px color-mix(in srgb, var(--vivo) 38%, transparent);
+  opacity: 0;
+  transition: opacity var(--duracion-hover) var(--ease-salida);
+  pointer-events: none;
+}
+.brillo-hover:hover:not(:disabled)::after,
+.brillo-hover:focus-visible::after {
+  opacity: 1;
+}
+
+/* Elevacion al pasar el cursor y presion al pulsar (tarjetas y botones). */
+.se-eleva {
+  transition: transform var(--duracion-hover) var(--ease-salida);
+}
+@media (hover: hover) {
+  .se-eleva:hover {
+    transform: translateY(-2px);
+  }
+}
+.se-presiona {
+  transition: transform var(--duracion-presion) var(--ease-presion);
+}
+.se-presiona:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Capa flotante: la unica con desenfoque (barras, menus, modales). */
+.capa-flotante {
+  background-color: var(--flotante);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/*
+ * Reticula del fondo: lineas finas cada 24 px y mas marcadas cada 96 px, que se apagan
+ * hacia abajo. La mueve el paralaje de <Fondo> (solo transform).
+ */
 .reticula {
   background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--color-tinta) 6%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--color-tinta) 6%, transparent) 1px,
-      transparent 1px
-    );
-  background-size: 24px 24px;
-  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+    linear-gradient(to right, var(--reticula-mayor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--reticula-mayor) 1px, transparent 1px),
+    linear-gradient(to right, var(--reticula-menor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--reticula-menor) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    24px 24px,
+    24px 24px;
+  mask-image: linear-gradient(to bottom, black 0%, black 45%, transparent 95%);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: var(--color-superficie);
-    color: var(--color-tinta);
+    background-color: var(--fondo);
+    color: var(--texto);
     font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.5;
@@ -151,13 +274,15 @@
     text-wrap: balance;
   }
 
+  /* El foco es "lo activo": contorno cian con su halo (estatico, no late). */
   :focus-visible {
-    outline: 2px solid var(--color-tinta);
+    outline: 2px solid var(--vivo);
     outline-offset: 2px;
+    box-shadow: 0 0 12px 1px color-mix(in srgb, var(--vivo) 45%, transparent);
   }
 
   ::selection {
-    background-color: color-mix(in srgb, var(--color-acento) 22%, transparent);
+    background-color: color-mix(in srgb, var(--acento) 35%, transparent);
   }
 }
 
@@ -169,5 +294,9 @@
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  .se-eleva:hover,
+  .se-presiona:active {
+    transform: none;
   }
 }

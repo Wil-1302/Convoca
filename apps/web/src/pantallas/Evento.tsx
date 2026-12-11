@@ -43,15 +43,15 @@ function ListaTramites({
         <li key={t.codigo}>
           <Link
             to={`/tramites/nuevo?tipo=${t.codigo}&evento=${eventoId}`}
-            className="group flex min-h-11 items-center gap-3 rounded-control border border-tinta/12 bg-superficie px-3 py-2.5 transition-[border-color] duration-150 hover:border-tinta/35"
+            className="group flex min-h-11 items-center gap-3 rounded-control border border-borde bg-superficie px-3 py-2.5 transition-[border-color] duration-150 hover:border-borde-fuerte"
           >
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{t.nombre}</span>
-              <span className="block text-[14px] text-tinta/75">{t.descripcion}</span>
+              <span className="block text-[14px] text-texto-2">{t.descripcion}</span>
             </span>
             <ChevronRight
               aria-hidden
-              className="size-5 shrink-0 text-tinta/50 group-hover:text-tinta"
+              className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
             />
           </Link>
         </li>
@@ -71,9 +71,9 @@ function Dato({
 }) {
   return (
     <div className="flex gap-3">
-      <span className="mt-0.5 text-tinta/60">{icono}</span>
+      <span className="mt-0.5 text-texto-2">{icono}</span>
       <div className="min-w-0">
-        <dt className="text-[13px] text-tinta/70">{titulo}</dt>
+        <dt className="text-[13px] text-texto-2">{titulo}</dt>
         <dd className="font-medium">{children}</dd>
       </div>
     </div>
@@ -121,19 +121,19 @@ export function Evento() {
     <article className="flex flex-col gap-6">
       <Link
         to="/cartelera"
-        className="inline-flex min-h-11 w-fit items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
+        className="inline-flex min-h-11 w-fit items-center gap-2 text-[14px] text-texto-2 hover:text-texto"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Volver a la cartelera
       </Link>
 
-      <header className="relative overflow-hidden rounded-tarjeta border border-tinta/12 bg-papel p-4 sm:p-6">
+      <header className="relative overflow-hidden rounded-tarjeta border border-borde bg-superficie p-4 sm:p-6">
         <span aria-hidden className={cx('absolute inset-y-0 left-0 w-1.5', modalidad.franja)} />
-        <p className="text-[12px] font-semibold tracking-wide text-tinta/70 uppercase">
+        <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
           {TIPOS_EVENTO[evento.tipo]} · {modalidad.texto}
         </p>
         <h1 className="mt-1 text-[26px] sm:text-[34px]">{evento.titulo}</h1>
-        <p className="mt-1 text-tinta/75">{evento.organizador}</p>
+        <p className="mt-1 text-texto-2">{evento.organizador}</p>
         <div className="mt-3">
           <MarcaOrigen evento={evento} />
         </div>
@@ -220,10 +220,10 @@ export function Evento() {
           )}
         </section>
 
-        <dl className="flex flex-col gap-4 rounded-tarjeta border border-tinta/12 bg-papel p-4">
+        <dl className="flex flex-col gap-4 rounded-tarjeta border border-borde bg-superficie p-4">
           <Dato icono={<CalendarDays className="size-5" />} titulo="Cuándo">
             <span className="tabular-nums">{rangoFechas(evento.fechaInicio, evento.fechaFin)}</span>
-            <span className="block text-[14px] font-normal text-tinta/70">
+            <span className="block text-[14px] font-normal text-texto-2">
               Empieza el {fechaLarga(evento.fechaInicio)} a las {hora(evento.fechaInicio)}
             </span>
           </Dato>
@@ -233,7 +233,7 @@ export function Evento() {
           <Dato icono={<Ticket className="size-5" />} titulo="Costo">
             {precio(evento.costo, evento.moneda)}
             {evento.inscripcionCierra && (
-              <span className="block text-[14px] font-normal text-tinta/70 tabular-nums">
+              <span className="block text-[14px] font-normal text-texto-2 tabular-nums">
                 Inscripción hasta el {fechaHora(evento.inscripcionCierra)}
               </span>
             )}

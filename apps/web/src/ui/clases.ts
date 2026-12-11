@@ -2,21 +2,29 @@
 import { cx } from './cx';
 
 /**
- * principal: la accion principal de la pantalla (el unico uso del acento).
- * secundario: borde visible, fondo papel. fantasma: solo texto.
+ * principal: la accion principal de la pantalla (el unico uso del acento); al pasar el
+ *   cursor brilla (es "lo activo").
+ * secundario: capa elevada con borde. fantasma: solo texto.
  * aprobar / observar / rechazar: las tres decisiones de la bandeja (color de su estado).
+ *
+ * Los colores cambian sin transicion: solo se animan transform y opacity (la presion al
+ * pulsar y el halo del principal).
  */
 export type VarianteBoton =
   'principal' | 'secundario' | 'fantasma' | 'aprobar' | 'observar' | 'rechazar';
 
 const VARIANTES: Record<VarianteBoton, string> = {
   principal:
-    'bg-acento text-papel border-acento hover:bg-acento-hondo hover:border-acento-hondo disabled:bg-tinta/30 disabled:border-transparent',
-  secundario: 'bg-papel text-tinta border-tinta/15 hover:border-tinta/40 disabled:text-tinta/40',
-  fantasma: 'bg-transparent text-tinta border-transparent hover:bg-tinta/6 disabled:text-tinta/40',
-  aprobar: 'bg-aprobado text-papel border-aprobado hover:brightness-95 disabled:opacity-50',
-  observar: 'bg-papel text-observado border-observado/60 hover:bg-observado/8 disabled:opacity-50',
-  rechazar: 'bg-papel text-rechazado border-rechazado/60 hover:bg-rechazado/8 disabled:opacity-50',
+    'brillo-hover bg-acento text-invertido border-acento font-semibold hover:bg-vivo hover:border-vivo disabled:bg-texto/25 disabled:border-transparent disabled:text-texto-2',
+  secundario:
+    'bg-elevada text-texto border-borde-fuerte hover:border-texto/45 hover:bg-texto/8 disabled:text-texto-3 disabled:border-borde',
+  fantasma: 'bg-transparent text-texto border-transparent hover:bg-texto/8 disabled:text-texto-3',
+  aprobar:
+    'bg-aprobado text-invertido border-aprobado font-semibold hover:brightness-110 disabled:opacity-50',
+  observar:
+    'bg-elevada text-observado border-observado/60 hover:bg-observado/12 disabled:opacity-50',
+  rechazar:
+    'bg-elevada text-rechazado border-rechazado/60 hover:bg-rechazado/12 disabled:opacity-50',
 };
 
 export function clasesBoton({
@@ -29,8 +37,7 @@ export function clasesBoton({
   soloIcono?: boolean;
 }): string {
   return cx(
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-control border font-medium',
-    'transition-[background-color,border-color,color] duration-150 ease-out',
+    'se-presiona inline-flex min-h-11 items-center justify-center gap-2 rounded-control border font-medium',
     'disabled:cursor-not-allowed select-none',
     soloIcono ? 'min-w-11 px-0' : 'px-4',
     ancho && 'w-full',
@@ -38,13 +45,13 @@ export function clasesBoton({
   );
 }
 
+/** Campos de formulario: capa elevada (nivel 2), borde visible y foco cian. */
 export const clasesControl = (conError: boolean) =>
   cx(
-    'block min-h-11 w-full rounded-control border bg-papel px-3 text-[15px] text-tinta',
-    'placeholder:text-tinta/45 transition-[border-color,box-shadow] duration-150 ease-out',
-    'focus:outline-none focus:ring-2 focus:ring-offset-0',
-    'disabled:cursor-not-allowed disabled:bg-tinta/4 disabled:text-tinta/50',
+    'block min-h-11 w-full rounded-control border bg-elevada px-3 text-[15px] text-texto',
+    'placeholder:text-texto-3',
+    'disabled:cursor-not-allowed disabled:bg-texto/4 disabled:text-texto-3',
     conError
-      ? 'border-rechazado/70 focus:border-rechazado focus:ring-rechazado/20'
-      : 'border-tinta/15 hover:border-tinta/35 focus:border-tinta/60 focus:ring-tinta/10',
+      ? 'border-rechazado/70 focus-visible:outline-rechazado'
+      : 'border-borde-fuerte hover:border-texto/45 focus:border-acento',
   );

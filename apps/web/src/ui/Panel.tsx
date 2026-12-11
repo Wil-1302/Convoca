@@ -16,7 +16,7 @@ export function Panel({
   return (
     <section
       aria-labelledby={id}
-      className={cx('rounded-tarjeta border border-tinta/12 bg-papel p-4 sm:p-5', className)}
+      className={cx('rounded-tarjeta border border-borde bg-superficie p-4 sm:p-5', className)}
     >
       <h2 id={id} className="mb-3 text-[19px]">
         {titulo}

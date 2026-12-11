@@ -6,7 +6,7 @@ export function Bloque({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cx('block animate-esqueleto rounded-chip bg-tinta/8', className)}
+      className={cx('block animate-esqueleto rounded-chip bg-texto/8', className)}
     />
   );
 }
@@ -29,10 +29,10 @@ export function Cargando({
 
 export function EsqueletoTarjetaEvento() {
   return (
-    <div className="flex overflow-hidden rounded-tarjeta border border-tinta/12 bg-papel">
-      <span className="w-1.5 bg-tinta/10" />
+    <div className="flex overflow-hidden rounded-tarjeta border border-borde bg-superficie">
+      <span className="w-1.5 bg-texto/10" />
       <div className="flex flex-1 gap-3 p-3 sm:p-4">
-        <div className="flex w-14 flex-col items-center gap-2 border-r border-tinta/10 pr-3">
+        <div className="flex w-14 flex-col items-center gap-2 border-r border-borde pr-3">
           <Bloque className="h-8 w-9" />
           <Bloque className="h-3 w-8" />
         </div>
@@ -50,7 +50,7 @@ export function EsqueletoTarjetaEvento() {
 
 export function EsqueletoFila() {
   return (
-    <div className="flex items-center gap-3 rounded-tarjeta border border-tinta/12 bg-papel p-3">
+    <div className="flex items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-3">
       <div className="flex flex-1 flex-col gap-2">
         <Bloque className="h-3 w-32" />
         <Bloque className="h-5 w-3/4" />
@@ -67,7 +67,7 @@ export function EsqueletoDetalle() {
       <Bloque className="h-3 w-32" />
       <Bloque className="h-8 w-4/5" />
       <Bloque className="h-4 w-56" />
-      <div className="mt-2 flex flex-col gap-2 rounded-tarjeta border border-tinta/12 bg-papel p-4">
+      <div className="mt-2 flex flex-col gap-2 rounded-tarjeta border border-borde bg-superficie p-4">
         <Bloque className="h-4 w-full" />
         <Bloque className="h-4 w-11/12" />
         <Bloque className="h-4 w-2/3" />

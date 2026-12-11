@@ -3,12 +3,12 @@ import { cx } from '../cx';
 
 const PUNTO: Record<EstadoMiniPaso, { clase: string; texto: string }> = {
   firmado: { clase: 'bg-aprobado border-aprobado', texto: 'firmó' },
-  omitido: { clase: 'bg-tinta/25 border-tinta/25', texto: 'omitido' },
+  omitido: { clase: 'bg-texto/25 border-borde-fuerte', texto: 'omitido' },
   // El paso actual esta vivo: es lo unico que brilla en la mini linea.
-  actual: { clase: 'bg-vivo border-vivo animate-latido-vivo', texto: 'revisando ahora' },
+  actual: { clase: 'bg-vivo border-vivo latido-vivo', texto: 'revisando ahora' },
   observado: { clase: 'bg-observado border-observado', texto: 'observó' },
   rechazado: { clase: 'bg-rechazado border-rechazado', texto: 'rechazó' },
-  pendiente: { clase: 'bg-transparent border-tinta/35', texto: 'pendiente' },
+  pendiente: { clase: 'bg-transparent border-borde-fuerte', texto: 'pendiente' },
 };
 
 /**
@@ -28,7 +28,7 @@ export function MiniLinea({ pasos }: { pasos: MiniPaso[] }) {
                 aria-hidden
                 className={cx(
                   'h-px w-6 sm:w-8',
-                  p.estado === 'pendiente' ? 'bg-tinta/20' : 'bg-tinta/45',
+                  p.estado === 'pendiente' ? 'bg-texto/20' : 'bg-texto/45',
                 )}
               />
             )}

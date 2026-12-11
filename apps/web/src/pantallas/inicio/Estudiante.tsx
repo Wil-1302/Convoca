@@ -23,7 +23,7 @@ function Tramite({ t }: { t: TramiteTablero }) {
   return (
     <Link
       to={`/tramites/${t.id}`}
-      className="group flex flex-col gap-2 rounded-control border border-tinta/8 px-3 py-2.5 transition-[border-color] duration-150 hover:border-tinta/30"
+      className="group flex flex-col gap-2 rounded-control border border-borde px-3 py-2.5 transition-[border-color] duration-150 hover:border-borde-fuerte"
     >
       <span className="flex items-start gap-2">
         <span className="line-clamp-2 flex-1 text-[14px] leading-snug font-medium">
@@ -31,13 +31,13 @@ function Tramite({ t }: { t: TramiteTablero }) {
         </span>
         <ChevronRight
           aria-hidden
-          className="mt-0.5 size-4 shrink-0 text-tinta/40 group-hover:text-tinta"
+          className="mt-0.5 size-4 shrink-0 text-texto-3 group-hover:text-texto"
         />
       </span>
       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="flex items-center gap-3">
           <MiniLinea pasos={t.pasos} />
-          <span className="text-[11px] text-tinta/55">{haceCuanto(t.actualizadaEn)}</span>
+          <span className="text-[11px] text-texto-2">{haceCuanto(t.actualizadaEn)}</span>
         </span>
         <EstadoChip estado={t.estado} />
       </span>
@@ -61,9 +61,9 @@ function Sello({ insignia }: { insignia: Insignia }) {
           fill="none"
           strokeWidth="1.5"
           strokeDasharray={tiene ? undefined : '3 4'}
-          className={tiene ? 'stroke-apoyo' : 'stroke-tinta/30'}
+          className={tiene ? 'stroke-apoyo' : 'stroke-texto/30'}
         />
-        <circle cx="32" cy="32" r={radio} fill="none" strokeWidth="3" className="stroke-tinta/10" />
+        <circle cx="32" cy="32" r={radio} fill="none" strokeWidth="3" className="stroke-texto/10" />
         <circle
           cx="32"
           cy="32"
@@ -74,7 +74,7 @@ function Sello({ insignia }: { insignia: Insignia }) {
           strokeDasharray={circunferencia}
           strokeDashoffset={circunferencia * (1 - insignia.avance / insignia.meta)}
           transform="rotate(-90 32 32)"
-          className={tiene ? 'stroke-apoyo' : 'stroke-tinta/50'}
+          className={tiene ? 'stroke-apoyo' : 'stroke-texto/50'}
         />
         {tiene ? (
           <path
@@ -86,15 +86,15 @@ function Sello({ insignia }: { insignia: Insignia }) {
             className="stroke-apoyo"
           />
         ) : (
-          <text x="32" y="37" textAnchor="middle" className="fill-tinta/70 font-cifra text-[13px]">
+          <text x="32" y="37" textAnchor="middle" className="fill-texto/70 font-cifra text-[13px]">
             {insignia.avance}/{insignia.meta}
           </text>
         )}
       </svg>
-      <span className={cx('text-[13px] leading-tight', tiene ? 'font-semibold' : 'text-tinta/70')}>
+      <span className={cx('text-[13px] leading-tight', tiene ? 'font-semibold' : 'text-texto-2')}>
         {nombre}
       </span>
-      <span className="text-[11px] text-tinta/55">
+      <span className="text-[11px] text-texto-2">
         {tiene && insignia.obtenidaEn ? fechaCorta(insignia.obtenidaEn) : 'Por lograr'}
       </span>
       <span className="sr-only">{descripcion}</span>
@@ -146,7 +146,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
               <Vacio
                 ilustracion="carpeta"
                 titulo="No tienes trámites abiertos"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
               >
                 Cuando pidas un permiso, aquí verás en qué paso va.
               </Vacio>
@@ -171,7 +171,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
               <Vacio
                 ilustracion="calendario"
                 titulo="Este semestre aún no tiene eventos"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
                 accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
               >
                 Si conoces una convocatoria, publícala para que dirección la verifique.

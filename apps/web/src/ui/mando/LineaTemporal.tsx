@@ -30,13 +30,13 @@ export function LineaTemporal({
   return (
     <figure className="flex flex-col gap-3">
       <svg viewBox={`-8 0 ${ANCHO + 16} ${ALTO}`} aria-hidden className="h-auto w-full">
-        <line x1="0" x2={ANCHO} y1={EJE} y2={EJE} className="stroke-tinta/25" />
+        <line x1="0" x2={ANCHO} y1={EJE} y2={EJE} className="stroke-texto/25" />
         {mesesDe(semestre).map((mes) => {
           const px = x(`${mes}-01`);
           return (
             <g key={mes}>
-              <line x1={px} x2={px} y1={EJE - 5} y2={EJE + 5} className="stroke-tinta/30" />
-              <text x={px + 4} y={ALTO - 6} className="fill-tinta/55 text-[13px]">
+              <line x1={px} x2={px} y1={EJE - 5} y2={EJE + 5} className="stroke-texto/30" />
+              <text x={px + 4} y={ALTO - 6} className="fill-texto/55 text-[13px]">
                 {mesCorto(mes)}
               </text>
             </g>
@@ -49,14 +49,14 @@ export function LineaTemporal({
               x2={x(hoy)}
               y1="4"
               y2={EJE + 10}
-              className="stroke-tinta/70"
+              className="stroke-texto/70"
               strokeDasharray="3 3"
             />
             <text
               x={x(hoy)}
               y="12"
               textAnchor="middle"
-              className="fill-tinta text-[11px] font-semibold"
+              className="fill-texto text-[11px] font-semibold"
             >
               hoy
             </text>
@@ -69,7 +69,7 @@ export function LineaTemporal({
             cy={EJE}
             r={e.participo ? 7 : 5}
             strokeWidth="2"
-            className={e.participo ? 'fill-apoyo stroke-apoyo' : 'fill-superficie stroke-tinta/60'}
+            className={e.participo ? 'fill-apoyo stroke-apoyo' : 'fill-fondo stroke-texto/60'}
             initial={{ scale: 0 }}
             whileInView={{ scale: 1 }}
             viewport={{ once: true }}
@@ -77,12 +77,12 @@ export function LineaTemporal({
           />
         ))}
       </svg>
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-tinta/65">
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-texto-2">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-full bg-apoyo" /> Fuiste con permiso
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-full border-2 border-tinta/60" /> En la
+          <span aria-hidden className="size-2.5 rounded-full border-2 border-texto/60" /> En la
           cartelera
         </span>
       </figcaption>

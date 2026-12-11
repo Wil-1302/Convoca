@@ -8,7 +8,7 @@ import { fechaCorta, nombre, precio } from '../utils/formato';
 function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:gap-4">
-      <dt className="text-[14px] text-tinta/70 sm:w-56 sm:shrink-0">{etiqueta}</dt>
+      <dt className="text-[14px] text-texto-2 sm:w-56 sm:shrink-0">{etiqueta}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
@@ -67,7 +67,7 @@ function Adjunto({
 /** Las respuestas de una solicitud, para leer (bandeja, o la solicitud ya enviada). */
 export function Respuestas({ detalle }: { detalle: DetalleSolicitud }) {
   return (
-    <dl className="flex flex-col divide-y divide-tinta/8">
+    <dl className="flex flex-col divide-y divide-borde">
       {detalle.evento && <Fila etiqueta="Evento">{detalle.evento.titulo}</Fila>}
       {detalle.docenteResponsable && (
         <Fila etiqueta="Docente responsable">{nombre(detalle.docenteResponsable)}</Fila>
@@ -86,7 +86,7 @@ export function Respuestas({ detalle }: { detalle: DetalleSolicitud }) {
       )}
       {detalle.tipo.esquemaCampos.map((campo) => {
         const valor = detalle.datos[campo.clave];
-        let texto: ReactNode = <span className="text-tinta/70">Sin responder</span>;
+        let texto: ReactNode = <span className="text-texto-2">Sin responder</span>;
         if (campo.tipo === 'archivo' && typeof valor === 'number') {
           const documento = detalle.documentos.find((d) => d.id === valor);
           texto = (

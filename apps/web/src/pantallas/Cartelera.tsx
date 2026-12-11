@@ -116,7 +116,7 @@ export function Cartelera() {
         <div className="relative">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-tinta/60"
+            className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-texto-2"
           />
           <input
             type="search"
@@ -126,7 +126,7 @@ export function Cartelera() {
             }}
             placeholder="Busca por nombre, organizador o tema"
             aria-label="Buscar eventos"
-            className="block min-h-11 w-full rounded-control border border-tinta/15 bg-papel pr-3 pl-10 placeholder:text-tinta/45 hover:border-tinta/35 focus:border-tinta/60 focus:ring-2 focus:ring-tinta/10 focus:outline-none"
+            className="block min-h-11 w-full rounded-control border border-borde bg-superficie pr-3 pl-10 placeholder:text-texto-3 hover:border-borde-fuerte focus:border-texto/60 focus:ring-2 focus:ring-texto/10 focus:outline-none"
           />
         </div>
 
@@ -134,7 +134,7 @@ export function Cartelera() {
           <div
             role="radiogroup"
             aria-label="Modalidad"
-            className="flex overflow-x-auto rounded-control border border-tinta/15 bg-papel p-0.5"
+            className="flex overflow-x-auto rounded-control border border-borde bg-superficie p-0.5"
           >
             {(['', 'PRESENCIAL', 'VIRTUAL', 'HIBRIDO'] as const).map((valor) => {
               const activo = modalidad === valor;
@@ -149,7 +149,7 @@ export function Cartelera() {
                   }}
                   className={cx(
                     'min-h-10 flex-1 rounded-[6px] px-3 text-[14px] font-medium whitespace-nowrap transition-colors duration-150',
-                    activo ? 'bg-tinta text-papel' : 'text-tinta/75 hover:bg-tinta/5',
+                    activo ? 'bg-texto text-invertido' : 'text-texto-2 hover:bg-texto/5',
                   )}
                 >
                   {valor ? MODALIDADES[valor].texto : 'Todas'}
@@ -235,7 +235,7 @@ export function Cartelera() {
         )
       ) : (
         <>
-          <p className="mb-3 text-[14px] text-tinta/70" aria-live="polite">
+          <p className="mb-3 text-[14px] text-texto-2" aria-live="polite">
             {eventos.length === 1 ? '1 evento' : `${eventos.length} eventos`}
             {consulta.hasNextPage ? ' por ahora' : ''}
           </p>

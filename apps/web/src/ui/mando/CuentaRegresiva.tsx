@@ -37,14 +37,14 @@ export function CuentaRegresiva({ hasta }: { hasta: string }) {
     };
   }, [falta, urgente]);
 
-  if (falta <= 0) return <span className="font-cifra text-[13px] text-tinta/60">Cerró</span>;
+  if (falta <= 0) return <span className="font-cifra text-[13px] text-texto-2">Cerró</span>;
   return (
     <span
       className={cx(
         'font-cifra text-[14px] font-medium tabular-nums',
         urgente
-          ? 'text-vivo [text-shadow:0_0_12px_color-mix(in_srgb,var(--color-vivo)_55%,transparent)]'
-          : 'text-tinta',
+          ? 'text-vivo [text-shadow:0_0_12px_color-mix(in_srgb,var(--vivo)_55%,transparent)]'
+          : 'text-texto',
       )}
     >
       {partes(falta)}

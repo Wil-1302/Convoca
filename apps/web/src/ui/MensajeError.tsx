@@ -26,7 +26,7 @@ export function MensajeError({
       <AlertTriangle aria-hidden className="size-5 shrink-0 text-rechazado" />
       <div className="flex-1">
         <p className="font-medium">{titulo}</p>
-        <p className="text-[14px] text-tinta/80">{mensajeDeError(error)}</p>
+        <p className="text-[14px] text-texto-2">{mensajeDeError(error)}</p>
       </div>
       {onReintentar && (
         <Boton icono={RotateCw} onClick={onReintentar}>

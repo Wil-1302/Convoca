@@ -7,10 +7,7 @@ export function PuntoVivo({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cx(
-        'inline-block size-2 shrink-0 rounded-full bg-vivo animate-latido-vivo',
-        className,
-      )}
+      className={cx('inline-block size-2 shrink-0 rounded-full bg-vivo latido-vivo', className)}
     />
   );
 }
@@ -28,9 +25,9 @@ export function EnVivo({ actualizado }: { actualizado: number }) {
   }, []);
 
   return (
-    <p className="inline-flex shrink-0 items-center gap-2 rounded-full whitespace-nowrap border border-tinta/12 bg-papel/70 px-3 py-1.5 text-[12px] text-tinta/75">
+    <p className="inline-flex shrink-0 items-center gap-2 rounded-full whitespace-nowrap border border-borde bg-superficie px-3 py-1.5 text-[12px] text-texto-2">
       <PuntoVivo />
-      <span className="font-semibold tracking-[0.08em] text-tinta uppercase">En vivo</span>
+      <span className="font-semibold tracking-[0.08em] text-texto uppercase">En vivo</span>
       <span aria-live="polite">
         · {actualizado ? haceCuanto(new Date(actualizado).toISOString()) : 'ahora'}
       </span>

@@ -83,7 +83,7 @@ export function BandejaDetalle() {
     <>
       <Link
         to="/bandeja"
-        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
+        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-texto-2 hover:text-texto"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Bandeja

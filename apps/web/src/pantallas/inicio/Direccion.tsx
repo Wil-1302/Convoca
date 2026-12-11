@@ -60,7 +60,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
               <Vacio
                 ilustracion="lupa"
                 titulo="Sin estudiantes con ciclo"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
               >
                 Cuando los estudiantes tengan su ciclo registrado, verás cómo participa cada uno.
               </Vacio>
@@ -89,7 +89,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
               <Vacio
                 ilustracion="calendario"
                 titulo="Sin eventos este semestre"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
               >
                 Los eventos que verifiques aparecerán aquí, mes a mes.
               </Vacio>
@@ -112,7 +112,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
             frase="Solicitudes abiertas según quién debe actuar, y cuántos días llevan esperando en promedio."
           >
             {datos.atascos.length === 0 ? (
-              <Vacio ilustracion="sello" titulo="Nada atascado" className="border-tinta/15 py-6">
+              <Vacio ilustracion="sello" titulo="Nada atascado" className="border-borde py-6">
                 No hay solicitudes esperando en ningún paso de la cadena.
               </Vacio>
             ) : (
@@ -122,7 +122,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                     <div className="flex items-baseline justify-between gap-3 text-[14px]">
                       <span>{quien(a.rol)}</span>
                       <span className="font-cifra text-[13px] tabular-nums">
-                        <span className="text-tinta/55">
+                        <span className="text-texto-2">
                           {plural(a.pendientes, 'abierta', 'abiertas')} ·{' '}
                         </span>
                         {a.diasPromedio.toLocaleString('es-PE')} d
@@ -155,7 +155,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                 <span className="font-cifra text-[30px] leading-none font-semibold tabular-nums">
                   {enSoles(aprobado)}
                 </span>
-                <span className="text-[13px] text-tinta/65">
+                <span className="text-[13px] text-texto-2">
                   en{' '}
                   {plural(datos.apoyo.solicitudes, 'solicitud aprobada', 'solicitudes aprobadas')}
                 </span>

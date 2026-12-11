@@ -71,7 +71,7 @@ export function TramiteNuevo() {
     <>
       <Link
         to="/tramites"
-        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
+        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-texto-2 hover:text-texto"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Mis trámites
@@ -100,13 +100,13 @@ export function TramiteNuevo() {
                 type="button"
                 disabled={creando !== null}
                 onClick={() => void empezar(tipo.codigo)}
-                className="group flex h-full w-full items-center gap-3 rounded-tarjeta border border-tinta/12 bg-papel p-4 text-left transition-[border-color] duration-150 hover:border-tinta/35 disabled:opacity-60"
+                className="group flex h-full w-full items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-4 text-left transition-[border-color] duration-150 hover:border-borde-fuerte disabled:opacity-60"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="font-titulo text-[17px] font-semibold">{tipo.nombre}</span>
-                  <span className="text-[14px] text-tinta/75">{tipo.descripcion}</span>
+                  <span className="text-[14px] text-texto-2">{tipo.descripcion}</span>
                   {tipo.esGrupal && (
-                    <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-tinta/70">
+                    <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-texto-2">
                       <Users aria-hidden className="size-4" />
                       Puede ser en grupo
                     </span>
@@ -114,7 +114,7 @@ export function TramiteNuevo() {
                 </span>
                 <ChevronRight
                   aria-hidden
-                  className="size-5 shrink-0 text-tinta/50 group-hover:text-tinta"
+                  className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
                 />
               </button>
             </ElementoCascada>

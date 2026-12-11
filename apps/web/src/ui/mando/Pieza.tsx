@@ -8,7 +8,7 @@ export function Etiqueta({ children, id }: { children: ReactNode; id?: string })
   return (
     <h2
       id={id}
-      className="font-sans text-[12px] font-semibold tracking-[0.08em] text-tinta/65 uppercase"
+      className="font-sans text-[12px] font-semibold tracking-[0.08em] text-texto-2 uppercase"
     >
       {children}
     </h2>
@@ -41,7 +41,7 @@ export function Pieza({
     <section
       aria-labelledby={id}
       className={cx(
-        'flex h-full flex-col gap-4 rounded-tarjeta border border-tinta/10 bg-papel/70 p-4 sm:p-5',
+        'flex h-full flex-col gap-4 rounded-tarjeta border border-borde bg-superficie p-4 sm:p-5',
         className,
       )}
     >
@@ -51,12 +51,12 @@ export function Pieza({
       </div>
       <div className="flex-1">{children}</div>
       {(frase || enlace) && (
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t border-tinta/8 pt-3">
-          {frase && <p className="text-[13px] text-tinta/70">{frase}</p>}
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t border-borde pt-3">
+          {frase && <p className="text-[13px] text-texto-2">{frase}</p>}
           {enlace && (
             <Link
               to={enlace.a}
-              className="group inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-tinta/85 hover:text-tinta"
+              className="group inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-texto-2 hover:text-texto"
             >
               {enlace.texto}
               <ArrowRight

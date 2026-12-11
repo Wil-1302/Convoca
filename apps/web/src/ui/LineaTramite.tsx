@@ -19,6 +19,7 @@ import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { fechaHora, nombre } from '../utils/formato';
 import { cx } from './cx';
+import { variantesElemento, variantesLista } from './movimiento';
 
 const DECISIONES: Record<
   Decision,
@@ -27,26 +28,26 @@ const DECISIONES: Record<
   APROBADA: {
     verbo: 'Aprobó',
     icono: Check,
-    punto: 'bg-aprobado text-papel',
+    punto: 'border border-aprobado bg-aprobado/15 text-aprobado',
     texto: 'text-aprobado',
   },
   OBSERVADA: {
     verbo: 'Observó',
     icono: MessageSquareWarning,
-    punto: 'bg-observado text-papel',
+    punto: 'border border-observado bg-observado/15 text-observado',
     texto: 'text-observado',
   },
   RECHAZADA: {
     verbo: 'Rechazó',
     icono: X,
-    punto: 'bg-rechazado text-papel',
+    punto: 'border border-rechazado bg-rechazado/15 text-rechazado',
     texto: 'text-rechazado',
   },
   OMITIDA: {
     verbo: 'Omitido',
     icono: SkipForward,
-    punto: 'bg-tinta/15 text-tinta/70',
-    texto: 'text-tinta/70',
+    punto: 'border border-borde-fuerte bg-texto/6 text-texto-2',
+    texto: 'text-texto-2',
   },
 };
 
@@ -70,11 +71,18 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
   const terminada = estado === 'RECHAZADA';
 
   return (
-    <ol className="relative flex flex-col">
+    <motion.ol
+      className="relative flex flex-col"
+      variants={variantesLista}
+      initial="oculto"
+      animate="visible"
+    >
       <Nodo
         icono={enviadaEn ? Send : CircleDashed}
         punto={
-          enviadaEn ? 'bg-tinta text-papel' : 'border border-dashed border-tinta/30 text-tinta/50'
+          enviadaEn
+            ? 'border border-texto/60 bg-texto/10 text-texto'
+            : 'border border-dashed border-borde-fuerte text-texto-3'
         }
         titulo={
           enviadaEn
@@ -84,6 +92,8 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
             : 'Todavía no la envías'
         }
         detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando la envíes, empieza la revisión.'}
+        indice="Envío"
+        tramo={enviadaEn ? 'hecho' : 'pendiente'}
         ultimo={ordenados.length === 0}
       />
       {ordenados.map((paso, i) => {
@@ -101,16 +111,16 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
             icono={esActual ? Clock3 : (decision?.icono ?? CircleDashed)}
             punto={
               esActual
-                ? 'bg-papel border-2 border-tinta text-tinta animate-latido'
+                ? 'border border-vivo bg-vivo/15 text-vivo latido-vivo'
                 : decision
                   ? decision.punto
-                  : 'border border-dashed border-tinta/30 text-tinta/50'
+                  : 'border border-dashed border-borde-fuerte text-texto-3'
             }
             titulo={
               <>
                 {rol}
                 {!paso.obligatorio && (
-                  <span className="ml-2 rounded-chip border border-tinta/15 px-1.5 py-0.5 text-[12px] font-normal text-tinta/70">
+                  <span className="ml-2 rounded-chip border border-borde px-1.5 py-0.5 text-[12px] font-normal text-texto-2">
                     opcional
                   </span>
                 )}
@@ -128,6 +138,8 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
                       : null
             }
             atenuado={!decision && !esActual}
+            indice={`Paso ${String(i + 1).padStart(2, '0')}`}
+            tramo={decision && !esperaCorreccion ? 'hecho' : 'pendiente'}
             ultimo={i === ordenados.length - 1}
           >
             {propias.map((firma, j) => (
@@ -136,7 +148,7 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
           </Nodo>
         );
       })}
-    </ol>
+    </motion.ol>
   );
 }
 
@@ -147,22 +159,22 @@ function FirmaItem({ firma }: { firma: FirmaSolicitud }) {
     <div
       className={cx(
         'mt-2 rounded-control border px-3 py-2',
-        omitida ? 'border-tinta/10 bg-tinta/4' : 'border-tinta/12 bg-papel',
+        omitida ? 'border-borde bg-texto/4' : 'border-borde bg-elevada',
       )}
     >
       <p className="text-[14px]">
         <span className={cx('font-semibold', d.texto)}>{d.verbo}</span>
-        <span className="text-tinta/70">
+        <span className="text-texto-2">
           {' · '}
           {firma.aprobador ? nombre(firma.aprobador) : 'El sistema'}
           {' · '}
-          <time dateTime={firma.firmadaEn} className="whitespace-nowrap tabular-nums">
+          <time dateTime={firma.firmadaEn} className="font-cifra text-[13px] whitespace-nowrap">
             {fechaHora(firma.firmadaEn)}
           </time>
         </span>
       </p>
       {firma.comentario && (
-        <p className={cx('mt-1 text-[14px]', omitida ? 'text-tinta/70' : 'text-tinta')}>
+        <p className={cx('mt-1 text-[14px]', omitida ? 'text-texto-2' : 'text-texto')}>
           {omitida ? firma.comentario : `«${firma.comentario}»`}
         </p>
       )}
@@ -176,6 +188,8 @@ function Nodo({
   titulo,
   detalle,
   atenuado = false,
+  indice,
+  tramo,
   ultimo,
   children,
 }: {
@@ -184,18 +198,23 @@ function Nodo({
   titulo: ReactNode;
   detalle?: ReactNode;
   atenuado?: boolean;
+  /** Rotulo tecnico del nodo ("Envío", "Paso 02"), en monoespaciada. */
+  indice: string;
+  /** El tramo de riel que baja del nodo: solido si ya paso, punteado si falta. */
+  tramo: 'hecho' | 'pendiente';
   ultimo: boolean;
   children?: ReactNode;
 }) {
   return (
-    <motion.li
-      className="relative flex gap-3 pb-5 last:pb-0"
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
-    >
+    <motion.li className="relative flex gap-3 pb-5 last:pb-0" variants={variantesElemento}>
       {!ultimo && (
-        <span aria-hidden className="absolute top-8 bottom-0 left-[13px] w-px bg-tinta/15" />
+        <span
+          aria-hidden
+          className={cx(
+            'absolute top-9 bottom-1 left-[13px] border-l',
+            tramo === 'hecho' ? 'border-texto/35' : 'border-dashed border-borde-fuerte',
+          )}
+        />
       )}
       <span
         aria-hidden
@@ -206,9 +225,12 @@ function Nodo({
       >
         <Icono className="size-4" strokeWidth={2.5} />
       </span>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className={cx('font-medium', atenuado && 'text-tinta/70')}>{titulo}</p>
-        {detalle && <p className="text-[14px] text-tinta/70">{detalle}</p>}
+      <div className="min-w-0 flex-1">
+        <p className="font-cifra text-[10.5px] tracking-[0.08em] text-texto-3 uppercase">
+          {indice}
+        </p>
+        <p className={cx('font-medium', atenuado && 'text-texto-2')}>{titulo}</p>
+        {detalle && <p className="text-[14px] text-texto-2">{detalle}</p>}
         {children}
       </div>
     </motion.li>

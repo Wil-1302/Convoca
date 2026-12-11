@@ -20,11 +20,7 @@ const DIBUJOS: Record<Ilustracion, ReactNode> = {
     <>
       <rect x="18" y="24" width="84" height="70" rx="8" {...trazo} />
       <path d="M18 42h84M40 16v16M80 16v16" {...trazo} />
-      <path
-        d="M36 58h10M55 58h10M74 58h10M36 74h10M55 74h10"
-        {...trazo}
-        className="text-tinta/35"
-      />
+      <path d="M36 58h10M55 58h10M74 58h10M36 74h10M55 74h10" {...trazo} className="text-texto-3" />
       <circle cx="79" cy="75" r="9" {...trazo} className="text-apoyo" />
     </>
   ),
@@ -34,7 +30,7 @@ const DIBUJOS: Record<Ilustracion, ReactNode> = {
         d="M16 36a6 6 0 0 1 6-6h22l8 9h46a6 6 0 0 1 6 6v43a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z"
         {...trazo}
       />
-      <path d="M40 62h40M40 74h26" {...trazo} className="text-tinta/35" />
+      <path d="M40 62h40M40 74h26" {...trazo} className="text-texto-3" />
       <path d="M84 20l4 8 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z" {...trazo} className="text-apoyo" />
     </>
   ),
@@ -62,7 +58,7 @@ const DIBUJOS: Record<Ilustracion, ReactNode> = {
   sello: (
     <>
       <circle cx="60" cy="56" r="34" {...trazo} />
-      <circle cx="60" cy="56" r="26" {...trazo} className="text-tinta/35" />
+      <circle cx="60" cy="56" r="26" {...trazo} className="text-texto-3" />
       <path d="M47 56l9 9 17-18" {...trazo} className="text-apoyo" />
     </>
   ),
@@ -84,16 +80,16 @@ export function Vacio({
   return (
     <div
       className={cx(
-        'flex flex-col items-center gap-3 rounded-tarjeta border border-dashed border-tinta/20 px-6 py-9 text-center',
+        'flex flex-col items-center gap-3 rounded-tarjeta border border-dashed border-borde-fuerte px-6 py-9 text-center',
         className,
       )}
     >
-      <svg viewBox="0 0 120 110" aria-hidden className="h-24 w-28 text-tinta/70">
+      <svg viewBox="0 0 120 110" aria-hidden className="h-24 w-28 text-texto-2">
         {DIBUJOS[ilustracion]}
       </svg>
       <div className="flex max-w-sm flex-col gap-1">
         <h3 className="text-[17px]">{titulo}</h3>
-        {children && <p className="text-[14px] text-tinta/70">{children}</p>}
+        {children && <p className="text-[14px] text-texto-2">{children}</p>}
       </div>
       {accion && <div className="mt-1">{accion}</div>}
     </div>

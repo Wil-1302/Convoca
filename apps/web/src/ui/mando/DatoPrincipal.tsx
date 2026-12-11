@@ -14,6 +14,7 @@ export function DatoPrincipal({
   unidad,
   frase,
   lateral,
+  id = 'dato-principal',
 }: {
   etiqueta: string;
   valor: number;
@@ -21,23 +22,24 @@ export function DatoPrincipal({
   unidad?: string;
   frase: ReactNode;
   lateral?: ReactNode;
+  id?: string;
 }) {
   return (
     <section
-      aria-labelledby="dato-principal"
-      className="flex flex-col gap-5 rounded-tarjeta border border-tinta/10 bg-papel/70 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6"
+      aria-labelledby={id}
+      className="flex flex-col gap-5 rounded-tarjeta border border-borde bg-superficie p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6"
     >
       <div className="flex flex-col gap-2">
-        <Etiqueta id="dato-principal">{etiqueta}</Etiqueta>
+        <Etiqueta id={id}>{etiqueta}</Etiqueta>
         <p className="flex items-baseline gap-3">
           <Contador
             valor={valor}
             formato={formato}
             className="text-[56px] leading-none font-semibold tracking-[-0.03em] sm:text-[80px]"
           />
-          {unidad && <span className="text-[17px] text-tinta/70">{unidad}</span>}
+          {unidad && <span className="text-[17px] text-texto-2">{unidad}</span>}
         </p>
-        <p className="max-w-md text-[15px] text-tinta/75">{frase}</p>
+        <p className="max-w-md text-[15px] text-texto-2">{frase}</p>
       </div>
       {lateral && (
         <div className="flex shrink-0 flex-col gap-3 whitespace-nowrap sm:items-end">{lateral}</div>
@@ -53,7 +55,7 @@ export function CifraMenor({ etiqueta, children }: { etiqueta: string; children:
       <span className="font-cifra text-[26px] leading-tight font-medium tabular-nums">
         {children}
       </span>
-      <span className="text-[12px] text-tinta/60">{etiqueta}</span>
+      <span className="text-[12px] text-texto-2">{etiqueta}</span>
     </div>
   );
 }

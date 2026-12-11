@@ -38,7 +38,7 @@ const TONOS: Record<Tono, { caja: string; icono: string }> = {
   aprobado: { caja: 'bg-aprobado/10 border-aprobado/30', icono: 'text-aprobado' },
   observado: { caja: 'bg-observado/10 border-observado/35', icono: 'text-observado' },
   rechazado: { caja: 'bg-rechazado/10 border-rechazado/30', icono: 'text-rechazado' },
-  revision: { caja: 'bg-tinta/6 border-tinta/15', icono: 'text-tinta/60' },
+  revision: { caja: 'bg-texto/6 border-borde', icono: 'text-texto-2' },
   apoyo: { caja: 'bg-apoyo/10 border-apoyo/30', icono: 'text-apoyo' },
 };
 
@@ -47,7 +47,7 @@ export function EstadoChip({ estado, className }: { estado: Estado; className?: 
   return (
     <span
       className={cx(
-        'inline-flex h-7 w-fit items-center gap-1.5 rounded-chip border px-2 text-[13px] font-medium whitespace-nowrap text-tinta',
+        'inline-flex h-7 w-fit items-center gap-1.5 rounded-chip border px-2 text-[13px] font-medium whitespace-nowrap text-texto',
         TONOS[tono].caja,
         className,
       )}

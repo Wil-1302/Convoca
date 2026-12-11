@@ -1,9 +1,10 @@
 import { animate, useInView, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { cx } from '../cx';
+import { EASE_SALIDA, MOVIMIENTO } from '../movimiento';
 
 /**
- * Cifra que cuenta desde 0 hasta `valor` al entrar en vista (900 ms, ease-out). Los
+ * Cifra que cuenta desde 0 hasta `valor` al entrar en vista (MOVIMIENTO.contador). Los
  * lectores de pantalla leen solo el valor final. Con prefers-reduced-motion aparece fija.
  */
 export function Contador({
@@ -23,8 +24,8 @@ export function Contador({
   useEffect(() => {
     if (!visible || quieto) return;
     const control = animate(0, valor, {
-      duration: 0.9,
-      ease: [0.16, 1, 0.3, 1],
+      duration: MOVIMIENTO.contador.duracion,
+      ease: EASE_SALIDA,
       onUpdate: setMostrado,
     });
     return () => {

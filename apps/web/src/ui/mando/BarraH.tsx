@@ -22,10 +22,10 @@ export function BarraH({
       aria-hidden
       className={cx('h-1.5 w-full overflow-hidden rounded-full', className)}
     >
-      <rect width="100" height="6" className="fill-tinta/10" />
+      <rect width="100" height="6" className="fill-texto/10" />
       <motion.rect
         height="6"
-        className={resaltada ? 'fill-apoyo' : 'fill-tinta/45'}
+        className={resaltada ? 'fill-apoyo' : 'fill-texto/45'}
         initial={{ width: 0 }}
         whileInView={{ width: lleno }}
         viewport={{ once: true }}

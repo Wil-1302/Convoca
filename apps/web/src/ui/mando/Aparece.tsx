@@ -1,9 +1,11 @@
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
+import { EASE_SALIDA, MOVIMIENTO } from '../movimiento';
 
 /**
- * Una pieza del mando que aparece al entrar en vista al desplazarse: sube 12 px y se hace
- * visible, una sola vez. `orden` escalona las piezas de una misma fila (30 ms cada una).
+ * Aparicion al hacer scroll (MOVIMIENTO.aparicion): el bloque sube 16 px y se hace visible
+ * cuando asoma, una sola vez. `orden` escalona los bloques de una misma fila (un paso de
+ * cascada cada uno).
  * Con prefers-reduced-motion no se mueve (MotionConfig reducedMotion="user").
  */
 export function Aparece({
@@ -18,10 +20,14 @@ export function Aparece({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: MOVIMIENTO.aparicion.desplazamiento }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -40px 0px' }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1], delay: orden * 0.03 }}
+      viewport={{ once: true, amount: MOVIMIENTO.aparicion.umbral }}
+      transition={{
+        duration: MOVIMIENTO.aparicion.duracion,
+        ease: EASE_SALIDA,
+        delay: orden * MOVIMIENTO.cascada.paso,
+      }}
     >
       {children}
     </motion.div>

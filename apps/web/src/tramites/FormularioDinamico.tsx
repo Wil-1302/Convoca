@@ -483,7 +483,7 @@ export function FormularioDinamico({ detalle }: { detalle: DetalleSolicitud }) {
         </fieldset>
       )}
 
-      <div className="flex flex-col gap-3 border-t border-tinta/12 pt-4">
+      <div className="flex flex-col gap-3 border-t border-borde pt-4">
         {resumen && (
           <p role="alert" className="flex items-start gap-2 text-[14px] text-rechazado">
             <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -491,7 +491,7 @@ export function FormularioDinamico({ detalle }: { detalle: DetalleSolicitud }) {
           </p>
         )}
         <ErrorEnLinea error={errorEnvio} />
-        <p className="text-[13px] text-tinta/70" aria-live="polite">
+        <p className="text-[13px] text-texto-2" aria-live="polite">
           {guardar.isPending ? 'Guardando…' : 'Tu borrador se guarda solo mientras escribes.'}
         </p>
         <Boton

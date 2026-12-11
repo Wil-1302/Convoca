@@ -39,18 +39,18 @@ export function Participantes({
 
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col divide-y divide-tinta/8 rounded-control border border-tinta/12 bg-papel">
+      <ul className="flex flex-col divide-y divide-borde rounded-control border border-borde bg-superficie">
         {detalle.participantes.map((p) => (
           <li key={p.usuario.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
             <span
               aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tinta/8 text-[12px] font-semibold"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-texto/8 text-[12px] font-semibold"
             >
               {iniciales(p.usuario)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{nombre(p.usuario)}</span>
-              <span className="block text-[13px] text-tinta/70 tabular-nums">
+              <span className="block text-[13px] text-texto-2 tabular-nums">
                 {ROLES[p.rol]}
                 {p.usuario.codigoAlumno && ` · ${p.usuario.codigoAlumno}`}
               </span>
@@ -78,7 +78,7 @@ export function Participantes({
           <div className="relative">
             <Search
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-tinta/60"
+              className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-texto-2"
             />
             <EntradaTexto
               id="buscar-companero"
@@ -98,7 +98,7 @@ export function Participantes({
             ) : resultados.isError ? (
               <ErrorEnLinea error={resultados.error} />
             ) : resultados.data.length === 0 ? (
-              <p className="text-[14px] text-tinta/70">
+              <p className="text-[14px] text-texto-2">
                 No encontramos a nadie con ese nombre o código.
               </p>
             ) : (
@@ -120,12 +120,12 @@ export function Participantes({
                             },
                           );
                         }}
-                        className="flex min-h-11 w-full items-center gap-3 rounded-control border border-tinta/12 bg-papel px-3 text-left hover:border-tinta/35"
+                        className="flex min-h-11 w-full items-center gap-3 rounded-control border border-borde bg-superficie px-3 text-left hover:border-borde-fuerte"
                       >
                         <UserPlus aria-hidden className="size-4 text-apoyo" />
                         <span className="flex-1">{nombre(p)}</span>
                         {p.codigoAlumno && (
-                          <span className="text-[13px] text-tinta/70 tabular-nums">
+                          <span className="text-[13px] text-texto-2 tabular-nums">
                             {p.codigoAlumno}
                           </span>
                         )}

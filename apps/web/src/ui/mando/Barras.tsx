@@ -28,7 +28,7 @@ export function Barras({ datos, titulo }: { datos: Barra[]; titulo: string }) {
   return (
     <figure>
       <svg viewBox={`0 0 ${ancho} ${base + ABAJO}`} aria-hidden className="h-auto max-h-56 w-full">
-        <line x1="0" x2={ancho} y1={base + 0.5} y2={base + 0.5} className="stroke-tinta/20" />
+        <line x1="0" x2={ancho} y1={base + 0.5} y2={base + 0.5} className="stroke-texto/20" />
         {datos.map((d, i) => {
           const alto = d.valor === 0 ? 0 : Math.max(2, (d.valor / maximo) * ALTO);
           const centro = i * COLUMNA + COLUMNA / 2;
@@ -40,7 +40,7 @@ export function Barras({ datos, titulo }: { datos: Barra[]; titulo: string }) {
                 y={base - alto}
                 height={alto}
                 rx="3"
-                className={d.resaltada ? 'fill-apoyo' : 'fill-tinta/28'}
+                className={d.resaltada ? 'fill-apoyo' : 'fill-texto/28'}
                 style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
                 initial={{ scaleY: 0 }}
                 whileInView={{ scaleY: 1 }}
@@ -51,7 +51,7 @@ export function Barras({ datos, titulo }: { datos: Barra[]; titulo: string }) {
                 x={centro}
                 y={base - alto - 7}
                 textAnchor="middle"
-                className="fill-tinta font-cifra text-[13px] tabular-nums"
+                className="fill-texto font-cifra text-[13px] tabular-nums"
               >
                 {d.texto ?? d.valor}
               </text>
@@ -60,7 +60,7 @@ export function Barras({ datos, titulo }: { datos: Barra[]; titulo: string }) {
                 y={base + 17}
                 textAnchor="middle"
                 className={
-                  d.resaltada ? 'fill-tinta text-[12px] font-semibold' : 'fill-tinta/60 text-[12px]'
+                  d.resaltada ? 'fill-texto text-[12px] font-semibold' : 'fill-texto/60 text-[12px]'
                 }
               >
                 {d.etiqueta}

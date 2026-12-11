@@ -37,7 +37,7 @@ export function TableroComunidad({ datos }: { datos: Datos }) {
               <Vacio
                 ilustracion="calendario"
                 titulo="Sin eventos este semestre"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
               >
                 Los eventos verificados aparecerán aquí, mes a mes.
               </Vacio>

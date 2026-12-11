@@ -30,14 +30,14 @@ export function PiezaRanking({
     <Pieza
       id={id}
       etiqueta={`Promociones · ${ranking.semestre}`}
-      accesorio={<Trophy aria-hidden className="size-4 text-tinta/50" />}
+      accesorio={<Trophy aria-hidden className="size-4 text-texto-3" />}
       frase="Qué parte de cada promoción fue a un evento con permiso este semestre."
     >
       {!algunaParticipo ? (
         <Vacio
           ilustracion="sello"
           titulo="Todavía nadie abre la temporada"
-          className="border-tinta/15 py-6"
+          className="border-borde py-6"
         >
           Cuando se apruebe el primer permiso para un evento, tu promoción puede ir primero.
         </Vacio>
@@ -47,14 +47,14 @@ export function PiezaRanking({
             const mia = f.promocion === ranking.miPromocion;
             return (
               <li key={f.promocion} className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[14px]">
                   <span
                     className={cx(
                       'flex items-baseline gap-2 whitespace-nowrap',
                       mia && 'font-semibold',
                     )}
                   >
-                    <span className="w-5 font-cifra text-[12px] text-tinta/55 tabular-nums">
+                    <span className="w-5 font-cifra text-[12px] text-texto-2 tabular-nums">
                       {f.puesto}
                     </span>
                     Promoción {f.promocion}
@@ -64,9 +64,9 @@ export function PiezaRanking({
                       </span>
                     )}
                   </span>
-                  <span className="font-cifra text-[13px] whitespace-nowrap text-tinta/80 tabular-nums">
+                  <span className="font-cifra text-[13px] whitespace-nowrap text-texto-2 tabular-nums">
                     {porcentaje(f.participantes, f.estudiantes)}
-                    <span className="text-tinta/50">
+                    <span className="text-texto-3">
                       {' '}
                       · {f.participantes}/{f.estudiantes}
                     </span>

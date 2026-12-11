@@ -98,7 +98,7 @@ export function EventoNuevo() {
     <div className="mx-auto max-w-2xl">
       <Link
         to="/cartelera"
-        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-tinta/75 hover:text-tinta"
+        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[14px] text-texto-2 hover:text-texto"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Volver a la cartelera
@@ -115,7 +115,7 @@ export function EventoNuevo() {
       <form
         onSubmit={(e) => void enviar(e)}
         noValidate
-        className="flex flex-col gap-4 rounded-tarjeta border border-tinta/12 bg-papel p-4 sm:p-6"
+        className="flex flex-col gap-4 rounded-tarjeta border border-borde bg-superficie p-4 sm:p-6"
       >
         <Campo etiqueta="Nombre del evento" obligatorio error={errors.titulo?.message}>
           {({ id, describedBy, invalido }) => (

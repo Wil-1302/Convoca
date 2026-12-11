@@ -26,7 +26,7 @@ function EventoPorVerificar({ evento }: { evento: EventoResumen }) {
     <div className="flex flex-col gap-2">
       <TarjetaEvento evento={evento} />
       {rechazando ? (
-        <div className="flex flex-col gap-2 rounded-control border border-tinta/12 bg-papel p-3">
+        <div className="flex flex-col gap-2 rounded-control border border-borde bg-superficie p-3">
           <label htmlFor={`motivo-${evento.id}`} className="text-[14px] font-medium">
             ¿Por qué no se publica?
           </label>
@@ -133,7 +133,7 @@ export function Bandeja() {
           <button
             type="button"
             aria-label="Cerrar el aviso"
-            className="inline-flex size-9 items-center justify-center rounded-control hover:bg-tinta/5"
+            className="inline-flex size-9 items-center justify-center rounded-control hover:bg-texto/5"
             onClick={() => {
               void navegar('.', { replace: true, state: null });
             }}
@@ -144,11 +144,7 @@ export function Bandeja() {
       )}
 
       {pestanas.length > 1 && (
-        <div
-          role="tablist"
-          aria-label="Bandeja"
-          className="mb-4 flex gap-1 border-b border-tinta/12"
-        >
+        <div role="tablist" aria-label="Bandeja" className="mb-4 flex gap-1 border-b border-borde">
           {pestanas.map((p) => (
             <button
               key={p.clave}
@@ -161,13 +157,13 @@ export function Bandeja() {
               className={cx(
                 '-mb-px min-h-11 border-b-2 px-3 text-[14px] font-medium',
                 pestana === p.clave
-                  ? 'border-tinta text-tinta'
-                  : 'border-transparent text-tinta/70 hover:text-tinta',
+                  ? 'border-texto text-texto'
+                  : 'border-transparent text-texto-2 hover:text-texto',
               )}
             >
               {p.texto}
               {p.cuenta !== undefined && (
-                <span className="ml-2 rounded-full bg-tinta/8 px-2 py-0.5 text-[12px] tabular-nums">
+                <span className="ml-2 rounded-full bg-texto/8 px-2 py-0.5 text-[12px] tabular-nums">
                   {p.cuenta}
                 </span>
               )}
@@ -224,28 +220,28 @@ export function Bandeja() {
               <ElementoCascada key={s.id}>
                 <Link
                   to={`/bandeja/${s.id}`}
-                  className="group flex items-center gap-3 rounded-tarjeta border border-tinta/12 bg-papel p-3 transition-[border-color] duration-150 hover:border-tinta/35 sm:p-4"
+                  className="group flex items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-3 transition-[border-color] duration-150 hover:border-borde-fuerte sm:p-4"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="text-[12px] font-semibold tracking-wide text-tinta/70 tabular-nums">
+                    <p className="text-[12px] font-semibold tracking-wide text-texto-2 tabular-nums">
                       {s.codigo} · firmas como {NOMBRES_ROL[s.paso.rolAprobador]}
                       {!s.paso.obligatorio && ' (opcional)'}
                     </p>
                     <h2 className="text-[17px]">
                       {s.tipo.nombre} de {nombre(s.solicitante)}
                       {s.participantes > 1 && (
-                        <span className="font-normal text-tinta/70">
+                        <span className="font-normal text-texto-2">
                           {' '}
                           y {plural(s.participantes - 1, 'compañero', 'compañeros')}
                         </span>
                       )}
                     </h2>
                     {s.evento && (
-                      <p className="truncate text-[14px] text-tinta/75">{s.evento.titulo}</p>
+                      <p className="truncate text-[14px] text-texto-2">{s.evento.titulo}</p>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <EstadoChip estado={s.estado} />
-                      <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta/70">
+                      <span className="inline-flex items-center gap-1.5 text-[13px] text-texto-2">
                         <Clock3 aria-hidden className="size-4" />
                         Espera {haceCuanto(s.esperaDesde)}
                       </span>
@@ -253,7 +249,7 @@ export function Bandeja() {
                         <span
                           className={cx(
                             'text-[13px] tabular-nums',
-                            vencida ? 'font-medium text-rechazado' : 'text-tinta/70',
+                            vencida ? 'font-medium text-rechazado' : 'text-texto-2',
                           )}
                         >
                           {vencida ? 'Plazo vencido' : `Plazo: ${fechaHora(s.venceEn)}`}
@@ -263,7 +259,7 @@ export function Bandeja() {
                   </div>
                   <ChevronRight
                     aria-hidden
-                    className="size-5 shrink-0 text-tinta/50 group-hover:text-tinta"
+                    className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
                   />
                 </Link>
               </ElementoCascada>

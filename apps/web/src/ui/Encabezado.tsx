@@ -16,12 +16,12 @@ export function Encabezado({
     <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         {antetitulo && (
-          <p className="text-[12px] font-semibold tracking-wide text-tinta/70 uppercase">
+          <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
             {antetitulo}
           </p>
         )}
         <h1 className="text-[28px] sm:text-[32px]">{titulo}</h1>
-        {bajada && <p className="text-tinta/70">{bajada}</p>}
+        {bajada && <p className="text-texto-2">{bajada}</p>}
       </div>
       {accion && <div className="shrink-0">{accion}</div>}
     </header>

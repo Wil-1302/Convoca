@@ -46,7 +46,7 @@ export function Campo({
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-[14px] font-medium">
           {etiqueta}
-          {!obligatorio && <span className="font-normal text-tinta/70"> (opcional)</span>}
+          {!obligatorio && <span className="font-normal text-texto-2"> (opcional)</span>}
         </label>
         {guardado && (
           <span className="inline-flex items-center gap-1 text-[12px] text-apoyo">
@@ -57,7 +57,7 @@ export function Campo({
       </div>
       {children({ id, describedBy: describedBy || undefined, invalido: Boolean(error) })}
       {ayuda && !error && (
-        <p id={idAyuda} className="text-[13px] text-tinta/70">
+        <p id={idAyuda} className="text-[13px] text-texto-2">
           {ayuda}
         </p>
       )}
@@ -133,7 +133,7 @@ export const Selector = forwardRef<
       </select>
       <ChevronDown
         aria-hidden
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-tinta/60"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-texto-2"
       />
     </div>
   );
@@ -150,8 +150,8 @@ export const Casilla = forwardRef<
     <label
       htmlFor={propio}
       className={cx(
-        'flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-tinta/15 bg-papel px-3',
-        'has-[:checked]:border-apoyo/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-tinta/20',
+        'flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-borde bg-superficie px-3',
+        'has-[:checked]:border-apoyo/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-texto/20',
         className,
       )}
     >
@@ -159,7 +159,7 @@ export const Casilla = forwardRef<
         ref={ref}
         id={propio}
         type="checkbox"
-        className="size-5 shrink-0 accent-apoyo"
+        className="size-5 shrink-0 accent-acento"
         {...resto}
       />
       <span className="text-[15px]">{texto}</span>
@@ -194,11 +194,11 @@ export function EntradaArchivo({
     <div
       className={cx(
         'flex min-h-11 items-center gap-3 rounded-control border border-dashed px-3 py-2',
-        invalido ? 'border-rechazado/70' : 'border-tinta/25',
-        nombreActual ? 'bg-papel' : 'bg-transparent',
+        invalido ? 'border-rechazado/70' : 'border-borde-fuerte',
+        nombreActual ? 'bg-superficie' : 'bg-transparent',
       )}
     >
-      <Paperclip aria-hidden className="size-[18px] shrink-0 text-tinta/60" />
+      <Paperclip aria-hidden className="size-[18px] shrink-0 text-texto-2" />
       <span className="min-w-0 flex-1 truncate text-[14px]">
         {subiendo ? 'Subiendo…' : (nombreActual ?? 'Ningún archivo todavía')}
       </span>
@@ -206,7 +206,7 @@ export function EntradaArchivo({
         <button
           type="button"
           onClick={onQuitar}
-          className="inline-flex size-11 items-center justify-center rounded-control text-tinta/70 hover:bg-tinta/6"
+          className="inline-flex size-11 items-center justify-center rounded-control text-texto-2 hover:bg-texto/6"
           aria-label="Quitar el archivo"
         >
           <X aria-hidden className="size-4" />
@@ -215,8 +215,8 @@ export function EntradaArchivo({
       <label
         htmlFor={id}
         className={cx(
-          'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-control border border-tinta/15 bg-papel px-3 text-[14px] font-medium',
-          'hover:border-tinta/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-tinta/20',
+          'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-control border border-borde bg-superficie px-3 text-[14px] font-medium',
+          'hover:border-borde-fuerte has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-texto/20',
           subiendo && 'pointer-events-none opacity-50',
         )}
       >

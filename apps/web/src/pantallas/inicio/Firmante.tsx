@@ -62,12 +62,12 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
               <Vacio
                 ilustracion="bandeja"
                 titulo="Nada espera tu firma"
-                className="border-tinta/15 py-6"
+                className="border-borde py-6"
               >
                 Cuando una solicitud llegue a tu paso, aparecerá aquí con su semáforo.
               </Vacio>
             ) : (
-              <ul className="flex flex-col divide-y divide-tinta/8">
+              <ul className="flex flex-col divide-y divide-borde">
                 {datos.pendientes.slice(0, 7).map((p) => (
                   <li key={p.id}>
                     <Link
@@ -77,17 +77,17 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
                       <Semaforo luz={p.semaforo} />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[14px] font-medium">{p.solicitante}</span>
-                        <span className="truncate text-[12px] text-tinta/60">{p.tipo}</span>
+                        <span className="truncate text-[12px] text-texto-2">{p.tipo}</span>
                       </span>
                       <span className="flex flex-col items-end">
                         <span className="font-cifra text-[13px] tabular-nums">
                           {haceCuanto(p.esperaDesde).replace('hace ', '')}
                         </span>
-                        <span className="font-cifra text-[11px] text-tinta/50">{p.codigo}</span>
+                        <span className="font-cifra text-[11px] text-texto-3">{p.codigo}</span>
                       </span>
                       <ChevronRight
                         aria-hidden
-                        className="size-4 shrink-0 text-tinta/40 group-hover:text-tinta"
+                        className="size-4 shrink-0 text-texto-3 group-hover:text-texto"
                       />
                     </Link>
                   </li>

@@ -22,25 +22,25 @@ export function PiezaCierres({ cierres }: { cierres: CierreProximo[] }) {
     <Pieza
       id="pieza-cierres"
       etiqueta="Próximos cierres"
-      accesorio={<Timer aria-hidden className="size-4 text-tinta/50" />}
+      accesorio={<Timer aria-hidden className="size-4 text-texto-3" />}
       enlace={{ a: '/cartelera', texto: 'Ver la cartelera' }}
     >
       {cierres.length === 0 ? (
         <Vacio
           ilustracion="calendario"
           titulo="No hay inscripciones abiertas"
-          className="border-tinta/15 py-6"
+          className="border-borde py-6"
           accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
         >
           Cuando se publique una convocatoria con fecha de cierre, la verás contar aquí.
         </Vacio>
       ) : (
-        <ul className="flex flex-col divide-y divide-tinta/8">
+        <ul className="flex flex-col divide-y divide-borde">
           {cierres.map((c) => (
             <li key={c.eventoId}>
               <Link
                 to={`/eventos/${c.eventoId}`}
-                className="flex min-h-14 items-center gap-3 py-2 hover:text-tinta"
+                className="flex min-h-14 items-center gap-3 py-2 hover:text-texto"
               >
                 <span
                   aria-hidden
@@ -48,13 +48,13 @@ export function PiezaCierres({ cierres }: { cierres: CierreProximo[] }) {
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[14px] font-medium">{c.titulo}</span>
-                  <span className="text-[12px] text-tinta/60">
+                  <span className="text-[12px] text-texto-2">
                     {TIPOS_EVENTO[c.tipo]} · {MODALIDADES[c.modalidad].texto}
                   </span>
                 </span>
                 <span className="flex flex-col items-end">
                   <CuentaRegresiva hasta={c.cierra} />
-                  <span className="text-[11px] text-tinta/55">para el cierre</span>
+                  <span className="text-[11px] text-texto-2">para el cierre</span>
                 </span>
               </Link>
             </li>
@@ -70,7 +70,7 @@ export function EsqueletoTablero() {
   return (
     <Cargando etiqueta="Cargando tu tablero">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 rounded-tarjeta border border-tinta/10 bg-papel/70 p-6">
+        <div className="flex flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-6">
           <Bloque className="h-3 w-32" />
           <Bloque className="h-16 w-40" />
           <Bloque className="h-4 w-72 max-w-full" />
@@ -79,7 +79,7 @@ export function EsqueletoTablero() {
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="flex h-56 flex-col gap-3 rounded-tarjeta border border-tinta/10 bg-papel/70 p-5"
+              className="flex h-56 flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-5"
             >
               <Bloque className="h-3 w-28" />
               <Bloque className="h-full w-full" />
