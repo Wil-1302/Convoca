@@ -23,16 +23,15 @@ contraseña `Convoca2026!` (solo desarrollo). Para ver los tableros con vida: `m
 | `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                           |
 | `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                       |
 | `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas)        |
-| `/ui`             | sin sesion         | Galeria de componentes en todos sus estados                                                                            |
+| `/ui`             | sin sesion         | Galeria: tokens, capas con su contraste, movimiento y cada componente en cada estado                                   |
 
 La campana de la barra muestra los avisos (se refrescan cada minuto; la bandeja tambien).
 
 ## Inicio por rol
 
-El Inicio es la cara "centro de mando" de Convoca (ver la skill `convoca-ui`): superficie de
-tinta profunda, reticula fina, cifras en JetBrains Mono, contadores que se animan al entrar y
-brillo solo en lo vivo. El Marco le pone la clase `cara-mando`, que reasigna los mismos tokens de
-color; el resto de pantallas siguen siendo la cara de tramite, clara.
+El Inicio es el centro de mando de cada rol: un dato principal, cuatro o cinco piezas, cifras
+en JetBrains Mono que cuentan al entrar y brillo solo en lo vivo. El estilo (tinta profunda,
+reticula, capas translucidas, movimiento) es el de toda la app: ver la skill `convoca-ui`.
 
 `tableroDe(roles)` (compartido) decide cual se ve; cada uno pide su endpoint y se refresca solo
 cada minuto. Todo sale de consultas reales (`modulos/tableros/tableros.service.ts`); con pocos
@@ -85,11 +84,15 @@ Los graficos son SVG hecho a mano en `src/ui/mando/` (sin libreria).
 src/api/        cliente.ts (fetch, renovacion unica del token, errores tipados),
                 endpoints.ts (contratos de compartido), consultas.ts (TanStack Query)
 src/session/    sesion: access token en memoria; el refresh va en cookie httpOnly SameSite=Strict
-src/layout/     Marco (barra, navegacion lateral / inferior), Campana, rutas con sesion
+src/layout/     Marco, Fondo (reticula en paralaje), Marca y Logos, Navegacion (lateral / inferior),
+                Pie (datos de la EFPISC), Campana, rutas con sesion
+src/assets/marca/  logos de la UNDAC y la EFPISC (originales PNG, WebP de 192 px y versiones en blanco)
 src/pantallas/  una por ruta
 src/tramites/   formulario dinamico, participantes, respuestas y clases afectadas
 src/ui/         componentes de la skill (TarjetaEvento, LineaTramite, EstadoChip, SelloConstancia, ...)
-src/ui/mando/   piezas del centro de mando: Contador, EnVivo, Aparece, Reticula, graficos SVG
+src/ui/movimiento.ts  el movimiento con nombre y duracion (pagina, aparicion, cascada, contador, sello)
+src/ui/mando/   piezas del centro de mando: Contador, EnVivo, Aparece, graficos SVG
+src/pantallas/galeria/  la galeria /ui por secciones, con sus datos ficticios y la tabla de contraste
 src/pantallas/inicio/  un tablero por rol
 src/utils/      formato de fechas (Intl, America/Lima) y mensajes de error humanos
 ```
@@ -100,3 +103,14 @@ ESLint prohibe `localStorage` y `sessionStorage` en la web.
 
 `make e2e` recrea la base `<base>_e2e`, la migra y la siembra, levanta API (:4100) y web (:5174)
 contra ella y corre Playwright (`e2e/`). Ver "Probar la v1" en el README.
+
+Otras corridas, fuera de `make e2e`:
+
+- `make capturas-rediseno R=r1`: capturas a 375 y 1280 px de la galeria, el login y el Inicio de
+  estudiante, tutor y director (con la semilla demo) en `docs/rediseno/r1/`.
+- `make rendimiento`: navegacion y scroll con la CPU 4x mas lenta; falla si el percentil 95 de
+  la duracion de cuadro pasa de 34 ms.
+
+`e2e/galeria.spec.ts` ademas comprueba que cada componente exportado por `ui/`, `ui/mando/`,
+`layout/` y `pantallas/inicio/` aparezca en la galeria, y que la tabla de contraste no tenga
+fallas.
