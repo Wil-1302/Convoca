@@ -1,6 +1,7 @@
 # Convoca
 
-Convocatorias y tramites institucionales de la Escuela de Ingenieria de Sistemas - UNDAC.
+Convocatorias y tramites institucionales de la Escuela de Formacion Profesional de Ingenieria
+de Sistemas y Computacion (EFPISC) de la UNDAC.
 
 ## Requisitos
 

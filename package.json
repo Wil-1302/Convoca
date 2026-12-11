@@ -2,7 +2,7 @@
   "name": "convoca",
   "version": "0.1.0",
   "private": true,
-  "description": "Convoca: convocatorias y tramites institucionales de la EIS - UNDAC",
+  "description": "Convoca: convocatorias y tramites institucionales de la EFPISC - UNDAC",
   "type": "module",
   "workspaces": [
     "packages/*",

@@ -1,6 +1,7 @@
 # Convoca
 
-Plataforma web de la Escuela de Ingenieria de Sistemas (UNDAC) para:
+Plataforma web de la EFPISC (Escuela de Formacion Profesional de Ingenieria de Sistemas y
+Computacion) de la UNDAC para:
 
 1. Publicar y descubrir hackatones, congresos, concursos y convocatorias.
 2. Tramitar en linea los permisos institucionales para participar, ademas de

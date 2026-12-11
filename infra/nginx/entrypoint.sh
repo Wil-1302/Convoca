@@ -49,7 +49,7 @@ asegurar_autofirmado() {
   echo "[nginx] generando certificado autofirmado para $SERVIDOR_NOMBRE ($san)"
   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
     -keyout "$AUTOFIRMADO/privkey.pem" -out "$AUTOFIRMADO/fullchain.pem" \
-    -subj "/O=Convoca EIS UNDAC/CN=$SERVIDOR_NOMBRE" -addext "subjectAltName=$san" 2>/dev/null
+    -subj "/O=Convoca EFPISC UNDAC/CN=$SERVIDOR_NOMBRE" -addext "subjectAltName=$san" 2>/dev/null
   chmod 600 "$AUTOFIRMADO/privkey.pem"
   echo "$SERVIDOR_NOMBRE" >"$AUTOFIRMADO/nombre"
 }
