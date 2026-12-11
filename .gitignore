@@ -39,3 +39,6 @@ infra/respaldos/
 e2e/capturas/
 e2e/resultados/
 playwright-report/
+
+# Padron real de estudiantes (datos personales): nunca entra al repositorio
+Padrón_Estudiantes/
