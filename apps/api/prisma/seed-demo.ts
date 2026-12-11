@@ -1,0 +1,908 @@
+/**
+ * Semilla DEMO: un semestre realista para que los tableros del Inicio se vean vivos. Va
+ * aparte de la semilla base y corre despues de ella (make seed-demo hace las dos):
+ *
+ *   - 120 estudiantes repartidos en promociones 2019-2026 (codigo AAAA20NNNN, ciclo segun
+ *     el anio de ingreso), dos tutores y un docente mas
+ *   - 15 eventos verificados, pasados y futuros, con fechas relativas a HOY
+ *   - 40 solicitudes en todos los estados, con sus firmas y adjuntos
+ *   - el presupuesto del semestre
+ *
+ * Cada solicitud se lleva a su estado con la maquina de estados real (transicion): la que
+ * no pase la validacion del envio o pida una transicion invalida hace fallar la semilla.
+ * Las firmas se encadenan con calcularHashFirma, como en la API.
+ *
+ * Idempotente: usuarios y eventos por email / titulo; una solicitud que ya existe (por su
+ * codigo) no se toca, porque sus aprobaciones son solo de insercion. Las fechas de las
+ * solicitudes quedan las de la primera corrida: para refrescarlas, recrea la base.
+ *
+ * Se niega a correr en produccion: crea usuarios con contrasena conocida.
+ */
+import { pathToFileURL } from 'node:url';
+import {
+  esquemaCamposSchema,
+  semestreDe,
+  type Campo,
+  type RolUsuario as Rol,
+} from '@convoca/compartido';
+import {
+  EstadoEvento,
+  ModalidadEvento,
+  RolUsuario,
+  TipoEvento,
+} from '../src/generated/prisma/client.js';
+import { calcularHashFirma } from '../src/dominio/solicitudes/firma.js';
+import {
+  transicion,
+  type PasoCadena,
+  type Situacion,
+} from '../src/dominio/solicitudes/maquina-estados.js';
+import { fechaLima, instanteLima } from '../src/dominio/tiempo-lima.js';
+import { hashPassword } from '../src/lib/password.js';
+import {
+  INICIO_VIGENCIA,
+  PASSWORD_PRUEBAS,
+  adjuntarEjemplo,
+  clienteMinio,
+  prismaSemilla as prisma,
+} from './seed.js';
+
+if (process.env.NODE_ENV === 'production') {
+  console.error('La semilla demo crea usuarios con contrasena conocida: no corre en produccion.');
+  process.exit(1);
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+const HORA_MS = 60 * 60 * 1000;
+const AHORA = new Date();
+const DOMINIO = 'demo.convoca.test';
+
+// ---------------------------------------------------------------------------
+// Azar reproducible (mulberry32): la misma semilla da el mismo semestre.
+// ---------------------------------------------------------------------------
+
+function generador(semilla: number): () => number {
+  let estado = semilla;
+  return () => {
+    estado = (estado + 0x6d2b79f5) | 0;
+    let t = Math.imul(estado ^ (estado >>> 15), 1 | estado);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const azar = generador(2026);
+const entre = (min: number, max: number): number => min + azar() * (max - min);
+const entero = (min: number, max: number): number => Math.floor(entre(min, max + 1));
+function uno<T>(lista: readonly T[]): T {
+  const elegido = lista[Math.floor(azar() * lista.length)];
+  if (elegido === undefined) throw new Error('Lista vacia');
+  return elegido;
+}
+
+/** Dia de Lima a `dias` de hoy, a la hora indicada. */
+const enDias = (dias: number, hora = '09:00'): Date =>
+  instanteLima(fechaLima(new Date(AHORA.getTime() + dias * DIA_MS)), hora);
+
+// ---------------------------------------------------------------------------
+// 1. Personas
+// ---------------------------------------------------------------------------
+
+const NOMBRES = [
+  'Ana Lucia',
+  'Bruno',
+  'Carla',
+  'Diego Armando',
+  'Elena',
+  'Fernando',
+  'Gabriela',
+  'Hector',
+  'Isabel',
+  'Jhon',
+  'Karen',
+  'Luis Miguel',
+  'Milagros',
+  'Nilton',
+  'Olga',
+  'Percy',
+  'Rocio',
+  'Sergio',
+  'Tania',
+  'Ulises',
+  'Valeria',
+  'Wilmer',
+  'Yesenia',
+  'Zaida',
+  'Alexis',
+  'Brenda',
+  'Cesar',
+  'Daniela',
+  'Edwin',
+  'Flor',
+  'Gustavo',
+  'Heidy',
+  'Ivan',
+  'Jazmin',
+  'Kevin',
+  'Lizbeth',
+];
+const APELLIDOS = [
+  'Quispe',
+  'Huaman',
+  'Rojas',
+  'Ticse',
+  'Espinoza',
+  'Cardenas',
+  'Meza',
+  'Palacios',
+  'Galarza',
+  'Huaringa',
+  'Laureano',
+  'Atencio',
+  'Cristobal',
+  'Ricse',
+  'Chamorro',
+  'Inga',
+  'Vilchez',
+  'Bernardo',
+  'Soto',
+  'Ponce',
+  'Yupanqui',
+  'Mamani',
+  'Condor',
+  'Santiago',
+  'Basilio',
+  'Ramos',
+];
+
+/** Promociones y cuantos estudiantes tiene cada una (120 en total). */
+const PROMOCIONES: [number, number][] = [
+  [2019, 4],
+  [2020, 8],
+  [2021, 16],
+  [2022, 22],
+  [2023, 24],
+  [2024, 22],
+  [2025, 14],
+  [2026, 10],
+];
+
+/** Ciclo segun el anio de ingreso: dos por anio, hasta el decimo. */
+function cicloDe(promocion: number): number {
+  const anio = AHORA.getUTCFullYear();
+  const segundo = semestreDe(fechaLima(AHORA)).codigo.endsWith('-II');
+  return Math.min(10, Math.max(1, (anio - promocion) * 2 + (segundo ? 2 : 1)));
+}
+
+interface Persona {
+  email: string;
+  nombres: string;
+  apellidos: string;
+  rol: RolUsuario;
+  codigoAlumno?: string;
+  ciclo?: number;
+}
+
+function personasDemo(): Persona[] {
+  const personas: Persona[] = [
+    {
+      email: `tutora.laureano@${DOMINIO}`,
+      nombres: 'Gladys',
+      apellidos: 'Laureano Atencio',
+      rol: RolUsuario.TUTOR,
+    },
+    {
+      email: `tutor.cristobal@${DOMINIO}`,
+      nombres: 'Edgar',
+      apellidos: 'Cristobal Ricse',
+      rol: RolUsuario.TUTOR,
+    },
+    {
+      email: `docente.inga@${DOMINIO}`,
+      nombres: 'Marco Antonio',
+      apellidos: 'Inga Vilchez',
+      rol: RolUsuario.DOCENTE,
+    },
+  ];
+  for (const [promocion, cantidad] of PROMOCIONES) {
+    for (let i = 1; i <= cantidad; i += 1) {
+      const codigo = `${promocion}20${String(i).padStart(4, '0')}`;
+      personas.push({
+        email: `a${codigo}@${DOMINIO}`,
+        nombres: uno(NOMBRES),
+        apellidos: `${uno(APELLIDOS)} ${uno(APELLIDOS)}`,
+        rol: RolUsuario.ESTUDIANTE,
+        codigoAlumno: codigo,
+        ciclo: cicloDe(promocion),
+      });
+    }
+  }
+  return personas;
+}
+
+async function sembrarPersonas(): Promise<Map<string, number>> {
+  const ids = new Map<string, number>();
+  const passwordHash = await hashPassword(PASSWORD_PRUEBAS);
+  for (const { rol, email, ...persona } of personasDemo()) {
+    const datos = {
+      nombres: persona.nombres,
+      apellidos: persona.apellidos,
+      codigoAlumno: persona.codigoAlumno ?? null,
+      ciclo: persona.ciclo ?? null,
+      activo: true,
+    };
+    const { id } = await prisma.usuario.upsert({
+      where: { email },
+      create: { email, passwordHash, ...datos },
+      update: datos,
+      select: { id: true },
+    });
+    await prisma.rolAsignado.upsert({
+      where: { usuarioId_rol_vigenteDesde: { usuarioId: id, rol, vigenteDesde: INICIO_VIGENCIA } },
+      create: { usuarioId: id, rol, vigenteDesde: INICIO_VIGENCIA },
+      update: { vigenteHasta: null },
+    });
+    ids.set(email, id);
+  }
+  console.log(`  personas demo: ${ids.size} (contrasena: ${PASSWORD_PRUEBAS})`);
+  return ids;
+}
+
+/** Id de una cuenta de la semilla base. */
+async function base(email: string): Promise<number> {
+  const fila = await prisma.usuario.findUnique({ where: { email }, select: { id: true } });
+  if (!fila) throw new Error(`Falta ${email}: corre primero la semilla base (make seed)`);
+  return fila.id;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Eventos (fechas relativas a hoy)
+// ---------------------------------------------------------------------------
+
+interface DefinicionEvento {
+  titulo: string;
+  tipo: TipoEvento;
+  modalidad: ModalidadEvento;
+  ciudad: string | null;
+  organizador: string;
+  /** Dias desde hoy hasta el inicio; negativo, ya paso. */
+  inicio: number;
+  duracion: number;
+  /** Dias desde hoy hasta el cierre de inscripcion (si no, 7 dias antes del inicio). */
+  cierre?: number;
+}
+
+const EVENTOS: DefinicionEvento[] = [
+  {
+    titulo: 'Hackathon Mineria Segura 2026',
+    tipo: TipoEvento.HACKATON,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Cerro de Pasco',
+    organizador: 'Camara Minera del Centro',
+    inicio: -220,
+    duracion: 2,
+  },
+  {
+    titulo: 'UNDAC Code Sprint',
+    tipo: TipoEvento.HACKATON,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Cerro de Pasco',
+    organizador: 'Escuela de Ingenieria de Sistemas UNDAC',
+    inicio: -110,
+    duracion: 1,
+  },
+  {
+    titulo: 'Congreso Regional de Ingenieria de Sistemas',
+    tipo: TipoEvento.CONGRESO,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Huancayo',
+    organizador: 'Colegio de Ingenieros - CD Junin',
+    inicio: -95,
+    duracion: 3,
+  },
+  {
+    titulo: 'Concurso Regional de Programacion Competitiva',
+    tipo: TipoEvento.CONCURSO,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Lima',
+    organizador: 'Red de Programacion Competitiva del Peru',
+    inicio: -80,
+    duracion: 1,
+  },
+  {
+    titulo: 'Taller de Ciberseguridad Ofensiva',
+    tipo: TipoEvento.TALLER,
+    modalidad: ModalidadEvento.VIRTUAL,
+    ciudad: null,
+    organizador: 'Comunidad Hack Andino',
+    inicio: -70,
+    duracion: 2,
+  },
+  {
+    titulo: 'Feria de Innovacion Tecnologica del Centro',
+    tipo: TipoEvento.FERIA,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Huanuco',
+    organizador: 'Gobierno Regional de Huanuco',
+    inicio: -60,
+    duracion: 2,
+  },
+  {
+    titulo: 'Hackathon AgroTech Andino',
+    tipo: TipoEvento.HACKATON,
+    modalidad: ModalidadEvento.HIBRIDO,
+    ciudad: 'Tarma',
+    organizador: 'Cooperativa Agraria de Tarma',
+    inicio: -45,
+    duracion: 2,
+  },
+  {
+    titulo: 'Congreso Internacional de Ciencia de Datos',
+    tipo: TipoEvento.CONGRESO,
+    modalidad: ModalidadEvento.HIBRIDO,
+    ciudad: 'Lima',
+    organizador: 'Sociedad Peruana de Estadistica e Informatica',
+    inicio: -30,
+    duracion: 3,
+  },
+  {
+    titulo: 'Dataton Datos Abiertos Peru',
+    tipo: TipoEvento.HACKATON,
+    modalidad: ModalidadEvento.VIRTUAL,
+    ciudad: null,
+    organizador: 'Comunidad de Datos Abiertos',
+    inicio: -20,
+    duracion: 2,
+  },
+  {
+    titulo: 'Taller Cloud Native para estudiantes',
+    tipo: TipoEvento.TALLER,
+    modalidad: ModalidadEvento.VIRTUAL,
+    ciudad: null,
+    organizador: 'Comunidad Cloud Peru',
+    inicio: -8,
+    duracion: 1,
+  },
+  {
+    titulo: 'Hackathon Ciudades Inteligentes Junin',
+    tipo: TipoEvento.HACKATON,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Huancayo',
+    organizador: 'Municipalidad Provincial de Huancayo',
+    inicio: 12,
+    duracion: 2,
+    cierre: 4,
+  },
+  {
+    titulo: 'Congreso Nacional de Estudiantes de Software',
+    tipo: TipoEvento.CONGRESO,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Lima',
+    organizador: 'Asociacion Peruana de Software',
+    inicio: 25,
+    duracion: 3,
+    cierre: 9,
+  },
+  {
+    titulo: 'Concurso Nacional de Robotica Educativa',
+    tipo: TipoEvento.CONCURSO,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Arequipa',
+    organizador: 'Red Peruana de Robotica',
+    inicio: 40,
+    duracion: 2,
+    cierre: 2,
+  },
+  {
+    titulo: 'Feria Laboral TI Sierra Central',
+    tipo: TipoEvento.FERIA,
+    modalidad: ModalidadEvento.PRESENCIAL,
+    ciudad: 'Cerro de Pasco',
+    organizador: 'Oficina de Empleabilidad UNDAC',
+    inicio: 55,
+    duracion: 1,
+    cierre: 20,
+  },
+  {
+    titulo: 'Taller de IA Generativa Aplicada',
+    tipo: TipoEvento.TALLER,
+    modalidad: ModalidadEvento.VIRTUAL,
+    ciudad: null,
+    organizador: 'Laboratorio de IA UNDAC',
+    inicio: 70,
+    duracion: 2,
+    cierre: 30,
+  },
+];
+
+interface EventoSembrado {
+  id: number;
+  tipo: TipoEvento;
+  inicio: Date;
+  fin: Date;
+}
+
+async function sembrarEventos(): Promise<EventoSembrado[]> {
+  const promotorId = await base('promotor@convoca.test');
+  const directorId = await base('director@convoca.test');
+  const sembrados: EventoSembrado[] = [];
+  for (const def of EVENTOS) {
+    const inicio = enDias(def.inicio, '09:00');
+    const fin = enDias(def.inicio + def.duracion - 1, '18:00');
+    const datos = {
+      titulo: def.titulo,
+      tipo: def.tipo,
+      descripcion: `${def.titulo}: evento de la semilla demo de Convoca, con fechas relativas al dia en que se sembro.`,
+      organizador: def.organizador,
+      modalidad: def.modalidad,
+      sede: def.ciudad ? `Sede central, ${def.ciudad}` : null,
+      ciudad: def.ciudad,
+      pais: 'Peru',
+      fechaInicio: inicio,
+      fechaFin: fin,
+      inscripcionCierra: enDias(def.cierre ?? def.inicio - 7, '23:59'),
+      costo: 0,
+      moneda: 'PEN',
+      urlOficial: 'https://example.org/convoca-demo',
+      otorgaCertificado: true,
+      requiereViaje: def.ciudad !== null && def.ciudad !== 'Cerro de Pasco',
+      estado: EstadoEvento.VERIFICADO,
+      verificadoPorId: directorId,
+      creadoPorId: promotorId,
+    };
+    const existente = await prisma.evento.findFirst({
+      where: { titulo: def.titulo, fuenteId: null },
+      select: { id: true },
+    });
+    const { id } = existente
+      ? await prisma.evento.update({
+          where: { id: existente.id },
+          data: datos,
+          select: { id: true },
+        })
+      : await prisma.evento.create({ data: datos, select: { id: true } });
+    sembrados.push({ id, tipo: def.tipo, inicio, fin });
+  }
+  console.log(`  eventos demo: ${sembrados.length} verificados (pasados y futuros)`);
+  return sembrados;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Solicitudes
+// ---------------------------------------------------------------------------
+
+/**
+ * Guion de decisiones: A aprobar, O observar (el estudiante reenvia antes de la siguiente
+ * letra), R rechazar, I iniciar (llego la fecha), C cerrar (con reporte). '' es enviada
+ * sin firmas; null, un borrador que nunca se envio.
+ */
+type Guion = string | null;
+
+interface Plan {
+  tramite: string;
+  guion: Guion;
+  /** Indice en EVENTOS, si el tramite va ligado a un evento. */
+  evento: number | null;
+  /** Integrantes ademas del solicitante (si el tramite es grupal). */
+  integrantes: number;
+  /** Solicitante: 'principal' es estudiante@convoca.test; si no, uno demo al azar. */
+  solicitante?: 'principal';
+  /** Para los abiertos: dias que lleva esperando el paso actual. */
+  espera?: number;
+}
+
+const PLANES: Plan[] = [
+  // Del estudiante de prueba: un hackaton cerrado y un congreso en curso este semestre.
+  { tramite: 'HACKATON', guion: 'AAIC', evento: 6, integrantes: 2, solicitante: 'principal' },
+  { tramite: 'CONGRESO', guion: 'AAAI', evento: 7, integrantes: 0, solicitante: 'principal' },
+  // Cerradas (con reporte) y en curso: eventos que ya empezaron.
+  { tramite: 'HACKATON', guion: 'AAIC', evento: 1, integrantes: 3 },
+  { tramite: 'HACKATON', guion: 'OAAIC', evento: 1, integrantes: 2 },
+  { tramite: 'CONGRESO', guion: 'AAAIC', evento: 2, integrantes: 0 },
+  { tramite: 'HACKATON', guion: 'AAIC', evento: 3, integrantes: 1 },
+  { tramite: 'HACKATON', guion: 'AAIC', evento: 0, integrantes: 2 },
+  { tramite: 'CONGRESO', guion: 'AAAIC', evento: 5, integrantes: 0 },
+  { tramite: 'HACKATON', guion: 'AAI', evento: 8, integrantes: 3 },
+  { tramite: 'CONGRESO', guion: 'AAAI', evento: 4, integrantes: 0 },
+  // Aprobadas: algunas de eventos pasados (aun sin iniciar en el sistema), otras futuras.
+  { tramite: 'HACKATON', guion: 'AA', evento: 6, integrantes: 3 },
+  { tramite: 'CONGRESO', guion: 'AOAA', evento: 7, integrantes: 0 },
+  { tramite: 'APOYO_ECONOMICO', guion: 'AA', evento: 7, integrantes: 1 },
+  { tramite: 'APOYO_ECONOMICO', guion: 'AA', evento: 6, integrantes: 2 },
+  { tramite: 'HACKATON', guion: 'AA', evento: 10, integrantes: 2 },
+  { tramite: 'PRACTICAS', guion: 'AA', evento: null, integrantes: 0 },
+  // Rechazadas
+  { tramite: 'HACKATON', guion: 'AR', evento: 8, integrantes: 1 },
+  { tramite: 'APOYO_ECONOMICO', guion: 'R', evento: 3, integrantes: 0 },
+  { tramite: 'MOVILIDAD', guion: 'AAR', evento: null, integrantes: 0 },
+  { tramite: 'VISITA_TECNICA', guion: 'OR', evento: null, integrantes: 2 },
+  // Observadas: esperan al estudiante
+  { tramite: 'HACKATON', guion: 'O', evento: 10, integrantes: 2, espera: 1.5 },
+  { tramite: 'CONGRESO', guion: 'AO', evento: 11, integrantes: 0, espera: 3 },
+  { tramite: 'PRACTICAS', guion: 'O', evento: null, integrantes: 0, espera: 6 },
+  { tramite: 'APOYO_ECONOMICO', guion: 'O', evento: 11, integrantes: 1, espera: 2 },
+  // En revision: ya firmo al menos un nivel
+  { tramite: 'HACKATON', guion: 'A', evento: 10, integrantes: 3, espera: 0.4 },
+  { tramite: 'CONGRESO', guion: 'A', evento: 11, integrantes: 0, espera: 2.5 },
+  { tramite: 'CONGRESO', guion: 'AA', evento: 11, integrantes: 0, espera: 4 },
+  { tramite: 'VISITA_TECNICA', guion: 'A', evento: null, integrantes: 4, espera: 1.2 },
+  { tramite: 'MOVILIDAD', guion: 'OA', evento: null, integrantes: 0, espera: 6.5 },
+  { tramite: 'APOYO_ECONOMICO', guion: 'A', evento: 10, integrantes: 2, espera: 3.5 },
+  // Enviadas: nadie firmo todavia (semaforo verde, ambar y rojo para tutor@)
+  { tramite: 'HACKATON', guion: '', evento: 10, integrantes: 2, espera: 0.2 },
+  { tramite: 'HACKATON', guion: '', evento: 12, integrantes: 1, espera: 1.6 },
+  { tramite: 'CONGRESO', guion: '', evento: 11, integrantes: 0, espera: 5 },
+  { tramite: 'PRACTICAS', guion: '', evento: null, integrantes: 0, espera: 2.2 },
+  { tramite: 'JUSTIFICACION', guion: '', evento: null, integrantes: 0, espera: 0.8 },
+  { tramite: 'JUSTIFICACION', guion: '', evento: null, integrantes: 0, espera: 4.5 },
+  { tramite: 'APOYO_ECONOMICO', guion: '', evento: 12, integrantes: 1, espera: 1 },
+  // Borradores
+  { tramite: 'HACKATON', guion: null, evento: 12, integrantes: 1 },
+  { tramite: 'VISITA_TECNICA', guion: null, evento: null, integrantes: 0 },
+  { tramite: 'CONGRESO', guion: null, evento: 11, integrantes: 0 },
+];
+
+const TEXTOS: Record<string, string[]> = {
+  nombreEquipo: ['Byte Andino', 'Los Pasquenos', 'Cumbre Dev', 'Altiplano Labs', 'Kernel Panic'],
+  retoElegido: ['Trazabilidad', 'Agua segura', 'Movilidad urbana', 'Datos abiertos'],
+  propuesta: ['Plataforma de monitoreo con sensores de bajo costo', 'App de alertas tempranas'],
+  tituloPonencia: ['Deteccion de fallas en fajas transportadoras con vision artificial'],
+  lineaInvestigacion: ['Ciencia de datos', 'Ingenieria de software', 'Sistemas embebidos'],
+  empresa: ['Volcan Compania Minera', 'Cooperativa Agraria Tarma', 'Electrocentro'],
+  direccionEmpresa: ['Av. Los Proceres 120, Cerro de Pasco'],
+  contactoEmpresa: ['Ing. Ruth Salazar'],
+  cursoVinculado: ['Ingenieria de Software II', 'Base de Datos II'],
+  objetivo: ['Conocer la arquitectura de sistemas de control de la planta'],
+  universidadDestino: ['Universidad Nacional de Ingenieria', 'Universidad de Chile'],
+  paisDestino: ['Peru', 'Chile'],
+  programa: ['Programa de movilidad RedPeIS'],
+  cursosConvalidar: ['Inteligencia Artificial, Sistemas Distribuidos'],
+  ruc: ['20100128056'],
+  area: ['Tecnologias de la informacion'],
+  supervisor: ['Ing. Jorge Paucar'],
+  correoSupervisor: ['supervisor@example.org'],
+  justificacion: ['Pasajes e inscripcion para representar a la escuela'],
+  otrasFuentes: ['Aporte del equipo'],
+  detalle: ['Participacion en evento academico regional'],
+};
+
+/** Respuestas validas para el formulario del tipo (los archivos se suben aparte). */
+function datosPara(campos: Campo[]): {
+  datos: Record<string, string | number>;
+  archivos: string[];
+} {
+  const datos: Record<string, string | number> = {};
+  const archivos: string[] = [];
+  for (const campo of campos) {
+    if (campo.tipo === 'archivo') {
+      if (campo.obligatorio) archivos.push(campo.clave);
+      continue;
+    }
+    if (!campo.obligatorio && azar() < 0.4) continue;
+    if (campo.tipo === 'texto') datos[campo.clave] = uno(TEXTOS[campo.clave] ?? [campo.etiqueta]);
+    else if (campo.tipo === 'numero') datos[campo.clave] = entero(12, 30);
+    else if (campo.tipo === 'fecha') datos[campo.clave] = fechaLima(enDias(entero(10, 40)));
+    else if (campo.tipo === 'seleccion') datos[campo.clave] = uno(campo.opciones ?? []).valor;
+  }
+  return { datos, archivos };
+}
+
+interface Tramite {
+  id: number;
+  codigo: string;
+  esGrupal: boolean;
+  permiteMonto: boolean;
+  pideFechas: boolean;
+  campos: Campo[];
+  pasos: PasoCadena[];
+}
+
+async function tramites(): Promise<Map<string, Tramite>> {
+  const filas = await prisma.tipoTramite.findMany({
+    select: {
+      id: true,
+      codigo: true,
+      esGrupal: true,
+      permiteMonto: true,
+      pideFechas: true,
+      esquemaCampos: true,
+      pasos: { select: { orden: true, rolAprobador: true, obligatorio: true } },
+    },
+  });
+  return new Map(
+    filas.map((t) => [
+      t.codigo,
+      { ...t, campos: esquemaCamposSchema.parse(t.esquemaCampos), pasos: t.pasos },
+    ]),
+  );
+}
+
+/** Siguiente codigo libre TIPO-ANIO-NNNNNN de la demo (desde el 101, lejos de la base). */
+const contadores = new Map<string, number>();
+function codigoPara(tramite: string, anio: number): string {
+  const clave = `${tramite}-${anio}`;
+  const numero = (contadores.get(clave) ?? 100) + 1;
+  contadores.set(clave, numero);
+  return `${clave}-${String(numero).padStart(6, '0')}`;
+}
+
+interface Cuentas {
+  principal: number;
+  estudiantes: number[];
+  tutores: number[];
+  docentes: number[];
+  director: number;
+  decano: number;
+}
+
+async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): Promise<number> {
+  const almacen = clienteMinio();
+  const tipos = await tramites();
+  let creadas = 0;
+
+  for (const plan of PLANES) {
+    const tramite = tipos.get(plan.tramite);
+    if (!tramite) throw new Error(`Tipo de tramite no sembrado: ${plan.tramite}`);
+    const evento = plan.evento === null ? null : (eventos[plan.evento] ?? null);
+    const pasos = [...tramite.pasos].sort((a, b) => a.orden - b.orden);
+    const guion = plan.guion;
+
+    // --- Tiempos: el envio y una hora para cada letra del guion ---
+    const firmas = guion === null ? 0 : guion.replace(/[IC]/g, '').length;
+    const huecos = Array.from({ length: firmas }, () => entre(4, 52) * HORA_MS);
+    let enviadaEn: Date | null = null;
+    if (guion !== null) {
+      if (plan.espera !== undefined) {
+        // Abierta: la ultima accion fue hace `espera` dias.
+        const total = huecos.reduce((a, b) => a + b, 0);
+        enviadaEn = new Date(AHORA.getTime() - plan.espera * DIA_MS - total);
+      } else if (evento && evento.inicio < AHORA) {
+        // Ya decidida para un evento que empezo: todo antes del inicio.
+        const total = huecos.reduce((a, b) => a + b, 0);
+        enviadaEn = new Date(evento.inicio.getTime() - total - entre(2, 6) * DIA_MS);
+      } else {
+        const total = huecos.reduce((a, b) => a + b, 0);
+        enviadaEn = new Date(AHORA.getTime() - total - entre(1, 10) * DIA_MS);
+      }
+    }
+    const anio = Number(fechaLima(enviadaEn ?? AHORA).slice(0, 4));
+    const codigo = codigoPara(plan.tramite, anio);
+    if (await prisma.solicitud.findUnique({ where: { codigo }, select: { id: true } })) continue;
+
+    // --- Personas ---
+    const solicitanteId =
+      plan.solicitante === 'principal' ? cuentas.principal : uno(cuentas.estudiantes);
+    const integrantes = new Set<number>();
+    while (tramite.esGrupal && integrantes.size < plan.integrantes) {
+      const otro = uno(cuentas.estudiantes);
+      if (otro !== solicitanteId) integrantes.add(otro);
+    }
+    const necesitaDocente = pasos.some(
+      (p) => p.rolAprobador === 'TUTOR' || p.rolAprobador === 'DOCENTE',
+    );
+    const docenteDe = pasos.some((p) => p.rolAprobador === 'DOCENTE');
+    // tutor@ y docente@ reciben la mayoria: sus tableros son los de la demo.
+    const docenteResponsableId = !necesitaDocente
+      ? null
+      : docenteDe
+        ? azar() < 0.7
+          ? cuentas.docentes[0]
+          : uno(cuentas.docentes)
+        : azar() < 0.6
+          ? cuentas.tutores[0]
+          : uno(cuentas.tutores);
+    if (necesitaDocente && docenteResponsableId === undefined) throw new Error('Sin docentes');
+
+    // --- Fechas y monto ---
+    const salida = evento ? evento.inicio : enDias(entero(5, 30));
+    const retorno = evento ? evento.fin : new Date(salida.getTime() + entero(0, 2) * DIA_MS);
+    const montoSolicitado = tramite.permiteMonto ? entero(3, 18) * 100 : null;
+    const { datos, archivos } = datosPara(tramite.campos);
+
+    const { id } = await prisma.solicitud.create({
+      data: {
+        codigo,
+        tipoTramiteId: tramite.id,
+        eventoId: evento?.id ?? null,
+        solicitanteId,
+        docenteResponsableId: docenteResponsableId ?? null,
+        datos: datos,
+        estado: 'BORRADOR',
+        fechaSalida: tramite.pideFechas ? new Date(`${fechaLima(salida)}T00:00:00Z`) : null,
+        fechaRetorno: tramite.pideFechas ? new Date(`${fechaLima(retorno)}T00:00:00Z`) : null,
+        montoSolicitado,
+        creadaEn: enviadaEn ? new Date(enviadaEn.getTime() - entre(1, 3) * DIA_MS) : enDias(-1),
+      },
+      select: { id: true },
+    });
+    await prisma.participante.create({
+      data: { solicitudId: id, usuarioId: solicitanteId, rol: 'LIDER', confirmado: true },
+    });
+    for (const usuarioId of integrantes) {
+      await prisma.participante.create({
+        data: { solicitudId: id, usuarioId, rol: 'INTEGRANTE', confirmado: true },
+      });
+    }
+    for (const clave of archivos) {
+      datos[clave] = await adjuntarEjemplo(almacen, { id, codigo }, clave);
+    }
+    await prisma.solicitud.update({ where: { id }, data: { datos: datos } });
+    creadas += 1;
+    await registrarCodigo(tramite.id, anio, codigo);
+    if (guion === null || enviadaEn === null) continue;
+
+    // --- La maquina de estados lleva la solicitud por su guion ---
+    let s: Situacion = { estado: 'BORRADOR', pasoActual: null, firmas: [] };
+    s = transicion(s, 'enviar', {
+      tramite: {
+        esquemaCampos: tramite.campos,
+        esGrupal: tramite.esGrupal,
+        permiteMonto: tramite.permiteMonto,
+        pideFechas: tramite.pideFechas,
+        pasos,
+      },
+      datos,
+      fechaSalida: tramite.pideFechas ? fechaLima(salida) : null,
+      fechaRetorno: tramite.pideFechas ? fechaLima(retorno) : null,
+      docenteResponsable:
+        docenteResponsableId === undefined || docenteResponsableId === null
+          ? null
+          : {
+              id: docenteResponsableId,
+              roles: [
+                cuentas.tutores.includes(docenteResponsableId) ? 'TUTOR' : 'DOCENTE',
+              ] as Rol[],
+            },
+      participantes: 1 + integrantes.size,
+      solicitaApoyo: tramite.permiteMonto,
+      montoSolicitado,
+    });
+
+    let momento = enviadaEn.getTime();
+    let hashAnterior: string | null = null;
+    let ultimaFirma: Date | null = null;
+    let indiceHueco = 0;
+    for (const letra of guion) {
+      if (letra === 'I') {
+        const fechaInicio = evento?.inicio ?? enviadaEn;
+        s = transicion(s, 'iniciar', { ahora: fechaInicio, fechaInicio });
+        continue;
+      }
+      if (letra === 'C') {
+        s = transicion(s, 'cerrar', { reporteEntregado: true });
+        await prisma.reporte.create({
+          data: {
+            solicitudId: id,
+            resumen: 'Participamos en todas las jornadas y presentamos el prototipo al jurado.',
+            resultado: uno(['PARTICIPO', 'PARTICIPO', 'FINALISTA', 'GANADOR'] as const),
+            enviadoEn: new Date(
+              Math.min(AHORA.getTime(), (evento?.fin ?? AHORA).getTime() + 2 * DIA_MS),
+            ),
+          },
+        });
+        continue;
+      }
+      if (s.estado === 'OBSERVADA') s = transicion(s, 'reenviar', {});
+      const paso = s.pasoActual;
+      const rol = pasos.find((p) => p.orden === paso)?.rolAprobador;
+      if (paso === null || !rol) throw new Error(`${codigo}: sin paso pendiente para "${letra}"`);
+      const aprobadorId =
+        rol === 'DIRECTOR'
+          ? cuentas.director
+          : rol === 'DECANO'
+            ? cuentas.decano
+            : docenteResponsableId;
+      if (aprobadorId === null || aprobadorId === undefined)
+        throw new Error(`${codigo}: sin firmante`);
+
+      momento += huecos[indiceHueco] ?? HORA_MS;
+      indiceHueco += 1;
+      const firmadaEn = new Date(Math.min(momento, AHORA.getTime() - HORA_MS));
+      const comentario =
+        letra === 'O'
+          ? 'Adjunta la constancia firmada por el organizador.'
+          : letra === 'R'
+            ? 'Las fechas se cruzan con los examenes parciales.'
+            : null;
+      const decision = letra === 'A' ? 'APROBADA' : letra === 'O' ? 'OBSERVADA' : 'RECHAZADA';
+      s =
+        letra === 'A'
+          ? transicion(s, 'aprobar', { pasos })
+          : letra === 'O'
+            ? transicion(s, 'observar', { comentario: comentario ?? '' })
+            : transicion(s, 'rechazar', { comentario: comentario ?? '' });
+
+      const contenido = {
+        solicitudId: id,
+        paso,
+        aprobadorId,
+        decision,
+        comentario,
+        firmadaEn,
+      } as const;
+      const hashFirma = calcularHashFirma(hashAnterior, contenido);
+      await prisma.aprobacion.create({ data: { ...contenido, hashFirma } });
+      hashAnterior = hashFirma;
+      ultimaFirma = firmadaEn;
+    }
+
+    // Como la deja la API: el paso pendiente corre desde la ultima firma (o el envio); en
+    // OBSERVADA y despues de aprobada no hay paso corriendo.
+    const abierta = s.estado === 'ENVIADA' || s.estado === 'EN_REVISION';
+    const aprobada = ['APROBADA', 'EN_CURSO', 'CERRADA'].includes(s.estado);
+    await prisma.solicitud.update({
+      where: { id },
+      data: {
+        estado: s.estado,
+        pasoActual: s.pasoActual,
+        enviadaEn,
+        pasoIniciadoEn: abierta ? (ultimaFirma ?? enviadaEn) : null,
+        cerradaEn:
+          s.estado === 'CERRADA' || s.estado === 'RECHAZADA' ? (ultimaFirma ?? AHORA) : null,
+        montoAprobado:
+          aprobada && montoSolicitado !== null && azar() < 0.5
+            ? Math.round(montoSolicitado * 0.8)
+            : null,
+      },
+    });
+  }
+  return creadas;
+}
+
+async function registrarCodigo(tipoTramiteId: number, anio: number, codigo: string): Promise<void> {
+  const numero = Number(codigo.split('-').at(-1));
+  await prisma.$executeRaw`
+    INSERT INTO correlativos_solicitud (tipo_tramite_id, anio, ultimo)
+    VALUES (${tipoTramiteId}, ${anio}, ${numero})
+    ON CONFLICT (tipo_tramite_id, anio)
+    DO UPDATE SET ultimo = GREATEST(correlativos_solicitud.ultimo, EXCLUDED.ultimo)`;
+}
+
+// ---------------------------------------------------------------------------
+
+async function main(): Promise<void> {
+  console.log('Sembrando la demo...');
+  const ids = await sembrarPersonas();
+  const eventos = await sembrarEventos();
+  const demo = (email: string): number => {
+    const id = ids.get(email);
+    if (id === undefined) throw new Error(`Persona demo no sembrada: ${email}`);
+    return id;
+  };
+  const cuentas: Cuentas = {
+    principal: await base('estudiante@convoca.test'),
+    estudiantes: [...ids].filter(([email]) => email.startsWith('a')).map(([, id]) => id),
+    tutores: [
+      await base('tutor@convoca.test'),
+      await base('tutor2@convoca.test'),
+      demo(`tutora.laureano@${DOMINIO}`),
+      demo(`tutor.cristobal@${DOMINIO}`),
+    ],
+    docentes: [await base('docente@convoca.test'), demo(`docente.inga@${DOMINIO}`)],
+    director: await base('director@convoca.test'),
+    decano: await base('decano@convoca.test'),
+  };
+  const creadas = await sembrarSolicitudes(eventos, cuentas);
+  console.log(
+    `  solicitudes demo: ${creadas} nuevas de ${PLANES.length} (las existentes no se tocan)`,
+  );
+
+  const semestre = semestreDe(fechaLima(AHORA)).codigo;
+  await prisma.presupuesto.upsert({
+    where: { periodo: semestre },
+    create: { periodo: semestre, montoTotal: 15000 },
+    update: {},
+  });
+  console.log(`  presupuesto ${semestre}: S/ 15 000`);
+  console.log('Demo lista.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .catch((error: unknown) => {
+      console.error(error);
+      process.exitCode = 1;
+    })
+    .finally(() => {
+      void prisma.$disconnect();
+    });
+}

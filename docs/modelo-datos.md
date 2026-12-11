@@ -232,3 +232,23 @@ anterior: solo quien presenta ese token puede descifrarlo. Pasada la ventana es 
   - `JUSTIFICACION-2026-000001`, con `docente@` como docente responsable.
 - **1 fuente del agregador**, `devpost`, activa y con `auto_verificar` para que la cartelera de
   desarrollo no nazca vacía (`npm run agregador -- --dry-run` muestra qué importaría).
+
+### Semilla demo
+
+`make seed-demo` corre la semilla base y despues `apps/api/prisma/seed-demo.ts`, que carga un
+semestre realista para que los tableros del Inicio se vean vivos:
+
+- **120 estudiantes** de las promociones 2019–2026 (`a<codigo>@demo.convoca.test`, codigo
+  `AAAA20NNNN`, ciclo segun el anio de ingreso), dos tutores y un docente mas; misma contrasena.
+- **15 eventos verificados**, pasados y futuros, con fechas **relativas al dia en que se siembra**
+  (los cierres siempre quedan por venir).
+- **40 solicitudes en todos los estados** (BORRADOR a CERRADA), con participantes, adjuntos y sus
+  firmas. Cada una llega a su estado aplicando la maquina de estados real (`transicion`), y las
+  firmas se encadenan con `calcularHashFirma`; `semilla.test.ts` lo vuelve a comprobar.
+  `estudiante@` tiene un hackaton cerrado y un congreso en curso este semestre; `tutor@`,
+  `docente@` y `director@` tienen pendientes con distintos dias de espera.
+- El **presupuesto** del semestre actual (S/ 15 000).
+
+Es idempotente (usuarios y eventos por email y titulo; una solicitud que ya existe no se toca,
+porque `aprobaciones` es solo de insercion) y se niega a correr con `NODE_ENV=production`. Para
+volver a fechas frescas, recrea la base de desarrollo.

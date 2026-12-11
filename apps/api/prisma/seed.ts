@@ -34,11 +34,13 @@ if (!databaseUrl) {
 }
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+/** Para la semilla demo (seed-demo.ts), que corre despues de esta y usa la misma conexion. */
+export { prisma as prismaSemilla };
 
 export const PASSWORD_PRUEBAS = 'Convoca2026!';
 const PERIODO_ACTUAL = '2026-II';
 const CICLO_ACTUAL = 7;
-const INICIO_VIGENCIA = new Date('2026-01-01');
+export const INICIO_VIGENCIA = new Date('2026-01-01');
 
 // ---------------------------------------------------------------------------
 // 1. Tipos de tramite
@@ -356,7 +358,7 @@ function pdfDeEjemplo(texto: string): Buffer {
   );
 }
 
-function clienteMinio(): { minio: MinioClient; bucket: string } {
+export function clienteMinio(): { minio: MinioClient; bucket: string } {
   const { MINIO_ENDPOINT, MINIO_PORT, MINIO_USE_SSL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY } =
     process.env;
   const bucket = process.env.MINIO_BUCKET;
@@ -380,7 +382,7 @@ function clienteMinio(): { minio: MinioClient; bucket: string } {
  * (idempotente: misma clave de objeto, misma fila). Devuelve el id del documento, que
  * es lo que guarda el campo `archivo` en solicitudes.datos.
  */
-async function adjuntarEjemplo(
+export async function adjuntarEjemplo(
   almacen: { minio: MinioClient; bucket: string },
   solicitud: { id: number; codigo: string },
   clave: string,

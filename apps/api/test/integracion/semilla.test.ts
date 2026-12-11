@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { esquemaCamposSchema } from '@convoca/compartido';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { verificarCadena } from '../../src/dominio/solicitudes/firma.js';
 import { transicion, type Situacion } from '../../src/dominio/solicitudes/maquina-estados.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { contextoDeEnvio } from '../../src/modulos/solicitudes/solicitudes.service.js';
@@ -11,9 +12,9 @@ import { limpiarBase } from './ayudantes.js';
 
 /**
  * La semilla no puede dejar filas en un estado al que la maquina no las dejaria llegar.
- * Se corre la semilla real sobre la base de pruebas y, para cada solicitud, se rehace su
- * camino con la maquina (enviar con los datos guardados y luego sus decisiones en
- * orden): debe terminar exactamente en el estado y el paso guardados.
+ * Se corren la semilla real y la demo (seed-demo.ts) sobre la base de pruebas y, para cada
+ * solicitud, se rehace su camino con la maquina (enviar con los datos guardados y luego
+ * sus decisiones en orden): debe terminar exactamente en el estado y el paso guardados.
  */
 
 const raiz = new URL('../../../../', import.meta.url);
@@ -70,20 +71,74 @@ async function reconstruir(solicitudId: number): Promise<Situacion> {
   return s;
 }
 
-beforeAll(async () => {
-  await limpiarBase();
-  execFileSync('npx', ['tsx', '--conditions=convoca-fuente', 'prisma/seed.ts'], {
+const sembrar = (archivo: string, entorno = entornoDeLaSemilla()): void => {
+  execFileSync('npx', ['tsx', '--conditions=convoca-fuente', `prisma/${archivo}`], {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
-    env: entornoDeLaSemilla(),
+    env: entorno,
     stdio: 'pipe',
   });
-}, 60_000);
+};
+
+beforeAll(async () => {
+  await limpiarBase();
+  sembrar('seed.ts');
+  sembrar('seed-demo.ts');
+}, 120_000);
 
 afterAll(desconectarPrisma);
 
 describe('semilla', () => {
   it('siembra solicitudes (si no, este test no prueba nada)', async () => {
     expect(await prisma.solicitud.count()).toBeGreaterThan(0);
+  });
+
+  it('la demo trae un semestre: 120 estudiantes y 40 solicitudes en todos los estados', async () => {
+    const estudiantes = await prisma.usuario.count({
+      where: { email: { endsWith: '@demo.convoca.test' }, codigoAlumno: { not: null } },
+    });
+    expect(estudiantes).toBe(120);
+    const demo = await prisma.solicitud.groupBy({
+      by: ['estado'],
+      // La demo numera desde el 101 (TIPO-ANIO-000101); la base, desde el 1.
+      where: { codigo: { contains: '-0001' } },
+      _count: true,
+    });
+    expect(demo.reduce((suma, g) => suma + g._count, 0)).toBe(40);
+    expect(new Set(demo.map((g) => g.estado))).toEqual(
+      new Set([
+        'BORRADOR',
+        'ENVIADA',
+        'EN_REVISION',
+        'OBSERVADA',
+        'RECHAZADA',
+        'APROBADA',
+        'EN_CURSO',
+        'CERRADA',
+      ]),
+    );
+  });
+
+  it('la demo es idempotente: correrla otra vez no agrega solicitudes', async () => {
+    const antes = await prisma.solicitud.count();
+    sembrar('seed-demo.ts');
+    expect(await prisma.solicitud.count()).toBe(antes);
+  }, 60_000);
+
+  it('la demo se niega a correr en produccion', () => {
+    expect(() => {
+      sembrar('seed-demo.ts', { ...entornoDeLaSemilla(), NODE_ENV: 'production' });
+    }).toThrow();
+  });
+
+  it('las firmas de la demo forman una cadena intacta', async () => {
+    const filas = await prisma.aprobacion.findMany({ orderBy: { id: 'asc' } });
+    const porSolicitud = new Map<number, typeof filas>();
+    for (const f of filas)
+      porSolicitud.set(f.solicitudId, [...(porSolicitud.get(f.solicitudId) ?? []), f]);
+    expect(porSolicitud.size).toBeGreaterThan(20);
+    for (const [solicitudId, cadena] of porSolicitud) {
+      expect(verificarCadena(cadena), `solicitud ${solicitudId}`).toBeNull();
+    }
   });
 
   it('cada solicitud esta en un estado al que la maquina la deja llegar', async () => {
@@ -102,13 +157,23 @@ describe('semilla', () => {
 
   it('los adjuntos de los datos son documentos de la misma solicitud', async () => {
     const solicitudes = await prisma.solicitud.findMany({
-      select: { id: true, datos: true, documentos: { select: { id: true } } },
+      select: {
+        id: true,
+        datos: true,
+        documentos: { select: { id: true } },
+        tipoTramite: { select: { esquemaCampos: true } },
+      },
     });
     for (const s of solicitudes) {
       const ids = new Set(s.documentos.map((d) => d.id));
       const datos = s.datos as Record<string, unknown>;
-      for (const valor of Object.values(datos)) {
-        if (typeof valor === 'number') expect(ids.has(valor)).toBe(true);
+      // Solo los campos de tipo archivo guardan ids de documentos; un "numero" es un dato.
+      const archivos = esquemaCamposSchema
+        .parse(s.tipoTramite.esquemaCampos)
+        .filter((c) => c.tipo === 'archivo');
+      for (const { clave } of archivos) {
+        const valor = datos[clave];
+        if (valor !== undefined) expect(ids.has(Number(valor)), `${s.id}.${clave}`).toBe(true);
       }
     }
   });

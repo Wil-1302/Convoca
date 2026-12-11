@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: help install env infra dev dev-api dev-web migrate seed agregador test logs down lint format typecheck e2e \
+.PHONY: help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
         prod-secretos prod-up prod-inicial prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check
 
 help: ## Muestra esta ayuda
@@ -38,6 +38,9 @@ migrate: ## Crea/aplica migraciones y regenera el cliente (NAME=descripcion, CRE
 
 seed: ## Carga datos semilla (idempotente)
 	cd apps/api && npx prisma db seed
+
+seed-demo: env seed ## Semilla base + un semestre de demo para los tableros (nunca en produccion)
+	cd apps/api && npx tsx --conditions=convoca-fuente --env-file=../../.env prisma/seed-demo.ts
 
 agregador: ## Importa convocatorias externas (ARGS="--fuente=devpost --dry-run")
 	npm run agregador -- $(ARGS)
