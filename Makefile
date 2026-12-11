@@ -66,7 +66,7 @@ e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada 
 
 capturas-rediseno: infra ## Capturas del rediseno a 375 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2...)
 	@test -n "$(R)" || (echo "Falta R, por ejemplo: make capturas-rediseno R=r1" && exit 1)
-	CAPTURAS_REDISENO=$(R) E2E_SEMILLA_DEMO=1 npm run e2e -- rediseno.spec.ts
+	CAPTURAS_REDISENO=$(R) npm run e2e -- rediseno.spec.ts
 
 rendimiento: infra ## Fluidez de navegacion y scroll con la CPU 4x mas lenta
 	RENDIMIENTO=1 npm run e2e -- rendimiento.spec.ts

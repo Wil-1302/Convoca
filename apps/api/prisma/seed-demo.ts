@@ -16,10 +16,14 @@
  * codigo) no se toca, porque sus aprobaciones son solo de insercion. Las fechas de las
  * solicitudes quedan las de la primera corrida: para refrescarlas, recrea la base.
  *
- * Se niega a correr en produccion: crea usuarios con contrasena conocida.
+ * Solo para tests y demos. Se niega a correr en produccion (crea usuarios con contrasena
+ * conocida) y en una base con el padron real cargado (correos @undac.edu.pe), para que nunca se
+ * mezclen alumnos inventados con reales. Tambien siembra al estudiante de prueba
+ * estudiante@convoca.test, que la semilla base ya no crea.
  */
 import { pathToFileURL } from 'node:url';
 import {
+  DOMINIO_INSTITUCIONAL,
   esquemaCamposSchema,
   semestreDe,
   type Campo,
@@ -45,6 +49,7 @@ import {
   adjuntarEjemplo,
   clienteMinio,
   prismaSemilla as prisma,
+  sembrarEstudianteDePrueba,
 } from './seed.js';
 
 if (process.env.NODE_ENV === 'production') {
@@ -859,8 +864,25 @@ async function registrarCodigo(tipoTramiteId: number, anio: number, codigo: stri
 
 // ---------------------------------------------------------------------------
 
+/** Una base con alumnos reales no recibe alumnos inventados. */
+async function exigirBaseSinPadronReal(): Promise<void> {
+  const real = `@${DOMINIO_INSTITUCIONAL}`;
+  const [padron, cuentas] = await Promise.all([
+    prisma.padronEstudiante.count({ where: { correo: { endsWith: real } } }),
+    prisma.usuario.count({ where: { email: { endsWith: real } } }),
+  ]);
+  if (padron + cuentas > 0) {
+    throw new Error(
+      `Esta base tiene el padron real cargado (${padron} en el padron, ${cuentas} cuentas ${real}): ` +
+        'la demo solo corre en bases de tests y demos, para no mezclar alumnos inventados con reales.',
+    );
+  }
+}
+
 async function main(): Promise<void> {
+  await exigirBaseSinPadronReal();
   console.log('Sembrando la demo...');
+  await sembrarEstudianteDePrueba();
   const ids = await sembrarPersonas();
   const eventos = await sembrarEventos();
   const demo = (email: string): number => {

@@ -28,12 +28,11 @@ const api = fileURLToPath(new URL('../apps/api', import.meta.url));
 const env = { ...process.env, DATABASE_URL: URL_BD_E2E };
 execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: api, env, stdio: 'pipe' });
 execFileSync('npx', ['prisma', 'db', 'seed'], { cwd: api, env, stdio: 'pipe' });
-// Con E2E_SEMILLA_DEMO=1 tambien el semestre de demo (capturas con tableros llenos).
-if (process.env.E2E_SEMILLA_DEMO === '1') {
-  execFileSync('npx', ['tsx', '--conditions=convoca-fuente', 'prisma/seed-demo.ts'], {
-    cwd: api,
-    env,
-    stdio: 'pipe',
-  });
-}
+// La base no trae estudiantes: el de prueba (estudiante@convoca.test) y el semestre de demo
+// son de seed-demo.ts, solo para tests y demos.
+execFileSync('npx', ['tsx', '--conditions=convoca-fuente', 'prisma/seed-demo.ts'], {
+  cwd: api,
+  env,
+  stdio: 'pipe',
+});
 console.log(`[e2e] base ${nombre} recreada, migrada y sembrada`);

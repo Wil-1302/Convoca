@@ -1,10 +1,14 @@
 /**
- * Semilla de desarrollo. Idempotente: se puede correr N veces y deja la base en
+ * Semilla base de desarrollo. Idempotente: se puede correr N veces y deja la base en
  * el mismo estado (upsert por codigo / email / claves unicas).
  *
  * Uso: make seed   (o: cd apps/api && npx prisma db seed)
  *
- * Necesita PostgreSQL y MinIO (los adjuntos de ejemplo de las solicitudes se suben ahi).
+ * Solo personal de prueba (tutor, docente, director, decano, promotor, secretaria y admin),
+ * el catalogo de tramites, cursos y eventos. Ningun estudiante: los estudiantes reales se
+ * registran solos desde el padron, y los inventados (estudiante@convoca.test y los de la
+ * demo) son de seed-demo.ts, que solo corre en bases de tests y demos.
+ *
  * Los tests importan sembrarTramites() sin correr la semilla entera.
  */
 import { createHash } from 'node:crypto';
@@ -65,21 +69,21 @@ interface DefinicionUsuario {
   telefono?: string;
 }
 
+/** Inventado; solo lo siembra seed-demo.ts (ver sembrarEstudianteDePrueba). */
+const ESTUDIANTE_DE_PRUEBA: DefinicionUsuario = {
+  rol: RolUsuario.ESTUDIANTE,
+  nombres: 'Luis Alberto',
+  apellidos: 'Quispe Huaman',
+  codigoAlumno: '2021100045',
+  ciclo: CICLO_ACTUAL,
+  telefono: '987654321',
+};
+
 const USUARIOS: DefinicionUsuario[] = [
-  {
-    rol: RolUsuario.ESTUDIANTE,
-    nombres: 'Luis Alberto',
-    apellidos: 'Quispe Huaman',
-    codigoAlumno: '2021100045',
-    ciclo: CICLO_ACTUAL,
-    telefono: '987654321',
-  },
   {
     rol: RolUsuario.PROMOTOR,
     nombres: 'Carmen Rosa',
     apellidos: 'Ticse Ramos',
-    codigoAlumno: '2020100112',
-    ciclo: 9,
     telefono: '987654322',
   },
   { rol: RolUsuario.DOCENTE, nombres: 'Jorge Luis', apellidos: 'Espinoza Rojas' },
@@ -100,11 +104,13 @@ const USUARIOS: DefinicionUsuario[] = [
 
 const emailDe = (rol: RolUsuario): string => `${rol.toLowerCase()}@convoca.test`;
 
-async function sembrarUsuarios(): Promise<Map<RolUsuario, number>> {
+async function sembrarUsuarios(
+  lista: DefinicionUsuario[] = USUARIOS,
+): Promise<Map<RolUsuario, number>> {
   const ids = new Map<RolUsuario, number>();
   const passwordHash = await hashPassword(PASSWORD_PRUEBAS);
 
-  for (const { rol, ...persona } of USUARIOS) {
+  for (const { rol, ...persona } of lista) {
     const email = persona.email ?? emailDe(rol);
     const datos = {
       nombres: persona.nombres,
@@ -134,12 +140,12 @@ async function sembrarUsuarios(): Promise<Map<RolUsuario, number>> {
     // El mapa por rol apunta al usuario principal de cada rol.
     if (!persona.email) ids.set(rol, usuario.id);
   }
-  console.log(`  usuarios: ${USUARIOS.length} (contrasena: ${PASSWORD_PRUEBAS})`);
+  console.log(`  usuarios: ${lista.length} (contrasena: ${PASSWORD_PRUEBAS})`);
   return ids;
 }
 
 // ---------------------------------------------------------------------------
-// 3. Cursos, horarios y matriculas del estudiante de prueba
+// 3. Cursos y horarios (las matriculas son del estudiante de prueba de seed-demo.ts)
 // ---------------------------------------------------------------------------
 
 /** Las columnas TIME guardan la hora tal cual (hora local de Lima, sin zona). */
@@ -193,8 +199,6 @@ const CURSOS: DefinicionCurso[] = [
 ];
 
 async function sembrarCursos(usuarios: Map<RolUsuario, number>): Promise<void> {
-  const estudianteId = idDe(usuarios, RolUsuario.ESTUDIANTE);
-
   for (const { horarios, docente, ...curso } of CURSOS) {
     const datos = {
       nombre: curso.nombre,
@@ -216,15 +220,24 @@ async function sembrarCursos(usuarios: Map<RolUsuario, number>): Promise<void> {
         update: { horaFin: hora(h.fin), aula: h.aula },
       });
     }
+  }
+  console.log(`  cursos ${PERIODO_ACTUAL}: ${CURSOS.length}`);
+}
 
-    const matricula = { usuarioId: estudianteId, cursoId: registro.id, periodo: PERIODO_ACTUAL };
+/** Matricula al estudiante en todos los cursos del periodo actual. */
+async function matricularEnTodo(estudianteId: number): Promise<void> {
+  const cursos = await prisma.curso.findMany({
+    where: { periodo: PERIODO_ACTUAL, codigo: { in: CURSOS.map((c) => c.codigo) } },
+    select: { id: true },
+  });
+  for (const { id } of cursos) {
+    const matricula = { usuarioId: estudianteId, cursoId: id, periodo: PERIODO_ACTUAL };
     await prisma.matricula.upsert({
       where: { usuarioId_cursoId_periodo: matricula },
       create: matricula,
       update: { estado: 'ACTIVA' },
     });
   }
-  console.log(`  cursos ${PERIODO_ACTUAL}: ${CURSOS.length}, estudiante matriculado en todos`);
 }
 
 // ---------------------------------------------------------------------------
@@ -565,13 +578,32 @@ function idDe(usuarios: Map<RolUsuario, number>, rol: RolUsuario): number {
   return id;
 }
 
+/**
+ * El estudiante inventado estudiante@convoca.test, matriculado en los cursos y con dos
+ * solicitudes enviadas. Solo para tests y demos: lo llama seed-demo.ts, nunca la base.
+ */
+export async function sembrarEstudianteDePrueba(): Promise<void> {
+  const [estudiante] = [...(await sembrarUsuarios([ESTUDIANTE_DE_PRUEBA]))];
+  if (!estudiante) throw new Error('No se sembro el estudiante de prueba');
+  const [, estudianteId] = estudiante;
+  await matricularEnTodo(estudianteId);
+  const usuarios = new Map<RolUsuario, number>([[RolUsuario.ESTUDIANTE, estudianteId]]);
+  for (const rol of [RolUsuario.TUTOR, RolUsuario.DOCENTE]) {
+    const { id } = await prisma.usuario.findUniqueOrThrow({
+      where: { email: emailDe(rol) },
+      select: { id: true },
+    });
+    usuarios.set(rol, id);
+  }
+  await sembrarSolicitudes(usuarios);
+}
+
 async function main(): Promise<void> {
   console.log('Sembrando base de datos...');
   await sembrarTramites();
   const usuarios = await sembrarUsuarios();
   await sembrarCursos(usuarios);
   await sembrarEventos(usuarios);
-  await sembrarSolicitudes(usuarios);
   await sembrarFuentes();
   await sembrarEventoImportado();
   console.log('Semilla completa.');
