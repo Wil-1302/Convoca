@@ -347,7 +347,11 @@ model Evento {
   costo             Decimal?        @db.Decimal(10, 2) // null o 0 = gratuito
   moneda            String          @default("PEN") @db.Char(3) // ISO 4217
   urlOficial        String?         @map("url_oficial")
-  aficheUrl         String?         @map("afiche_url")
+  aficheUrl         String?         @map("afiche_url") // imagen de la fuente (agregador)
+  // Portada subida en Convoca: clave del objeto en MinIO (portadas/<usuario>/<uuid>.<ext>).
+  // Si esta, manda sobre afiche_url.
+  portadaClave      String?         @map("portada_clave") @db.VarChar(200)
+  requisitos        String?         @db.Text // a quien va dirigido, que hay que llevar
   otorgaCertificado Boolean         @default(false) @map("otorga_certificado")
   premio            String?         @db.VarChar(300)
   requiereViaje     Boolean         @default(false) @map("requiere_viaje")

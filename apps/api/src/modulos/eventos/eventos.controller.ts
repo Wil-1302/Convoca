@@ -8,17 +8,24 @@ import type {
   ListarEventosQuery,
   RechazarEvento,
 } from './eventos.schema.js';
+import { nombreIcs } from '../../dominio/calendario.js';
 import {
+  calendarioDe,
   cancelarInscripcion,
   crearEvento,
   editarEvento,
   inscribirse,
+  leerPortada,
   listarEquipos,
   listarEventos,
   obtenerFicha,
   rechazarEvento,
+  subirPortada,
   verificarEvento,
 } from './eventos.service.js';
+
+/** "https://servidor[:puerto]" tal como lo pidio el cliente (detras de nginx, el suyo). */
+export const origenDe = (req: Request): string => `${req.protocol}://${req.host}`;
 
 /** params ya validados por idEventoParamsSchema. */
 const idDe = (req: Request): number => Number(req.params.id);
@@ -64,4 +71,24 @@ export async function deleteInscripcion(req: Request, res: Response): Promise<vo
 
 export async function getEquipos(req: Request, res: Response): Promise<void> {
   responder(res, await listarEquipos(idDe(req), req.usuario));
+}
+
+export async function postPortada(req: Request, res: Response): Promise<void> {
+  responder(res, await subirPortada(req.body, usuarioDe(req)), 201);
+}
+
+export async function getPortada(req: Request, res: Response): Promise<void> {
+  const { contenido, tipo } = await leerPortada(idDe(req), String(req.params.archivo));
+  res.setHeader('Content-Type', tipo);
+  // La URL cambia cuando cambia la portada: se puede guardar para siempre.
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  contenido.pipe(res);
+}
+
+export async function getCalendario(req: Request, res: Response): Promise<void> {
+  const { ics, titulo } = await calendarioDe(idDe(req), req.usuario, origenDe(req));
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${nombreIcs(titulo)}"`);
+  res.send(ics);
 }

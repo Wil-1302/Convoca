@@ -315,6 +315,8 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       urlOficial: 'https://example.org/hackaton-andina-2026',
       otorgaCertificado: true,
       premio: 'S/ 10 000 para el primer puesto y pasantia en empresa auspiciadora',
+      requisitos:
+        'Equipos de 3 a 5 estudiantes de pregrado.\nAl menos un integrante de ciclo VI o superior.\nLaptop propia y DNI vigente.',
       requiereViaje: true,
       estado: EstadoEvento.VERIFICADO,
       verificadoPorId: idDe(usuarios, RolUsuario.DIRECTOR),

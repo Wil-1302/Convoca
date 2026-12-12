@@ -1,8 +1,31 @@
+import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DOMINIOS_IMAGEN_EXTERNA } from '@convoca/compartido';
 import type { Prisma, RolUsuario } from '../../src/generated/prisma/client.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
+
+// MinIO en memoria (como en documentos.test.ts): portadas sin almacen de objetos real.
+const almacen = vi.hoisted(() => new Map<string, Buffer>());
+vi.mock('../../src/lib/clientes.js', () => ({
+  obtenerMinio: () => ({
+    putObject: (_bucket: string, clave: string, contenido: Buffer) => {
+      almacen.set(clave, contenido);
+      return Promise.resolve({ etag: 'x' });
+    },
+    statObject: (_bucket: string, clave: string) =>
+      almacen.has(clave) ? Promise.resolve({ size: 1 }) : Promise.reject(new Error('no existe')),
+    getObject: (_bucket: string, clave: string) => {
+      const contenido = almacen.get(clave);
+      return contenido
+        ? Promise.resolve(Readable.from([contenido]))
+        : Promise.reject(new Error(`no existe ${clave}`));
+    },
+  }),
+  cerrarClientes: () => Promise.resolve(),
+}));
 
 const app = appDePruebas();
 
@@ -361,6 +384,7 @@ describe('crear, ver, editar, verificar y rechazar', () => {
     await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante');
     await pedir('post', `/api/eventos/${id}/inscribirse`, 'estudiante2');
     await pedir('delete', `/api/eventos/${id}/inscribirse`, 'estudiante2'); // no cuenta
+    await pedir('post', `/api/eventos/${id}/inscribirse`, 'docente'); // personal: no cuenta
     await prisma.equipo.create({
       data: {
         eventoId: id,
@@ -376,7 +400,7 @@ describe('crear, ver, editar, verificar y rechazar', () => {
     expect(ficha.body.data).toMatchObject({
       id,
       etiquetas: ['mineria'],
-      inscritos: 1,
+      estudiantesInscritos: 1,
       equipos: 1,
       descripcion: 'Descripcion',
     });
@@ -744,5 +768,186 @@ describe('reglas de negocio', () => {
         }),
       ).toBe(0);
     });
+  });
+});
+
+// ===========================================================================
+// Portadas, calendario, vista previa al compartir e inscripcion abierta
+// ===========================================================================
+
+/** Una imagen WebP minima de verdad (1x1): RIFF....WEBPVP8L. */
+const WEBP = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+const subir = (persona: Persona, bytes: Buffer, tipo = 'image/webp') =>
+  request(app)
+    .post('/api/eventos/portadas')
+    .set('Authorization', tokens[persona])
+    .set('Content-Type', tipo)
+    .send(bytes);
+
+describe('portadas, calendario y vista previa', () => {
+  beforeAll(async () => {
+    await limpiarBase();
+    await prepararPersonas();
+  });
+
+  it('sube una portada, crea el evento con ella y la sirve por su URL con uuid', async () => {
+    const subida = await subir('promotor', WEBP);
+    expect(subida.status).toBe(201);
+    const clave = subida.body.data.clave as string;
+    expect(clave).toMatch(new RegExp(`^portadas/${personas.promotor.id}/[0-9a-f-]{36}\\.webp$`));
+
+    const res = await crearPorApi('promotor', { portadaClave: clave, requisitos: 'Laptop' });
+    expect(res.status).toBe(201);
+    const archivo = clave.split('/').at(-1);
+    expect(res.body.data).toMatchObject({
+      portada: { url: `/api/eventos/${res.body.data.id}/portada/${archivo}`, forma: 'ancha' },
+      requisitos: 'Laptop',
+    });
+
+    const imagen = await request(app).get(res.body.data.portada.url as string);
+    expect(imagen.status).toBe(200);
+    expect(imagen.headers['content-type']).toBe('image/webp');
+    expect(imagen.headers['cache-control']).toContain('immutable');
+    expect(Buffer.compare(imagen.body as Buffer, WEBP)).toBe(0);
+    // Por id y otro nombre, no: la URL no se adivina.
+    const otro = `/api/eventos/${res.body.data.id}/portada/00000000-0000-0000-0000-000000000000.webp`;
+    expect((await request(app).get(otro)).status).toBe(404);
+  });
+
+  it('la portada se reconoce por sus bytes y tiene tope de tamano', async () => {
+    // Dice ser PNG pero es WebP: vale lo que dicen los bytes.
+    const cambiada = await subir('estudiante', WEBP, 'image/png');
+    expect(cambiada.status).toBe(201);
+    expect(cambiada.body.data.clave).toMatch(/\.webp$/);
+    expect((await subir('estudiante', PNG, 'image/png')).body.data.clave).toMatch(/\.png$/);
+
+    const texto = await subir(
+      'estudiante',
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    );
+    expect(texto.status).toBe(415);
+    expect(texto.body.error.codigo).toBe('TIPO_NO_ADMITIDO');
+    const grande = await subir('estudiante', Buffer.concat([WEBP, Buffer.alloc(2 * 1024 * 1024)]));
+    expect(grande.status).toBe(413);
+    expect((await request(app).post('/api/eventos/portadas').send(WEBP)).status).toBe(401);
+  });
+
+  it('no se puede usar la portada de otro ni una que no existe', async () => {
+    const ajena = (await subir('docente', WEBP)).body.data.clave as string;
+    const res = await crearPorApi('estudiante', { portadaClave: ajena });
+    expect(res.status).toBe(400);
+    expect(res.body.error.codigo).toBe('PORTADA_INVALIDA');
+    const inventada = `portadas/${personas.estudiante.id}/11111111-1111-1111-1111-111111111111.webp`;
+    expect((await crearPorApi('estudiante', { portadaClave: inventada })).status).toBe(400);
+    expect((await crearPorApi('estudiante', { portadaClave: '../otro.webp' })).status).toBe(400);
+  });
+
+  it('un evento importado muestra la imagen de un dominio admitido como logo; otra, ninguna', async () => {
+    const admitida = `https://${DOMINIOS_IMAGEN_EXTERNA[0]}/photos/a/medium_square.png`;
+    const conLogo = await insertar({ titulo: 'Con logo', aficheUrl: admitida });
+    const ajena = await insertar({
+      titulo: 'Ajena',
+      aficheUrl: 'https://cualquiera.example/x.png',
+    });
+    expect((await pedir('get', `/api/eventos/${conLogo}`)).body.data.portada).toEqual({
+      url: admitida,
+      forma: 'logo',
+    });
+    expect((await pedir('get', `/api/eventos/${ajena}`)).body.data.portada).toBeNull();
+  });
+
+  it('cada dominio de imagenes admitido esta en la CSP de nginx', () => {
+    const entrypoint = readFileSync(
+      new URL('../../../../infra/nginx/entrypoint.sh', import.meta.url),
+      'utf8',
+    );
+    const imgSrc = /Content-Security-Policy[^\n]*img-src ([^;]+);/.exec(entrypoint)?.[1] ?? '';
+    for (const dominio of DOMINIOS_IMAGEN_EXTERNA) expect(imgSrc).toContain(`https://${dominio}`);
+  });
+
+  it('abiertas=true: solo con la inscripcion abierta', async () => {
+    const dia = 86_400_000;
+    const ahora = Date.now();
+    const futuro = (d: number) => new Date(ahora + d * dia);
+    await insertar({
+      titulo: 'Ventana cierra pronto',
+      inscripcionCierra: futuro(2),
+      fechaInicio: futuro(5),
+      fechaFin: futuro(6),
+    });
+    await insertar({
+      titulo: 'Ventana ya cerro',
+      inscripcionCierra: futuro(-1),
+      fechaInicio: futuro(5),
+      fechaFin: futuro(6),
+    });
+    await insertar({
+      titulo: 'Ventana sin cierre, no empieza',
+      fechaInicio: futuro(3),
+      fechaFin: futuro(4),
+    });
+    await insertar({
+      titulo: 'Ventana sin cierre, en curso',
+      fechaInicio: futuro(-1),
+      fechaFin: futuro(2),
+    });
+    const res = await pedir('get', '/api/eventos?abiertas=true&orden=inscripcionCierra&q=ventana');
+    expect((res.body.data.eventos as { titulo: string }[]).map((e) => e.titulo)).toEqual([
+      'Ventana cierra pronto',
+      'Ventana sin cierre, no empieza',
+    ]);
+  });
+
+  it('calendario .ics de un evento visible; 404 de uno pendiente sin sesion', async () => {
+    const id = await crearId('promotor', { titulo: 'Congreso, de; Sistemas' });
+    const res = await request(app)
+      .get(`/api/eventos/${id}/calendario.ics`)
+      .set('Host', 'convoca.test');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/calendar');
+    expect(res.headers['content-disposition']).toBe(
+      'attachment; filename="congreso-de-sistemas.ics"',
+    );
+    expect(res.text).toContain('SUMMARY:Congreso\\, de\\; Sistemas');
+    expect(res.text).toContain('DTSTART:20270310T130000Z');
+    expect(res.text).toContain(`URL:http://convoca.test/eventos/${id}`);
+    expect(res.text).toMatch(/\r\n$/);
+
+    const pendiente = await crearId('estudiante');
+    expect((await request(app).get(`/api/eventos/${pendiente}/calendario.ics`)).status).toBe(404);
+  });
+
+  it('vista previa para los bots: Open Graph con portada y cierre; nada de uno pendiente', async () => {
+    const clave = (await subir('promotor', WEBP)).body.data.clave as string;
+    const id = await crearId('promotor', { titulo: 'Hackatón <Andina>', portadaClave: clave });
+    const res = await request(app)
+      .get(`/api/compartir/eventos/${id}`)
+      .set('Host', 'convoca.test')
+      .set('X-Forwarded-Proto', 'https');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.text).toContain('<meta property="og:title" content="Hackatón &lt;Andina&gt;">');
+    expect(res.text).toMatch(
+      /og:description" content="Inscripciones hasta el [^"]+ · Hackatón · Auditorio, Cerro de Pasco, Peru"/,
+    );
+    expect(res.text).toContain(`content="https://convoca.test/api/eventos/${id}/portada/`);
+    expect(res.text).toContain('<meta property="og:image:width" content="1200">');
+    expect(res.text).toContain(
+      `<meta property="og:url" content="https://convoca.test/eventos/${id}">`,
+    );
+
+    const sinPortada = await crearId('promotor');
+    expect(
+      (await request(app).get(`/api/compartir/eventos/${sinPortada}`).set('Host', 'c.test')).text,
+    ).toContain('content="http://c.test/og-convoca.png"');
+    const pendiente = await crearId('estudiante', { titulo: 'Secreto' });
+    const oculto = await request(app).get(`/api/compartir/eventos/${pendiente}`);
+    expect(oculto.status).toBe(404);
+    expect(oculto.text).not.toContain('Secreto');
   });
 });

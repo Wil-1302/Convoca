@@ -49,6 +49,22 @@ export function tipoPorContenido(contenido: Uint8Array): TipoAdjunto | null {
   return null;
 }
 
+/**
+ * El tipo de imagen de una portada por sus bytes: PNG, JPG o WebP (RIFF....WEBP). null si
+ * no es ninguna de las tres.
+ */
+export function tipoDeImagen(
+  contenido: Uint8Array,
+): 'image/png' | 'image/jpeg' | 'image/webp' | null {
+  const primera = tipoPorContenido(contenido);
+  if (primera === 'image/png' || primera === 'image/jpeg') return primera;
+  const riff = [0x52, 0x49, 0x46, 0x46]; // RIFF
+  const webp = [0x57, 0x45, 0x42, 0x50]; // WEBP, despues de los 4 bytes del tamano
+  return contenido.length >= 12 && empiezaEn(contenido, riff, 0) && empiezaEn(contenido, webp, 8)
+    ? 'image/webp'
+    : null;
+}
+
 export const esTipoAdjunto = (tipo: string): tipo is TipoAdjunto =>
   (TIPOS_ADJUNTO as readonly string[]).includes(tipo);
 

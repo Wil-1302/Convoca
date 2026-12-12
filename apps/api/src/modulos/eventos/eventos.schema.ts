@@ -13,6 +13,7 @@ import {
  * valida sus formularios con los mismos). Aqui queda lo que solo usa la API.
  */
 export {
+  PORTADA,
   ROLES_CREAN_VERIFICADO,
   ROLES_VERIFICADORES,
   crearEventoSchema,
@@ -31,6 +32,11 @@ export type { EquipoDeEvento };
 
 export const idEventoParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
+});
+
+/** GET /:id/portada/:archivo, con el archivo como lo devuelve portadaDe(). */
+export const portadaParamsSchema = idEventoParamsSchema.extend({
+  archivo: z.string().regex(/^[0-9a-f-]{36}\.(webp|jpg|png)$/),
 });
 
 /** Contenido del cursor opaco (base64url de este JSON). */

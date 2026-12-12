@@ -6,6 +6,7 @@ import { aprobacionesRouter } from './modulos/aprobaciones/aprobaciones.routes.j
 import { authRouter } from './modulos/auth/auth.routes.js';
 import { avisosRouter } from './modulos/avisos/avisos.routes.js';
 import { clasesRouter } from './modulos/clases/clases.routes.js';
+import { compartirRouter } from './modulos/compartir/compartir.routes.js';
 import { cuentasRouter } from './modulos/cuentas/cuentas.routes.js';
 import { documentosRouter } from './modulos/documentos/documentos.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
@@ -68,6 +69,7 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/auth', authRouter);
   app.use('/api/auth', cuentasRouter);
   app.use('/api/eventos', eventosRouter);
+  app.use('/api/compartir', compartirRouter);
   app.use('/api/tipos-tramite', tiposTramiteRouter);
   app.use('/api/solicitudes', clasesRouter);
   app.use('/api/solicitudes', documentosRouter);

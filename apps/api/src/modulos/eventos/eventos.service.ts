@@ -1,10 +1,21 @@
+import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
 import {
   ACCION_CAMBIO_LOGISTICA,
+  PORTADA,
   avisoCambioLogistica,
   camposLogisticaCambiados,
+  imagenExternaAdmitida,
+  type PortadaEvento,
+  type PortadaSubida,
 } from '@convoca/compartido';
+import { env } from '../../config/env.js';
+import { icsDeEvento } from '../../dominio/calendario.js';
+import { tipoDeImagen } from '../../dominio/archivos.js';
+import { fechaLima } from '../../dominio/tiempo-lima.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
+import { obtenerMinio } from '../../lib/clientes.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
@@ -74,6 +85,7 @@ const selectResumen = {
   otorgaCertificado: true,
   requiereViaje: true,
   aficheUrl: true,
+  portadaClave: true,
   estado: true,
   fuente: { select: { nombre: true } },
   etiquetas: { select: { etiqueta: { select: { nombre: true } } } },
@@ -81,9 +93,40 @@ const selectResumen = {
 
 type FilaResumen = Prisma.EventoGetPayload<{ select: typeof selectResumen }>;
 
-function aResumen({ costo, etiquetas, fuente, ...fila }: FilaResumen): EventoResumen {
+/** Ultimo tramo de la clave: "<uuid>.<ext>". */
+const archivoDe = (clave: string): string => clave.slice(clave.lastIndexOf('/') + 1);
+
+/**
+ * La imagen que muestra la web: la portada subida (su URL lleva el uuid, asi que no se adivina
+ * por el id del evento y se puede guardar en cache para siempre); si no, la imagen de la
+ * fuente, solo de un dominio admitido; si no, null y la web dibuja la portada generada.
+ */
+export function portadaDe(evento: {
+  id: number;
+  portadaClave: string | null;
+  aficheUrl: string | null;
+}): PortadaEvento | null {
+  if (evento.portadaClave) {
+    return {
+      url: `/api/eventos/${evento.id}/portada/${archivoDe(evento.portadaClave)}`,
+      forma: 'ancha',
+    };
+  }
+  const externa = imagenExternaAdmitida(evento.aficheUrl);
+  return externa ? { url: externa, forma: 'logo' } : null;
+}
+
+function aResumen({
+  costo,
+  etiquetas,
+  fuente,
+  aficheUrl,
+  portadaClave,
+  ...fila
+}: FilaResumen): EventoResumen {
   return {
     ...fila,
+    portada: portadaDe({ id: fila.id, portadaClave, aficheUrl }),
     fuente: fuente?.nombre ?? null,
     costo: costo?.toFixed(2) ?? null,
     etiquetas: etiquetas.map((e) => e.etiqueta.nombre).sort(),
@@ -161,6 +204,15 @@ function filtros(q: ListarEventosQuery, usuario: Usuario): Prisma.EventoWhereInp
   if (q.otorgaCertificado !== undefined) {
     condiciones.push({ otorgaCertificado: q.otorgaCertificado });
   }
+  if (q.abiertas) {
+    const ahora = new Date();
+    condiciones.push({
+      OR: [
+        { inscripcionCierra: { gt: ahora } },
+        { inscripcionCierra: null, fechaInicio: { gt: ahora } },
+      ],
+    });
+  }
   if (q.desde) condiciones.push({ fechaFin: { gte: q.desde } });
   if (q.hasta) condiciones.push({ fechaInicio: { lte: q.hasta } });
   if (q.q) {
@@ -215,6 +267,15 @@ export async function listarPorVerificar(): Promise<EventoResumen[]> {
   return filas.map(aResumen);
 }
 
+/** Roles vigentes hoy (dia de Lima). */
+function vigenteHoy(): Prisma.RolAsignadoWhereInput {
+  const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
+  return {
+    vigenteDesde: { lte: hoy },
+    OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: hoy } }],
+  };
+}
+
 export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaEvento> {
   const evento = await prisma.evento.findUnique({
     where: { id },
@@ -224,6 +285,7 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
       pais: true,
       urlOficial: true,
       premio: true,
+      requisitos: true,
       creadoPorId: true,
       verificadoPorId: true,
       motivoRechazo: true,
@@ -236,7 +298,13 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
       },
       _count: {
         select: {
-          inscripciones: { where: { estado: { not: 'CANCELADA' } } },
+          // Solo estudiantes de la escuela: el personal tambien puede inscribirse.
+          inscripciones: {
+            where: {
+              estado: { not: 'CANCELADA' },
+              usuario: { roles: { some: { rol: 'ESTUDIANTE', ...vigenteHoy() } } },
+            },
+          },
           equipos: true,
         },
       },
@@ -261,6 +329,7 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     pais,
     urlOficial,
     premio,
+    requisitos,
     creadoPorId,
     verificadoPorId,
     motivoRechazo,
@@ -275,12 +344,13 @@ export async function obtenerFicha(id: number, usuario: Usuario): Promise<FichaE
     pais,
     urlOficial,
     premio,
+    requisitos,
     creadoPorId,
     verificadoPorId,
     motivoRechazo,
     creadoEn,
     actualizadoEn,
-    inscritos: _count.inscripciones,
+    estudiantesInscritos: _count.inscripciones,
     equipos: _count.equipos,
     inscrito: inscripciones.length > 0,
     tramites,
@@ -314,6 +384,130 @@ export async function listarEquipos(id: number, usuario: Usuario): Promise<Equip
 }
 
 // ---------------------------------------------------------------------------
+// Portadas y calendario
+// ---------------------------------------------------------------------------
+
+const EXTENSION_PORTADA = {
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+} as const;
+
+/**
+ * Guarda una portada (ya recortada y reducida por el navegador) y devuelve su clave, que se
+ * manda al crear o editar el evento. El tipo se decide por los bytes, no por la cabecera.
+ * Una portada que nunca se usa queda en MinIO: la limpiara el barrido de huerfanos.
+ */
+export async function subirPortada(
+  contenido: unknown,
+  usuario: UsuarioAutenticado,
+): Promise<PortadaSubida> {
+  if (!Buffer.isBuffer(contenido) || contenido.length === 0) {
+    throw new AppError(400, 'ARCHIVO_VACIO', 'La imagen esta vacia');
+  }
+  if (contenido.length > PORTADA.maximoBytes) {
+    throw new AppError(413, 'ARCHIVO_DEMASIADO_GRANDE', 'La portada pasa de 2 MB');
+  }
+  const tipo = tipoDeImagen(contenido);
+  if (!tipo) {
+    throw new AppError(
+      415,
+      'TIPO_NO_ADMITIDO',
+      'La portada tiene que ser una imagen JPG, PNG o WebP',
+    );
+  }
+  const clave = `portadas/${usuario.id}/${randomUUID()}.${EXTENSION_PORTADA[tipo]}`;
+  await obtenerMinio().putObject(env.MINIO_BUCKET, clave, contenido, contenido.length, {
+    'Content-Type': tipo,
+  });
+  return { clave };
+}
+
+/**
+ * Una portada nueva solo puede ser una que subio quien crea o edita (su id va en la clave) y
+ * tiene que existir. Mantener la que el evento ya tiene siempre vale.
+ */
+async function exigirPortadaPropia(
+  clave: string,
+  usuario: UsuarioAutenticado,
+  actual: string | null,
+): Promise<void> {
+  if (clave === actual) return;
+  if (!clave.startsWith(`portadas/${usuario.id}/`)) {
+    throw new AppError(400, 'PORTADA_INVALIDA', 'Esa portada no es tuya: vuelve a subirla');
+  }
+  try {
+    await obtenerMinio().statObject(env.MINIO_BUCKET, clave);
+  } catch {
+    throw new AppError(400, 'PORTADA_INVALIDA', 'No encontramos esa portada: vuelve a subirla');
+  }
+}
+
+/**
+ * La portada subida de un evento. Publica: la URL lleva el uuid de la portada vigente (no se
+ * adivina por el id) y por eso tambien la ven los bots de vista previa. 404 si no coincide.
+ */
+export async function leerPortada(
+  id: number,
+  archivo: string,
+): Promise<{ contenido: Readable; tipo: string }> {
+  const evento = await prisma.evento.findUnique({ where: { id }, select: { portadaClave: true } });
+  if (!evento?.portadaClave || archivoDe(evento.portadaClave) !== archivo) {
+    throw AppError.noEncontrado('Portada no encontrada');
+  }
+  const extension = archivo.slice(archivo.lastIndexOf('.') + 1);
+  const tipo =
+    Object.entries(EXTENSION_PORTADA).find(([, ext]) => ext === extension)?.[0] ?? 'image/webp';
+  return { contenido: await obtenerMinio().getObject(env.MINIO_BUCKET, evento.portadaClave), tipo };
+}
+
+/** El lugar en una linea: "En linea", o sede, ciudad y pais. */
+export function lugarDe(evento: {
+  modalidad: string;
+  sede: string | null;
+  ciudad: string | null;
+  pais: string;
+}): string | null {
+  if (evento.modalidad === 'VIRTUAL') return 'En línea';
+  return [evento.sede, evento.ciudad, evento.pais].filter(Boolean).join(', ') || null;
+}
+
+/** El evento como .ics. `origen` es "https://servidor" (para el enlace a la ficha). */
+export async function calendarioDe(
+  id: number,
+  usuario: Usuario,
+  origen: string,
+): Promise<{ ics: string; titulo: string }> {
+  const evento = await prisma.evento.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      titulo: true,
+      descripcion: true,
+      fechaInicio: true,
+      fechaFin: true,
+      inscripcionCierra: true,
+      modalidad: true,
+      sede: true,
+      ciudad: true,
+      pais: true,
+      estado: true,
+      creadoPorId: true,
+    },
+  });
+  if (!evento || !puedeVer(evento, usuario)) throw AppError.noEncontrado('Evento no encontrado');
+  const ics = icsDeEvento(
+    {
+      ...evento,
+      lugar: lugarDe(evento),
+      url: `${origen}/eventos/${evento.id}`,
+    },
+    new Date(),
+  );
+  return { ics, titulo: evento.titulo };
+}
+
+// ---------------------------------------------------------------------------
 // Escritura
 // ---------------------------------------------------------------------------
 
@@ -340,6 +534,7 @@ export async function crearEvento(
     ? { estado: 'VERIFICADO' as const, verificadoPorId: usuario.id }
     : { estado: 'PENDIENTE' as const, verificadoPorId: null };
   const { etiquetas = [], ...campos } = datos;
+  if (campos.portadaClave) await exigirPortadaPropia(campos.portadaClave, usuario, null);
 
   const { id } = await transaccion(async (tx) => {
     const etiquetaIds = await asegurarEtiquetas(tx, etiquetas);
@@ -380,6 +575,9 @@ export async function editarEvento(
     }
 
     const { etiquetas, ...campos } = cambios;
+    if (campos.portadaClave) {
+      await exigirPortadaPropia(campos.portadaClave, usuario, actual.portadaClave);
+    }
 
     // El PATCH es parcial: las reglas de fechas se revisan sobre el resultado final.
     fechasEventoSchema.parse({
