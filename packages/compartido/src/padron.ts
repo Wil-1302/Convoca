@@ -241,6 +241,18 @@ export function clasificarFilas(
     if (!esCorreoInstitucional(f.correo) || !/^[a-z0-9._-]+@/.test(f.correo)) {
       return { ...base, clase: 'OTRO_DOMINIO', motivo: `No es @${DOMINIO_INSTITUCIONAL}` };
     }
+    // Primero el padron: la misma persona ya cargada es EXISTENTE aunque otra fila del archivo
+    // traiga su correo (esa otra es la que choca).
+    const existente = padron.get(f.correo);
+    if (existente) {
+      return mismaPersona(existente, f)
+        ? { ...base, clase: 'EXISTENTE', motivo: null }
+        : {
+            ...base,
+            clase: 'CORREO_REPETIDO',
+            motivo: `Ese correo ya es de ${nombreCorto(existente)} en el padrón`,
+          };
+    }
     const otras = (porCorreo.get(f.correo) ?? []).filter((j) => j !== i);
     if (otras.length > 0) {
       const ejemplos = otras
@@ -251,16 +263,6 @@ export function clasificarFilas(
         })
         .join('; ');
       return { ...base, clase: 'CORREO_REPETIDO', motivo: `También en ${ejemplos}` };
-    }
-    const existente = padron.get(f.correo);
-    if (existente) {
-      return mismaPersona(existente, f)
-        ? { ...base, clase: 'EXISTENTE', motivo: null }
-        : {
-            ...base,
-            clase: 'CORREO_REPETIDO',
-            motivo: `Ese correo ya es de ${nombreCorto(existente)} en el padrón`,
-          };
     }
     return { ...base, clase: 'NUEVA' };
   });

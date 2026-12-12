@@ -157,9 +157,12 @@ const CAMPOS: Record<string, Campo> = {
   correo: 'correo',
   anodeingreso: 'anioIngreso',
   anoingreso: 'anioIngreso',
+  aniodeingreso: 'anioIngreso',
+  anioingreso: 'anioIngreso',
 };
 
-function filasDeTabla(tabla: string[][], nombre: string): FilaPadron[] {
+/** `numeros`: el numero real de cada fila de la tabla (Excel se salta las filas vacias). */
+function filasDeTabla(tabla: string[][], nombre: string, numeros?: number[]): FilaPadron[] {
   const [cabecera = [], ...resto] = tabla;
   const indices = new Map<Campo, number>();
   cabecera.forEach((titulo, i) => {
@@ -185,7 +188,7 @@ function filasDeTabla(tabla: string[][], nombre: string): FilaPadron[] {
     if (filas.length >= LIMITES_PADRON.filasPorArchivo) throw demasiadasFilas(nombre);
     const anio = celda(fila, 'anioIngreso');
     filas.push({
-      origen: `${nombre} · fila ${i + 2}`,
+      origen: `${nombre} · fila ${numeros?.[i + 1] ?? i + 2}`,
       apellidoPaterno: celda(fila, 'apellidoPaterno'),
       apellidoMaterno: celda(fila, 'apellidoMaterno') || null,
       nombres: celda(fila, 'nombres'),
@@ -219,14 +222,16 @@ async function leerExcel(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
   if (!hoja) throw archivoInvalido(`${nombre} no tiene hojas.`);
   if (hoja.rowCount > LIMITES_PADRON.filasPorArchivo + 1) throw demasiadasFilas(nombre);
   const tabla: string[][] = [];
-  hoja.eachRow({ includeEmpty: false }, (fila) => {
+  const numeros: number[] = [];
+  hoja.eachRow({ includeEmpty: false }, (fila, numero) => {
+    numeros.push(numero);
     const valores: string[] = [];
     for (let c = 1; c <= Math.min(fila.cellCount, 20); c += 1) {
       valores.push(textoDeCelda(fila.getCell(c).value));
     }
     tabla.push(valores);
   });
-  return filasDeTabla(tabla, nombre);
+  return filasDeTabla(tabla, nombre, numeros);
 }
 
 /** CSV con coma o punto y coma (Excel en español usa ;), comillas dobles y BOM opcional. */
