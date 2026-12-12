@@ -112,6 +112,36 @@ contrasena_incorrecta_401() {
     -d "{\"email\":\"$DIRECTOR_EMAIL\",\"password\":\"incorrecta-123\"}" \
     "$URL/api/auth/login")" == 401 ]]
 }
+# Vista previa al compartir: el DIRECTOR publica un evento (nace VERIFICADO) y se pide su
+# ficha como el bot de WhatsApp y como una persona.
+BOT_WHATSAPP='WhatsApp/2.24.25.78 A'
+EVENTO_ID=""
+publicar_evento() {
+  local cuerpo='{"titulo":"Hackaton de prueba prod-check","tipo":"HACKATON","descripcion":"-","organizador":"EFPISC","modalidad":"VIRTUAL","fechaInicio":"2030-03-10T13:00:00Z","fechaFin":"2030-03-11T23:00:00Z","inscripcionCierra":"2030-03-01T04:59:59Z"}'
+  EVENTO_ID="$(pedir -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "$cuerpo" "$URL/api/eventos" | sed -n 's/^{"data":{"id":\([0-9]*\),.*/\1/p')"
+  [[ -n "$EVENTO_ID" ]]
+}
+vista_previa_bot() {
+  local html
+  html="$(pedir -A "$BOT_WHATSAPP" "$URL/eventos/$EVENTO_ID")"
+  contiene "$html" '<meta property="og:title" content="Hackaton de prueba prod-check">' &&
+    contiene "$html" 'og:description" content="Inscripciones hasta el ' &&
+    contiene "$html" "og:image\" content=\"$URL/og-convoca.png\"" &&
+    contiene "$html" "og:url\" content=\"$URL/eventos/$EVENTO_ID\"" &&
+    ! contiene "$html" 'id="root"'
+}
+persona_recibe_app() {
+  local h
+  h="$(curl -sk -D - -o /dev/null -A 'Mozilla/5.0 (Linux; Android 14) Chrome/131' "$URL/eventos/$EVENTO_ID")"
+  contiene "$(pedir -A 'Mozilla/5.0 (Linux; Android 14) Chrome/131' "$URL/eventos/$EVENTO_ID")" 'id="root"' &&
+    grep -qi '^vary: User-Agent' <<<"$h"
+}
+imagen_generica() { [[ "$(http_estado "$URL/og-convoca.png")" == 200 ]]; }
+calendario_ics() {
+  contiene "$(pedir "$URL/api/eventos/$EVENTO_ID/calendario.ics")" 'BEGIN:VEVENT'
+}
+
 salud_ok() {
   [[ "$(http_estado "$URL/api/salud")" == 200 ]] && contiene "$(pedir "$URL/api/salud")" '"estado":"ok"'
 }
@@ -170,6 +200,11 @@ comprobar "HTTP redirige a HTTPS" redirige_https
 comprobar "cabeceras de seguridad (CSP, nosniff) y sin version de nginx" cabeceras_seguras
 comprobar "el DIRECTOR inicial entra y /yo dice DIRECTOR" entra_director
 comprobar "el ADMIN inicial entra y /yo dice ADMIN" entra_admin
+comprobar "el DIRECTOR publica un evento" publicar_evento
+comprobar "el bot de WhatsApp recibe Open Graph de /eventos/:id (titulo, cierre, imagen)" vista_previa_bot
+comprobar "una persona recibe la app en /eventos/:id (con Vary: User-Agent)" persona_recibe_app
+comprobar "la imagen generica de vista previa existe" imagen_generica
+comprobar "el evento se descarga como .ics" calendario_ics
 comprobar "una contrasena incorrecta da 401" contrasena_incorrecta_401
 comprobar "la carga inicial es idempotente (no crea otro DIRECTOR ni otro ADMIN)" inicial_idempotente
 comprobar "la API rechaza sin token: GET /api/solicitudes/mias da 401" \

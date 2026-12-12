@@ -74,14 +74,16 @@ huella() {
 
 elegir_certificado
 
-# Cabeceras de seguridad. HSTS solo con un certificado de verdad: con el autofirmado
+# Cabeceras de seguridad. La CSP admite como imagenes las de los eventos importados: cada dominio
+# de DOMINIOS_IMAGEN_EXTERNA (@convoca/compartido) tiene que estar aqui (un test lo comprueba).
+# HSTS solo con un certificado de verdad: con el autofirmado
 # obligaria a los navegadores a rechazar el sitio si algun dia cambia.
 {
   echo 'add_header X-Content-Type-Options "nosniff" always;'
   echo 'add_header X-Frame-Options "DENY" always;'
   echo 'add_header Referrer-Policy "strict-origin-when-cross-origin" always;'
   echo 'add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;'
-  echo "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'\" always;"
+  echo "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://d112y698adiu2z.cloudfront.net; font-src 'self' data:; connect-src 'self'; object-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'\" always;"
   if [ "$TLS_MODO" = letsencrypt ]; then
     echo 'add_header Strict-Transport-Security "max-age=31536000" always;'
   fi
