@@ -83,7 +83,7 @@ prod-secretos: ## Produccion: crea .env.produccion con secretos nuevos (no sobre
 prod-up: ## Produccion: respalda si hay algo corriendo, construye y levanta (desplegar.sh)
 	infra/scripts/desplegar.sh
 
-prod-inicial: ## Produccion: carga los tramites y crea el primer DIRECTOR (pide la contrasena)
+prod-inicial: ## Produccion: carga los tramites y crea el primer DIRECTOR y el primer ADMIN (pide las contrasenas)
 	$(PROD) run --rm herramientas npm run --silent db:inicial
 
 prod-respaldo: ## Produccion: respaldo de Postgres y MinIO en RESPALDO_DIR

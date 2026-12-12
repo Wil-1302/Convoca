@@ -22,6 +22,8 @@ HTTPS="${PRODCHECK_HTTPS:-18443}"
 URL="https://localhost:$HTTPS"
 DIRECTOR_EMAIL=director.prodcheck@example.org
 DIRECTOR_PASSWORD="$(openssl rand -hex 12)"
+ADMIN_EMAIL=admin.prodcheck@example.org
+ADMIN_PASSWORD="$(openssl rand -hex 12)"
 
 fallas=0
 bien() { printf '  \033[32mOK\033[0m    %s\n' "$*"; }
@@ -55,9 +57,16 @@ sed -i \
   -e "s/^HTTP_PUERTO=.*/HTTP_PUERTO=$HTTP/" \
   -e "s/^HTTPS_PUERTO=.*/HTTPS_PUERTO=$HTTPS/" \
   -e "s/^AGREGADOR_CONTACTO=.*/AGREGADOR_CONTACTO=prodcheck@example.org/" \
+  -e "s/^SMTP_HOST=.*/SMTP_HOST=smtp.prodcheck.invalid/" \
+  -e "s/^SMTP_USER=.*/SMTP_USER=prodcheck@example.org/" \
+  -e "s/^SMTP_PASSWORD=.*/SMTP_PASSWORD=$(openssl rand -hex 12)/" \
+  -e "s/^SMTP_REMITENTE=.*/SMTP_REMITENTE=Convoca <prodcheck@example.org>/" \
   -e "s/^DIRECTOR_EMAIL=.*/DIRECTOR_EMAIL=$DIRECTOR_EMAIL/" \
   -e "s/^DIRECTOR_NOMBRES=.*/DIRECTOR_NOMBRES=Directora/" \
   -e "s/^DIRECTOR_APELLIDOS=.*/DIRECTOR_APELLIDOS=De Prueba/" \
+  -e "s/^ADMIN_EMAIL=.*/ADMIN_EMAIL=$ADMIN_EMAIL/" \
+  -e "s/^ADMIN_NOMBRES=.*/ADMIN_NOMBRES=Admin/" \
+  -e "s/^ADMIN_APELLIDOS=.*/ADMIN_APELLIDOS=De Prueba/" \
   -e "s#^RESPALDO_DIR=.*#RESPALDO_DIR=$TRABAJO/respaldos#" \
   -e "s/^CONVOCA_VERSION=.*/CONVOCA_VERSION=prodcheck/" \
   "$CONVOCA_ENV"
@@ -139,8 +148,8 @@ inalcanzable() { # servicio puerto: sin puertos en el host y sin respuesta en su
   [[ -n "$ip" ]] && sin_puertos_publicados "$1" && ! abierto "$ip" "$2"
 }
 
-paso "Carga inicial (catalogo y primer DIRECTOR)"
-printf '%s\n' "$DIRECTOR_PASSWORD" | dc run --rm -T herramientas npm run --silent db:inicial
+paso "Carga inicial (catalogo, primer DIRECTOR y primer ADMIN)"
+printf '%s\n' "$DIRECTOR_PASSWORD" "$ADMIN_PASSWORD" | dc run --rm -T herramientas npm run --silent db:inicial
 
 paso "Comprobaciones"
 ASSET="$(pedir "$URL/" | sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' | head -1)"
