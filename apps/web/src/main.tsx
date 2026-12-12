@@ -10,6 +10,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ErrorApi } from './api/cliente';
 import { Aplicacion } from './Aplicacion';
 import { SesionProveedor } from './session/Sesion';
+import { vigilarLatidos } from './utils/latidos';
 
 const clienteConsultas = new QueryClient({
   defaultOptions: {
@@ -25,6 +26,7 @@ const clienteConsultas = new QueryClient({
 
 const raiz = document.getElementById('root');
 if (!raiz) throw new Error('No se encontro el elemento #root');
+vigilarLatidos(raiz);
 
 createRoot(raiz).render(
   <StrictMode>

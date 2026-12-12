@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { entrar } from './apoyo';
+import { CONTRASENA } from './entorno';
 
 /**
  * Fluidez con la CPU ralentizada 4x (Chrome DevTools, Emulation.setCPUThrottlingRate):
- * navegar entre pantallas y hacer scroll en el Inicio y la galeria. Mide la duracion de cada
+ * navegar entre pantallas y hacer scroll en el Inicio, en la cartelera con 60 eventos mas y
+ * en la galeria. Mide la duracion de cada
  * cuadro con requestAnimationFrame. Solo corre con RENDIMIENTO=1 (los tiempos dependen de la
  * maquina): `make rendimiento`.
  */
@@ -57,8 +59,40 @@ async function desplazar(pagina: Page) {
   }
 }
 
+const TIPOS = ['HACKATON', 'CONGRESO', 'CONCURSO', 'TALLER', 'FERIA', 'BECA', 'OTRO'] as const;
+const MODALIDADES = ['PRESENCIAL', 'VIRTUAL', 'HIBRIDO'] as const;
+
+/** 60 eventos del director (nacen verificados), con cierres repartidos en las proximas semanas. */
+async function sembrarCartelera(pagina: Page, cantidad: number): Promise<void> {
+  const login = await pagina.request.post('/api/auth/login', {
+    data: { email: 'director@convoca.test', password: CONTRASENA },
+  });
+  const { data } = (await login.json()) as { data: { accessToken: string } };
+  const dia = 86_400_000;
+  for (let i = 0; i < cantidad; i++) {
+    const inicio = Date.now() + (3 + i) * dia;
+    const respuesta = await pagina.request.post('/api/eventos', {
+      headers: { Authorization: `Bearer ${data.accessToken}` },
+      data: {
+        titulo: `Evento de carga ${String(i + 1).padStart(2, '0')}`,
+        tipo: TIPOS[i % TIPOS.length],
+        modalidad: MODALIDADES[i % MODALIDADES.length],
+        organizador: 'Prueba de rendimiento',
+        descripcion: 'Evento inventado para medir la cartelera con muchos eventos.',
+        sede: i % 3 === 1 ? null : 'Auditorio',
+        ciudad: i % 3 === 1 ? null : 'Cerro de Pasco',
+        fechaInicio: new Date(inicio).toISOString(),
+        fechaFin: new Date(inicio + dia / 2).toISOString(),
+        inscripcionCierra: new Date(Date.now() + (1 + (i % 9)) * dia).toISOString(),
+      },
+    });
+    expect(respuesta.status()).toBe(201);
+  }
+}
+
 test('fluidez con la CPU 4x mas lenta', async ({ page }) => {
   await entrar(page, 'director');
+  await sembrarCartelera(page, 60);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
@@ -72,6 +106,10 @@ test('fluidez con la CPU 4x mas lenta', async ({ page }) => {
       await page.waitForTimeout(700);
     }
   });
+
+  await menu.filter({ hasText: 'Cartelera' }).click();
+  await expect(page.getByRole('link', { name: /Evento de carga/ }).first()).toBeVisible();
+  resultados['scroll en la cartelera (60 eventos mas)'] = await medir(page, () => desplazar(page));
 
   await page.goto('/ui');
   await page.waitForTimeout(500);

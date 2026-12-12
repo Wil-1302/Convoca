@@ -173,6 +173,12 @@
 .latido::after {
   box-shadow: 0 0 0 2px currentColor;
 }
+/* Fuera de la pantalla no late (utils/latidos.ts pone data-fuera). */
+.latido-vivo[data-fuera]::after,
+.latido[data-fuera]::after {
+  animation: none;
+  opacity: 0;
+}
 @keyframes onda {
   0% {
     transform: scale(1);
