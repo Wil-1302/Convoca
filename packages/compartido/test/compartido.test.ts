@@ -6,6 +6,7 @@ import {
   construirEsquemaDatos,
   esquemaCamposSchema,
   type Campo,
+  imagenExternaAdmitida,
 } from '../src/index.js';
 
 describe('normalizarEtiqueta', () => {
@@ -154,5 +155,27 @@ describe('esquemaCamposSchema', () => {
     expect(
       esquemaCamposSchema.safeParse([{ ...texto, tipo: 'seleccion', opciones: [] }]).success,
     ).toBe(false);
+  });
+});
+
+describe('imagenExternaAdmitida', () => {
+  const cdn = 'https://d112y698adiu2z.cloudfront.net/photos/a/medium_square.png';
+  it('admite https de un dominio de la lista', () => {
+    expect(imagenExternaAdmitida(cdn)).toBe(cdn);
+    expect(imagenExternaAdmitida('https://D112Y698ADIU2Z.cloudfront.net/x.png')).not.toBeNull();
+  });
+  it('rechaza http, otro dominio, usuario en la URL, subdominio parecido y puerto', () => {
+    for (const url of [
+      'http://d112y698adiu2z.cloudfront.net/x.png',
+      'https://otro.example/x.png',
+      'https://d112y698adiu2z.cloudfront.net@malo.example/x.png',
+      'https://d112y698adiu2z.cloudfront.net.malo.example/x.png',
+      'https://d112y698adiu2z.cloudfront.net:8443/x.png',
+      'javascript:alert(1)',
+      '',
+      null,
+    ]) {
+      expect(imagenExternaAdmitida(url), String(url)).toBeNull();
+    }
   });
 });

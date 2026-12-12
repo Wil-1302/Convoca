@@ -62,18 +62,14 @@ export interface PortadaEvento {
   forma: 'ancha' | 'logo';
 }
 
-/** Solo https y de un dominio admitido; si no, null (se usa la portada generada). */
+/**
+ * Solo https y de un dominio admitido; si no, null (se usa la portada generada). Sin `URL`:
+ * este paquete es codigo puro, sin tipos del navegador ni de Node.
+ */
 export function imagenExternaAdmitida(url: string | null): string | null {
   if (!url) return null;
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' &&
-      (DOMINIOS_IMAGEN_EXTERNA as readonly string[]).includes(u.hostname)
-      ? url
-      : null;
-  } catch {
-    return null;
-  }
+  const host = /^https:\/\/([^/?#:@\s]+)(?:[/?#]|$)/i.exec(url)?.[1]?.toLowerCase();
+  return host && (DOMINIOS_IMAGEN_EXTERNA as readonly string[]).includes(host) ? url : null;
 }
 
 // ---------------------------------------------------------------------------
