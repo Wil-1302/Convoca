@@ -150,22 +150,26 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     await ventana.getByLabel('Nombres').fill('Marta');
     await ventana.getByLabel('Apellidos').fill('Yauri Poma');
     await ventana.getByLabel('Rol').selectOption('DOCENTE');
-    await ventana.getByRole('button', { name: /Crear/ }).click();
-    await expect(admin.getByRole('status')).toContainText('nueva.docente@convoca.test');
+    await ventana.getByRole('button', { name: 'Crear y enviar el correo' }).click();
+    await expect(admin.getByRole('status')).toContainText(
+      'Enviamos a nueva.docente@convoca.test un código',
+    );
     const nueva = admin.getByRole('listitem').filter({ hasText: 'nueva.docente@convoca.test' });
     await nueva.getByLabel(/Agregar un rol/).selectOption('TUTOR');
     await expect(nueva.getByRole('button', { name: 'Quitar el rol Tutor' })).toBeVisible();
     await sacar(admin, 'usuarios-01-lista');
   });
 
-  await test.step('4. la docente elige su contraseña con "Olvidé mi contraseña"', async () => {
+  await test.step('4. la docente elige su contraseña con el código de bienvenida', async () => {
+    // El correo llego al crear la cuenta: no pide otro (lo anularia), sigue con el que tiene.
+    const bienvenida = codigoPara('nueva.docente@convoca.test');
     const docente = await nuevaPagina(browser);
     await docente.goto('/entrar');
     await docente.getByRole('link', { name: 'Olvidé mi contraseña' }).click();
     await docente.getByLabel('Correo institucional').fill('nueva.docente@convoca.test');
-    await docente.getByRole('button', { name: 'Enviarme un código' }).click();
-    await expect(docente.getByText(/Te enviamos un código de 6 dígitos/)).toBeVisible();
-    await docente.getByLabel('Código').fill(codigoPara('nueva.docente@convoca.test'));
+    await docente.getByRole('button', { name: 'Ya tengo un código' }).click();
+    await expect(docente.getByText(/Escribe el código de 6 dígitos que te llegó/)).toBeVisible();
+    await docente.getByLabel('Código').fill(bienvenida);
     await docente.getByLabel('Contraseña nueva').fill('clave-de-la-docente');
     await docente.getByLabel('Repite la contraseña').fill('clave-de-la-docente');
     await docente.getByRole('button', { name: 'Guardar la contraseña' }).click();

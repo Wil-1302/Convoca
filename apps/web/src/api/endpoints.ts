@@ -41,6 +41,7 @@ import type {
   RolUsuario,
   UsuarioAdmin,
   AlcanceUsuarios,
+  PersonalCreado,
 } from '@convoca/compartido';
 import { api, apiArchivo, json } from './cliente';
 
@@ -136,7 +137,7 @@ export interface FiltrosUsuarios {
 export const administracion = {
   usuarios: (filtros: FiltrosUsuarios) =>
     api<UsuarioAdmin[]>(`/usuarios/admin${consulta({ ...filtros })}`),
-  crear: (datos: CrearPersonal) => api<UsuarioAdmin>('/usuarios', json('POST', datos)),
+  crear: (datos: CrearPersonal) => api<PersonalCreado>('/usuarios', json('POST', datos)),
   editar: (id: number, cambio: EditarUsuario) =>
     api<UsuarioAdmin>(`/usuarios/${id}`, json('PATCH', cambio)),
 };

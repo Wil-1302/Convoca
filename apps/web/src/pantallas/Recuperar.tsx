@@ -10,12 +10,17 @@ import { PasoCorreo, PasoNuevaClave } from './cuentas/PasosCuenta';
 
 const PASOS = ['Tu correo', 'Contraseña nueva'] as const;
 
-type Etapa = { paso: 0 } | { paso: 1; correo: string; enviado: CodigoEnviado } | { paso: 2 };
+type Etapa =
+  | { paso: 0 }
+  // enviado null: «Ya tengo un código» (el de bienvenida de una cuenta de personal).
+  | { paso: 1; correo: string; enviado: CodigoEnviado | null }
+  | { paso: 2 };
 
 /**
  * /recuperar ("Olvidé mi contraseña"), para cualquier cuenta: el codigo llega al correo y con
  * el se elige una contrasena nueva. Las sesiones abiertas se cierran. La respuesta al pedir
- * el codigo es la misma tenga o no cuenta ese correo.
+ * el codigo es la misma tenga o no cuenta ese correo. Tambien es donde el personal elige su
+ * primera contrasena con el codigo del correo de bienvenida («Ya tengo un código»).
  */
 export function Recuperar() {
   const [etapa, setEtapa] = useState<Etapa>({ paso: 0 });
@@ -42,6 +47,9 @@ export function Recuperar() {
           onEnviar={async (correo) => {
             const enviado = await cuentas.codigoRecuperacion(correo);
             setEtapa({ paso: 1, correo, enviado });
+          }}
+          onTengoCodigo={(correo) => {
+            setEtapa({ paso: 1, correo, enviado: null });
           }}
         />
       )}

@@ -11,8 +11,10 @@ import type {
   EditarUsuario,
   ListarUsuariosQuery,
   PersonaBuscada,
+  PersonalCreado,
   UsuarioAdmin,
 } from './usuarios.schema.js';
+import { enviarBienvenida } from '../cuentas/cuentas.service.js';
 
 /**
  * Busqueda de personas para los formularios de tramite. Devuelve solo lo que el formulario
@@ -131,7 +133,7 @@ export async function listarUsuariosAdmin({
  * con una contrasena aleatoria que nadie conoce, y la persona elige la suya con «Olvidé mi
  * contraseña» (le llega un codigo a su correo).
  */
-export async function crearPersonal(datos: CrearPersonal): Promise<UsuarioAdmin> {
+export async function crearPersonal(datos: CrearPersonal): Promise<PersonalCreado> {
   const hoy = hoyLima();
   const delPadron = await prisma.padronEstudiante.findUnique({
     where: { correo: datos.email },
@@ -142,25 +144,33 @@ export async function crearPersonal(datos: CrearPersonal): Promise<UsuarioAdmin>
       'Ese correo es de un estudiante del padrón: crea su cuenta él mismo desde «Crear cuenta».',
     );
   }
+  let usuario;
   try {
-    const usuario = await prisma.usuario.create({
+    usuario = await prisma.usuario.create({
       data: {
         email: datos.email,
         nombres: datos.nombres,
         apellidos: datos.apellidos,
+        // Inservible a proposito: la persona elige la suya con el codigo de bienvenida.
         passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
         activo: true,
         roles: { create: { rol: datos.rol, vigenteDesde: hoy } },
       },
       select: camposAdmin(hoy),
     });
-    return aUsuarioAdmin(usuario);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       throw AppError.conflicto('Ya hay una cuenta con ese correo');
     }
     throw error;
   }
+  // Despues de crearla (fuera de una transaccion: el correo no se deshace).
+  const bienvenidaEnviada = await enviarBienvenida({
+    email: usuario.email,
+    nombres: usuario.nombres,
+    rol: datos.rol,
+  });
+  return { ...aUsuarioAdmin(usuario), bienvenidaEnviada };
 }
 
 /**

@@ -26,6 +26,7 @@ export {
   listarUsuariosSchema,
   type CrearPersonal,
   type EditarUsuario,
+  type PersonalCreado,
   type UsuarioAdmin,
 } from '@convoca/compartido';
 

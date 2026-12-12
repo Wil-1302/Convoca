@@ -1,18 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  CODIGO_CORREO,
   ROLES_DE_PERSONAL,
+  ROL_DE_PERSONA,
   crearPersonalSchema,
   type CrearPersonal,
   type EditarUsuario,
   type UsuarioAdmin,
 } from '@convoca/compartido';
-import { GraduationCap, Power, PowerOff, UserPlus, UserX } from 'lucide-react';
+import { GraduationCap, Power, PowerOff, Send, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { Boton } from '../../ui/Boton';
 import { Campo, EntradaTexto, Selector } from '../../ui/Campos';
-import { NOMBRES_ROL } from '../../ui/catalogos';
 import { ChipRol } from '../../ui/ChipsCuenta';
 import { TONOS_CHIP, clasesChip } from '../../ui/clases';
 import { cx } from '../../ui/cx';
@@ -98,7 +99,7 @@ export function FilaUsuario({
             <option value="">Agregar un rol…</option>
             {faltan.map((r) => (
               <option key={r} value={r}>
-                {NOMBRES_ROL[r]}
+                {ROL_DE_PERSONA[r]}
               </option>
             ))}
           </Selector>
@@ -189,23 +190,24 @@ export function FormularioPersonal({
           <Selector id={id} aria-describedby={describedBy} {...register('rol')}>
             {ROLES_DE_PERSONAL.map((r) => (
               <option key={r} value={r}>
-                {NOMBRES_ROL[r]}
+                {ROL_DE_PERSONA[r]}
               </option>
             ))}
           </Selector>
         )}
       </Campo>
       <p className="text-[13px] text-texto-2">
-        No le pones contraseña: la elige la persona con «Olvidé mi contraseña» en la pantalla de
-        entrada.
+        No le pones contraseña: al crear la cuenta le enviamos un correo de bienvenida con un código
+        para que elija la suya. Vale {CODIGO_CORREO.horasBienvenida} horas; si vence, pide otro con
+        «Olvidé mi contraseña».
       </p>
       <ErrorEnLinea error={error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Boton variante="fantasma" onClick={onCancelar}>
           Cancelar
         </Boton>
-        <Boton type="submit" variante="principal" icono={UserPlus} disabled={isSubmitting}>
-          {isSubmitting ? 'Creando…' : 'Crear la cuenta'}
+        <Boton type="submit" variante="principal" icono={Send} disabled={isSubmitting}>
+          {isSubmitting ? 'Creando…' : 'Crear y enviar el correo'}
         </Boton>
       </div>
     </form>

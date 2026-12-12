@@ -15,12 +15,22 @@ import {
 
 // Los correos no salen: se guardan aqui y de ahi se lee el codigo, como lo haria el estudiante.
 const buzon = vi.hoisted(() => [] as Correo[]);
-vi.mock('../../src/lib/correo.js', () => ({
-  enviarCorreo: (correo: Correo) => {
-    buzon.push(correo);
-    return Promise.resolve();
-  },
-}));
+// Con `caido` el servidor de correo "falla", como enviarCorreo con SMTP caido.
+const smtp = vi.hoisted(() => ({ caido: false }));
+vi.mock('../../src/lib/correo.js', async () => {
+  const { AppError } = await import('../../src/lib/app-error.js');
+  return {
+    enviarCorreo: (correo: Correo) => {
+      if (smtp.caido) {
+        return Promise.reject(
+          new AppError(503, 'CORREO_NO_ENVIADO', 'No pudimos enviar el correo.'),
+        );
+      }
+      buzon.push(correo);
+      return Promise.resolve();
+    },
+  };
+});
 
 const app = appDePruebas();
 const CLAVE = 'una-clave-muy-larga';
@@ -351,6 +361,73 @@ describe('administracion de cuentas de personal', () => {
         )
       ).status,
     ).toBe(403);
+  });
+
+  it('al crearla le envia la bienvenida con un codigo de 24 h para elegir su contrasena', async () => {
+    const res = await crear({
+      email: 'bienvenida@convoca.test',
+      nombres: 'Marta',
+      apellidos: 'Salas',
+      rol: 'TUTOR',
+    });
+    expect(res.status).toBe(201);
+    expect((res.body as { data: { bienvenidaEnviada: boolean } }).data.bienvenidaEnviada).toBe(
+      true,
+    );
+    const correo = buzon.filter((c) => c.para === 'bienvenida@convoca.test').at(-1);
+    expect(correo?.asunto).toBe('Tu cuenta en Convoca: elige tu contraseña');
+    expect(correo?.texto).toContain('Hola, Marta:');
+    expect(correo?.texto).toContain('como Tutor');
+    expect(correo?.texto).toContain('«Ya tengo un código»');
+    expect(correo?.texto).toContain('Vence en 24 horas');
+
+    const fila = await prisma.codigoVerificacion.findFirstOrThrow({
+      where: { correo: 'bienvenida@convoca.test', usadoEn: null },
+    });
+    expect(fila.proposito).toBe('RECUPERACION');
+    const horas = (fila.expiraEn.getTime() - fila.creadoEn.getTime()) / 3_600_000;
+    expect(horas).toBeCloseTo(24, 1);
+
+    // Sin contrasena hasta que use el codigo: con el, elige la suya y entra.
+    expect((await login('bienvenida@convoca.test', CLAVE)).status).toBe(401);
+    const cambio = await request(app)
+      .post('/api/auth/recuperacion')
+      .send({
+        correo: 'bienvenida@convoca.test',
+        codigo: ultimoCodigo('bienvenida@convoca.test'),
+        password: CLAVE,
+      });
+    expect(cambio.status).toBe(200);
+    expect((await login('bienvenida@convoca.test', CLAVE)).status).toBe(200);
+  });
+
+  it('si el correo de bienvenida no sale, la cuenta queda creada y lo dice', async () => {
+    smtp.caido = true;
+    try {
+      const res = await crear({
+        email: 'sin-correo@convoca.test',
+        nombres: 'Ana',
+        apellidos: 'Paz',
+        rol: 'DOCENTE',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        data: { email: 'sin-correo@convoca.test', bienvenidaEnviada: false },
+      });
+    } finally {
+      smtp.caido = false;
+    }
+    expect(await prisma.usuario.count({ where: { email: 'sin-correo@convoca.test' } })).toBe(1);
+    // Puede pedir el codigo desde «Olvidé mi contraseña» (pasado el minuto de espera).
+    await envejecerCodigos('sin-correo@convoca.test');
+    expect(
+      (
+        await request(app)
+          .post('/api/auth/recuperacion/codigo')
+          .send({ correo: 'sin-correo@convoca.test' })
+      ).status,
+    ).toBe(200);
+    expect(ultimoCodigo('sin-correo@convoca.test')).toMatch(/^\d{6}$/);
   });
 
   it('agrega y quita roles, desactiva y reactiva; el admin no se quita a si mismo', async () => {

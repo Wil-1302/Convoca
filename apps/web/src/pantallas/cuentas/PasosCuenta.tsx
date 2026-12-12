@@ -36,10 +36,13 @@ export function PasoCorreo({
   ayuda,
   boton,
   onEnviar,
+  onTengoCodigo,
 }: {
   ayuda: string;
   boton: string;
   onEnviar: (correo: string) => Promise<void>;
+  /** «Ya tengo un código»: sigue sin pedir otro (el que llego antes dejaria de valer). */
+  onTengoCodigo?: (correo: string) => void;
 }) {
   const [error, setError] = useState<unknown>(null);
   const {
@@ -83,6 +86,21 @@ export function PasoCorreo({
       <Boton type="submit" variante="principal" icono={Mail} ancho disabled={isSubmitting}>
         {isSubmitting ? 'Enviando…' : boton}
       </Boton>
+      {onTengoCodigo && (
+        <Boton
+          variante="secundario"
+          icono={KeyRound}
+          ancho
+          disabled={isSubmitting}
+          onClick={(e) => {
+            void handleSubmit(({ correo }) => {
+              onTengoCodigo(correo);
+            })(e);
+          }}
+        >
+          Ya tengo un código
+        </Boton>
+      )}
     </form>
   );
 }
@@ -110,7 +128,11 @@ const codigoSchema = z
   .trim()
   .regex(/^\d{6}$/, 'El código tiene 6 dígitos');
 
-/** "Te enviamos un codigo a ...", el reenvio con su espera y el enlace para cambiar de correo. */
+/**
+ * "Te enviamos un codigo a ...", el reenvio con su espera y el enlace para cambiar de correo.
+ * Sin `enviado`, el codigo llego por otro lado (el correo de bienvenida): se puede pedir otro
+ * al momento.
+ */
 function AvisoCodigo({
   correo,
   enviado,
@@ -118,21 +140,35 @@ function AvisoCodigo({
   onCambiarCorreo,
 }: {
   correo: string;
-  enviado: CodigoEnviado;
+  enviado: CodigoEnviado | null;
   onReenviar: () => Promise<void>;
   onCambiarCorreo: () => void;
 }) {
-  const espera = useSegundosHasta(enviado.reenviarDesde);
+  const espera = useSegundosHasta(enviado?.reenviarDesde ?? '1970-01-01T00:00:00Z');
   const [error, setError] = useState<unknown>(null);
   const [reenviando, setReenviando] = useState(false);
   return (
     <div className="flex flex-col gap-2 rounded-control border border-borde bg-superficie p-3 text-[14px]">
-      <p>
-        Te enviamos un código de {CODIGO_CORREO.digitos} dígitos a{' '}
-        <span className="font-cifra break-all">{correo}</span>. Vence en{' '}
-        {CODIGO_CORREO.minutosVigencia} minutos.
-      </p>
-      <p className="text-texto-2">Si no lo ves, revisa la carpeta de spam.</p>
+      {enviado ? (
+        <>
+          <p>
+            Te enviamos un código de {CODIGO_CORREO.digitos} dígitos a{' '}
+            <span className="font-cifra break-all">{correo}</span>. Vence en{' '}
+            {CODIGO_CORREO.minutosVigencia} minutos.
+          </p>
+          <p className="text-texto-2">Si no lo ves, revisa la carpeta de spam.</p>
+        </>
+      ) : (
+        <>
+          <p>
+            Escribe el código de {CODIGO_CORREO.digitos} dígitos que te llegó a{' '}
+            <span className="font-cifra break-all">{correo}</span>.
+          </p>
+          <p className="text-texto-2">
+            Si ya venció o no lo encuentras, pide uno nuevo: el anterior deja de valer.
+          </p>
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
         <Boton
           variante="fantasma"
@@ -154,8 +190,10 @@ function AvisoCodigo({
             <>
               Reenviar en <span className="font-cifra tabular-nums">{espera}</span> s
             </>
-          ) : (
+          ) : enviado ? (
             'Reenviar el código'
+          ) : (
+            'Enviarme uno nuevo'
           )}
         </Boton>
         <Boton variante="fantasma" onClick={onCambiarCorreo}>
@@ -406,7 +444,8 @@ export function PasoNuevaClave({
   onCambiarCorreo,
 }: {
   correo: string;
-  enviado: CodigoEnviado;
+  /** null: llego por el correo de bienvenida, no se pidio aqui. */
+  enviado: CodigoEnviado | null;
   onCambiar: (codigo: string, password: string) => Promise<void>;
   onReenviar: () => Promise<void>;
   onCambiarCorreo: () => void;

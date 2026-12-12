@@ -362,6 +362,33 @@ export function Cuentas() {
             />
           </div>
         </Muestra>
+        <Muestra
+          nombre="PasoCorreo + «Ya tengo un código»"
+          nota="En /recuperar: el personal sigue con el código de su correo de bienvenida."
+        >
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <PasoCorreo
+              ayuda="El correo con el que entras a Convoca."
+              boton="Enviarme un código"
+              onEnviar={espera}
+              onTengoCodigo={nada}
+            />
+          </div>
+        </Muestra>
+        <Muestra
+          nombre="PasoNuevaClave sin envío"
+          nota="El código llegó en la bienvenida: se puede pedir otro al momento."
+        >
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <PasoNuevaClave
+              correo="nueva.docente@convoca.test"
+              enviado={null}
+              onCambiar={espera}
+              onReenviar={espera}
+              onCambiarCorreo={nada}
+            />
+          </div>
+        </Muestra>
         <Muestra nombre="FormularioEstudiante" nota="Agregar a mano; el correo sale de la regla.">
           <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
             <FormularioEstudiante onGuardar={espera} onCancelar={nada} />

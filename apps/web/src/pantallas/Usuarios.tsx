@@ -1,13 +1,18 @@
-import { ALCANCES_USUARIOS, RolUsuario as Roles } from '@convoca/compartido';
+import {
+  ALCANCES_USUARIOS,
+  CODIGO_CORREO,
+  ROL_DE_PERSONA,
+  RolUsuario as Roles,
+} from '@convoca/compartido';
 import { Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCrearPersonal, useEditarUsuario, useUsuariosAdmin } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
 import { Boton } from '../ui/Boton';
 import { EntradaTexto, Selector } from '../ui/Campos';
-import { NOMBRES_ROL } from '../ui/catalogos';
 import { Dialogo } from '../ui/Dialogo';
 import { Encabezado } from '../ui/Encabezado';
+import { cx } from '../ui/cx';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
 import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { Vacio } from '../ui/Vacio';
@@ -43,7 +48,8 @@ export function Usuarios() {
   const crear = useCrearPersonal();
   const editar = useEditarUsuario();
   const [creando, setCreando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // Lo que paso al crear la ultima cuenta; en «observado» si el correo no salio.
+  const [aviso, setAviso] = useState<{ texto: string; bien: boolean } | null>(null);
 
   if (!esAdmin) {
     return (
@@ -74,9 +80,14 @@ export function Usuarios() {
       {aviso && (
         <p
           role="status"
-          className="mb-4 rounded-control border border-aprobado/40 bg-aprobado/10 p-3 text-[14px]"
+          className={cx(
+            'mb-4 rounded-control border p-3 text-[14px]',
+            aviso.bien
+              ? 'border-aprobado/40 bg-aprobado/10'
+              : 'border-observado/40 bg-observado/10',
+          )}
         >
-          {aviso}
+          {aviso.texto}
         </p>
       )}
       <div role="search" className="mb-4 grid gap-2 sm:grid-cols-[1fr_12rem]">
@@ -109,7 +120,7 @@ export function Usuarios() {
           <optgroup label="Por rol">
             {Object.values(Roles).map((r) => (
               <option key={r} value={r}>
-                {NOMBRES_ROL[r]}
+                {ROL_DE_PERSONA[r]}
               </option>
             ))}
           </optgroup>
@@ -162,7 +173,17 @@ export function Usuarios() {
           onCrear={async (datos) => {
             const nueva = await crear.mutateAsync(datos);
             setCreando(false);
-            setAviso(`Cuenta creada para ${nueva.email}.`);
+            setAviso(
+              nueva.bienvenidaEnviada
+                ? {
+                    bien: true,
+                    texto: `Cuenta creada. Enviamos a ${nueva.email} un código para elegir su contraseña; vale ${CODIGO_CORREO.horasBienvenida} horas.`,
+                  }
+                : {
+                    bien: false,
+                    texto: `Cuenta creada para ${nueva.email}, pero no pudimos enviarle el correo de bienvenida. Dile que entre con «Olvidé mi contraseña».`,
+                  },
+            );
           }}
         />
       </Dialogo>

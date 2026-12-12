@@ -12,7 +12,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { NOMBRES_ROL } from './catalogos';
+import { ROL_DE_PERSONA } from '@convoca/compartido';
 import { TONOS_CHIP, clasesChip, type Tono } from './clases';
 import { cx } from './cx';
 
@@ -78,13 +78,13 @@ export function ChipRol({
         !onQuitar && 'pr-2',
       )}
     >
-      {NOMBRES_ROL[rol]}
+      {ROL_DE_PERSONA[rol]}
       {onQuitar && (
         <button
           type="button"
           onClick={onQuitar}
           disabled={desactivado}
-          aria-label={`Quitar el rol ${NOMBRES_ROL[rol]}`}
+          aria-label={`Quitar el rol ${ROL_DE_PERSONA[rol]}`}
           className="-my-2 inline-flex size-11 items-center justify-center rounded-chip text-texto-2 hover:text-texto disabled:text-texto-3"
         >
           <X aria-hidden className="size-3.5" />

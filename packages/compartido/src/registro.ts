@@ -13,6 +13,8 @@ export const CODIGO_CORREO = {
   enviosPorHora: 5,
   /** Espera minima entre dos envios. */
   segundosEntreEnvios: 60,
+  /** El codigo del correo de bienvenida al personal: no lo pidio, puede leerlo mas tarde. */
+  horasBienvenida: 24,
 } as const;
 
 export const MINIMO_CONTRASENA = 10;
@@ -132,6 +134,19 @@ export const editarUsuarioSchema = z
   );
 export type EditarUsuario = z.infer<typeof editarUsuarioSchema>;
 
+/** Como se nombra a una persona por su rol ("Docente", "Secretaría"): chips, listas y el
+ * correo de bienvenida. Distinto de NOMBRES_ROL, que nombra el paso de una cadena. */
+export const ROL_DE_PERSONA: Record<RolUsuario, string> = {
+  ESTUDIANTE: 'Estudiante',
+  DOCENTE: 'Docente',
+  TUTOR: 'Tutor',
+  SECRETARIA: 'Secretaría',
+  DIRECTOR: 'Director',
+  DECANO: 'Decano',
+  PROMOTOR: 'Promotor',
+  ADMIN: 'Administrador',
+};
+
 /** De quien: personal (por defecto: alguien con un rol vigente que no es ESTUDIANTE, o sin
  * roles), estudiantes o todas las cuentas. Con `rol`, manda el rol. */
 export const ALCANCES_USUARIOS = ['personal', 'estudiantes', 'todos'] as const;
@@ -153,4 +168,10 @@ export interface UsuarioAdmin {
   roles: RolUsuario[];
   /** Esta en el padron (su rol ESTUDIANTE viene de ahi, no de esta pantalla). */
   enPadron: boolean;
+}
+
+/** Respuesta al crear una cuenta de personal: la cuenta queda creada aunque el correo de
+ * bienvenida no salga (entonces la persona usa «Olvidé mi contraseña»). */
+export interface PersonalCreado extends UsuarioAdmin {
+  bienvenidaEnviada: boolean;
 }
