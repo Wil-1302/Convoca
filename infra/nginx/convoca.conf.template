@@ -89,7 +89,9 @@ server {
         add_header Cache-Control "no-cache" always;
         # La misma URL da otro HTML a un bot: que ninguna cache intermedia los mezcle.
         add_header Vary "User-Agent" always;
-        try_files $uri /index.html;
+        # index.html desde este mismo bloque (try_files saltaria a "location /" y perderia
+        # estas cabeceras).
+        rewrite ^ /index.html break;
     }
 
     # Archivos con hash en el nombre: se pueden guardar para siempre.
