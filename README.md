@@ -29,13 +29,16 @@ Consola de MinIO: http://localhost:9001 (credenciales `MINIO_ROOT_*` del `.env`)
 
 ## Probar la v1
 
-Con `make dev` corriendo (y `make seed` hecho; o `make seed-demo` para tener ademas un semestre
-con 120 estudiantes y 40 tramites que llenan los tableros), entra en http://localhost:5173 con
-cualquiera de estas cuentas; la contraseña de todas es `Convoca2026!`:
+Con `make dev` corriendo y `make seed-demo` hecho (la semilla base mas un semestre inventado con
+120 estudiantes y 40 tramites que llenan los tableros), entra en http://localhost:5173 con
+cualquiera de estas cuentas; la contraseña de todas es `Convoca2026!`. Con solo `make seed` no
+hay ningun estudiante: se registran en `/registro` desde el padron (`/admin/padron`, como
+`admin@`), y en desarrollo el codigo de 6 digitos sale en la consola de la API
+(`CORREO_MODO=consola`).
 
 | Cuenta                                                                                         | Rol                                                                    |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `estudiante@convoca.test`                                                                      | Estudiante: cartelera, eventos y tramites                              |
+| `estudiante@convoca.test`                                                                      | Estudiante (solo con `make seed-demo`): cartelera, eventos y tramites  |
 | `tutor@convoca.test`                                                                           | Tutora: firma el primer paso cuando la eliges como docente responsable |
 | `director@convoca.test`                                                                        | Direccion: firma el ultimo paso y verifica eventos                     |
 | `docente@convoca.test`, `decano@convoca.test`, `secretaria@convoca.test`, `admin@convoca.test` | Otros roles                                                            |

@@ -11,19 +11,23 @@ contraseña `Convoca2026!` (solo desarrollo). Para ver los tableros con vida: `m
 
 ## Pantallas
 
-| Ruta              | Quien              | Que hace                                                                                                               |
-| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `/entrar`         | todos              | Inicio de sesion; vuelve a la pagina pedida (`?volver=`)                                                               |
-| `/`               | todos              | Inicio: el tablero (centro de mando) de su rol; ver "Inicio por rol"                                                   |
-| `/cartelera`      | todos              | Cartelera de eventos verificados e importados: busqueda, modalidad, tema y fecha (filtros en la URL)                   |
-| `/eventos/:id`    | todos              | Ficha; "Inscribirme" / cancelar y, para estudiantes, "Hacer un trámite" (los tramites que aplican a su tipo de evento) |
-| `/eventos/nuevo`  | todos              | Publicar un evento; el de un estudiante queda PENDIENTE hasta que direccion lo verifica                                |
-| `/tramites`       | todos              | Mis tramites con su estado y en que paso van                                                                           |
-| `/tramites/nuevo` | todos              | Elegir el tipo; crea el borrador (o retoma el del mismo tipo y evento) y abre `/tramites/:id`                          |
-| `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                           |
-| `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                       |
-| `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas)        |
-| `/ui`             | sin sesion         | Galeria: tokens, capas con su contraste, movimiento y cada componente en cada estado                                   |
+| Ruta              | Quien              | Que hace                                                                                                                                           |
+| ----------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/entrar`         | todos              | Inicio de sesion; vuelve a la pagina pedida (`?volver=`)                                                                                           |
+| `/registro`       | sin sesion         | Crear cuenta de estudiante: correo del padron → codigo de 6 digitos → contraseña, ciclo, celular, intereses y tecnologias                          |
+| `/recuperar`      | sin sesion         | «Olvidé mi contraseña» para cualquier cuenta; «Ya tengo un código» para el codigo del correo de bienvenida del personal                            |
+| `/admin/padron`   | ADMIN, DIRECTOR    | Padron: contadores por año, busqueda, filtro por estado; ADMIN importa (PDF, Excel, CSV con vista previa), agrega, edita y quita; DIRECTOR solo ve |
+| `/admin/usuarios` | ADMIN              | Cuentas: personal por defecto (estudiantes o todas a pedido), crear personal, agregar o quitar roles, activar y desactivar                         |
+| `/`               | todos              | Inicio: el tablero (centro de mando) de su rol; ver "Inicio por rol"                                                                               |
+| `/cartelera`      | todos              | Cartelera de eventos verificados e importados: busqueda, modalidad, tema y fecha (filtros en la URL)                                               |
+| `/eventos/:id`    | todos              | Ficha; "Inscribirme" / cancelar y, para estudiantes, "Hacer un trámite" (los tramites que aplican a su tipo de evento)                             |
+| `/eventos/nuevo`  | todos              | Publicar un evento; el de un estudiante queda PENDIENTE hasta que direccion lo verifica                                                            |
+| `/tramites`       | todos              | Mis tramites con su estado y en que paso van                                                                                                       |
+| `/tramites/nuevo` | todos              | Elegir el tipo; crea el borrador (o retoma el del mismo tipo y evento) y abre `/tramites/:id`                                                      |
+| `/tramites/:id`   | quien la pide o va | Borrador u observada: formulario; si no, respuestas. Linea con cada firma y clases afectadas                                                       |
+| `/bandeja`        | firmantes          | Lo que espera mi firma; DIRECTOR tiene ademas la pestaña "Eventos por verificar"                                                                   |
+| `/bandeja/:id`    | firmantes          | Resumen, adjuntos, clases afectadas y aprobar / observar / rechazar (comentario obligatorio en las dos ultimas)                                    |
+| `/ui`             | sin sesion         | Galeria: tokens, capas con su contraste, movimiento y cada componente en cada estado                                                               |
 
 La campana de la barra muestra los avisos (se refrescan cada minuto; la bandeja tambien).
 
@@ -111,6 +115,13 @@ Otras corridas, fuera de `make e2e`:
 - `make rendimiento`: navegacion y scroll con la CPU 4x mas lenta; falla si el percentil 95 de
   la duracion de cuadro pasa de 34 ms.
 
+`e2e/padron.spec.ts`: el admin importa un padron inventado (un PDF armado en la prueba y un
+CSV), corrige un correo repetido y confirma; una estudiante de ese padron crea su cuenta con
+el codigo y entra; el admin crea una docente y ella elige su contraseña con el codigo de
+bienvenida. Los correos no salen: la API los anota en un buzon (`CORREO_BUZON`) que la prueba
+lee.
+
 `e2e/galeria.spec.ts` ademas comprueba que cada componente exportado por `ui/`, `ui/mando/`,
-`layout/` y `pantallas/inicio/` aparezca en la galeria, y que la tabla de contraste no tenga
+`layout/`, `pantallas/inicio/`, `pantallas/cuentas/`, `pantallas/padron/` y
+`pantallas/usuarios/` aparezca en la galeria, y que la tabla de contraste no tenga
 fallas.

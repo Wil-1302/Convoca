@@ -126,6 +126,22 @@ Cada variable esta explicada en `.env.produccion.ejemplo`. Las que se completan 
 - `AGREGADOR_CONTACTO`: un correo institucional que alguien lea. Va en el User-Agent de cada
   peticion del agregador a sitios externos.
 - `DIRECTOR_EMAIL`, `DIRECTOR_NOMBRES`, `DIRECTOR_APELLIDOS`: el primer DIRECTOR (paso 6).
+- `ADMIN_EMAIL`, `ADMIN_NOMBRES`, `ADMIN_APELLIDOS`: la primera cuenta ADMIN (paso 6), la que
+  carga el padrón y crea al resto del personal. Puede ser el mismo correo que el del DIRECTOR:
+  entonces es una sola cuenta con los dos roles.
+- **Correo** (`SMTP_*`): la cuenta que envía los códigos de registro, de «Olvidé mi contraseña»
+  y la bienvenida al personal. Sin correo nadie puede crear su cuenta.
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`: con Google Workspace (`@undac.edu.pe`),
+    `smtp.gmail.com`, `587` y `false` (STARTTLS, que la API exige). Con `465`, `SMTP_SECURE=true`.
+  - `SMTP_USER` y `SMTP_PASSWORD`: el buzón que envía (uno institucional, p. ej.
+    `convoca@undac.edu.pe`) y una **contraseña de aplicación** de esa cuenta (Cuenta de Google →
+    Seguridad → Verificación en dos pasos → Contraseñas de aplicación), no su contraseña normal.
+  - `SMTP_REMITENTE`: lo que ve quien recibe, `Convoca EFPISC <convoca@undac.edu.pe>`. Con Gmail
+    tiene que ser el mismo buzón de `SMTP_USER` (o un alias verificado de él).
+
+  Si el servidor SMTP falla, la API no se cae: responde «No pudimos enviar el correo» y la
+  persona pide otro código. La API escribe en su log que no pudo enviar, sin la dirección.
+
 - `RESPALDO_DIR` (por defecto `/var/backups/convoca`) y `RESPALDO_DIAS` (14).
 
 Si queda algun `GENERAR` o `COMPLETAR`, `make prod-up` se niega a seguir y dice la linea. Si
@@ -160,7 +176,7 @@ al de Let's Encrypt en cuanto `certbot` lo obtiene (un minuto o dos). Si no lleg
 que el dominio no apunta al servidor o el puerto 80 no llega desde internet. Para probar sin
 gastar intentos (Let's Encrypt limita los fallidos), primero `LETSENCRYPT_PRUEBA=true`.
 
-## 6. Datos iniciales: tramites y primer DIRECTOR
+## 6. Datos iniciales: tramites, primer DIRECTOR y primer ADMIN
 
 ```bash
 make prod-inicial
@@ -168,14 +184,23 @@ make prod-inicial
 
 Carga los tipos de tramite con sus formularios y cadenas de aprobacion, las fuentes del
 agregador (sin verificar: un ADMIN decide cuales son confiables) y crea el DIRECTOR de
-`DIRECTOR_EMAIL`. **Pide la contrasena por la terminal** (minimo 12 caracteres, sin eco): no
-va en ningun archivo. No crea usuarios de prueba. La semilla de desarrollo (`make seed`) se
-niega a correr con `NODE_ENV=production`.
+`DIRECTOR_EMAIL` y el ADMIN de `ADMIN_EMAIL`. **Pide cada contrasena por la terminal** (minimo
+12 caracteres, dos veces, sin eco): no van en ningun archivo. Antes de pedir ninguna valida las
+variables de las dos cuentas. No crea usuarios de prueba. La semilla de desarrollo
+(`make seed`) se niega a correr con `NODE_ENV=production`.
 
-Se puede volver a correr: recarga el catalogo y, si ya hay un DIRECTOR vigente, no crea otro
-ni cambia contrasenas.
+Se puede volver a correr: recarga el catalogo y, si ya hay un DIRECTOR (o un ADMIN) vigente y
+activo, no crea otro ni pide su contrasena. Nunca cambia una cuenta existente: si el correo ya
+tiene cuenta sin ese rol, se detiene y lo dice.
 
-Entra a la web con ese usuario. Desde ahi el DIRECTOR crea al resto de usuarios y roles.
+Despues, con la cuenta ADMIN:
+
+1. `/admin/padron` → «Importar archivos»: los PDF del cuadro de merito de e-UNDAC (o la
+   plantilla en Excel). Revisa las filas marcadas, corrige los correos y confirma. Desde ese
+   momento cada estudiante crea su cuenta en `/registro` con su correo institucional.
+2. `/admin/usuarios` → «Crear cuenta de personal» para docentes, tutores, secretaria, decanato y
+   promotoria. A cada uno le llega un correo de bienvenida con un codigo (24 horas) para elegir
+   su contrasena.
 
 ## 7. Tareas programadas y primer respaldo
 

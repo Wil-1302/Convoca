@@ -175,7 +175,7 @@ Hecho:
 ## Pendiente para la proxima sesion
 
 - Constancias PDF y su cola en Redis (el worker), y llenar `clases_afectadas` al generarlas.
-- Recuperar contraseña, perfil y "Mis inscripciones" (no hay pantalla ni endpoint).
+- Perfil y "Mis inscripciones" (no hay pantalla ni endpoint).
 - El selector de evento del formulario solo trae la primera pagina de la cartelera; con muchos
   eventos hara falta buscarlos.
 - Las etiquetas de eventos se guardan normalizadas (sin tildes ni mayusculas): en la web solo se
@@ -239,3 +239,22 @@ Hecho:
      contadores viven en memoria (como los demas limites) hasta que haya varias instancias.
 6. CLAUDE.md documenta en "Seguridad" el orden de los errores de acceso (404 -> 403 -> 409) y su
    unica excepcion: 409 `YA_DECIDIDA` antes del 403 para quien ya firmo la solicitud.
+
+## Padron de estudiantes y cuentas
+
+- Registro de estudiantes solo desde el padron de la EFPISC, con codigo de 6 digitos al correo
+  institucional (`/registro`); «Olvidé mi contraseña» para cualquier cuenta (`/recuperar`).
+- `/admin/padron`: importar el PDF del cuadro de merito de e-UNDAC, la plantilla en Excel o un
+  CSV con vista previa (cada fila clasificada y corregible antes de importar), agregar, editar
+  y quitar uno o varios. `/admin/usuarios`: cuentas de personal y sus roles. Las dos en la
+  galeria y en `e2e/padron.spec.ts`.
+- Al crear una cuenta de personal sale un correo de bienvenida con un codigo de 24 horas para
+  elegir la contraseña.
+- `make prod-inicial` crea tambien la primera cuenta ADMIN (`ADMIN_*`).
+- Base de desarrollo recreada con la semilla base y el padron real: 216 estudiantes importados
+  (todos `PENDIENTE`, ninguna cuenta creada) y 4 con correo repetido fuera, para corregir desde
+  la vista previa al volver a subir los PDF.
+- ⚠️ La semilla y el e2e usan fechas relativas para la Hackaton Andina (el miercoles a 7 dias o
+  mas), porque las fijas ya habian pasado.
+- ⚠️ El codigo de bienvenida vale 24 horas (los demas, 15 minutos); los 5 intentos por codigo
+  no cambian.

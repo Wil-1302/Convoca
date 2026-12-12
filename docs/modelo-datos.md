@@ -22,13 +22,15 @@ Este documento explica qué guarda cada tabla y por qué el modelo tiene la form
 
 ### Personas y académico
 
-| Tabla           | Qué guarda                                                                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `usuarios`      | Toda persona del sistema. `codigo_alumno` solo para estudiantes. Contraseña con scrypt (`src/lib/password.ts`).                                                             |
-| `roles_usuario` | Roles con vigencia (`vigente_desde`, `vigente_hasta`). Una persona puede ser docente y además director durante un periodo; al terminar se cierra la vigencia y no se borra. |
-| `cursos`        | Curso dictado en un periodo (`codigo` + `periodo` es único) con su docente.                                                                                                 |
-| `horarios`      | Bloques semanales del curso: `dia_semana` ISO (1 = lunes), hora de inicio y de fin, aula.                                                                                   |
-| `matriculas`    | Estudiante en un curso en un periodo (único por los tres).                                                                                                                  |
+| Tabla                  | Qué guarda                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `usuarios`             | Toda persona del sistema. `codigo_alumno` solo para estudiantes (no lo llena el registro). Un estudiante agrega `ciclo`, `telefono` (opcional), `intereses` y `tecnologias` al crear su cuenta. Contraseña con scrypt (`src/lib/password.ts`).                                                                                                                               |
+| `roles_usuario`        | Roles con vigencia (`vigente_desde`, `vigente_hasta`). Una persona puede ser docente y además director durante un periodo; al terminar se cierra la vigencia y no se borra.                                                                                                                                                                                                  |
+| `padron_estudiantes`   | Quien puede crear una cuenta de estudiante: apellido paterno, apellido materno (puede faltar), nombres, correo institucional (único, en minúsculas), año de ingreso y `estado` (`PENDIENTE` → `REGISTRADO` al crear la cuenta, con `usuario_id`; `RETIRADO` desactiva la cuenta). Nada más: ni código de alumno, ni créditos, ni promedio. Ver "Padrón y cuentas" más abajo. |
+| `codigos_verificacion` | Códigos de 6 dígitos enviados por correo, para crear la cuenta (`REGISTRO`) o cambiar la contraseña (`RECUPERACION`, también la bienvenida al personal). Solo el HMAC del código; `intentos`, `verificado_en` y `usado_en` (consumido o reemplazado).                                                                                                                        |
+| `cursos`               | Curso dictado en un periodo (`codigo` + `periodo` es único) con su docente.                                                                                                                                                                                                                                                                                                  |
+| `horarios`             | Bloques semanales del curso: `dia_semana` ISO (1 = lunes), hora de inicio y de fin, aula.                                                                                                                                                                                                                                                                                    |
+| `matriculas`           | Estudiante en un curso en un periodo (único por los tres).                                                                                                                                                                                                                                                                                                                   |
 
 Con `horarios` y `matriculas` se calcula qué clases pierde un estudiante en las fechas de un
 trámite (ver `clases_afectadas`).
@@ -84,7 +86,7 @@ Además de los siete enums del dominio (`RolUsuario`, `TipoEvento`, `ModalidadEv
 `resultado` que la especificación dejaba abiertos usan enums propios (`EstadoMatricula`,
 `EstadoInscripcion`, `EstadoEquipo`, `EstadoMiembro`, `EstadoPostulacion`, `TipoFuente`,
 `RolParticipante`, `EstadoNotificacionClase`, `TipoDocumento`, `ResultadoEvento`,
-`TipoSuscripcion`), para que la base rechace valores inválidos.
+`TipoSuscripcion`, `EstadoPadron`, `PropositoCodigo`), para que la base rechace valores inválidos.
 
 ## Decisiones de diseño
 
@@ -186,6 +188,31 @@ vez y una respuesta que se perdió en la red. Para poder devolver ese par sin gu
 `sucesor_cifrado` lo guarda cifrado con AES-256-GCM, con una clave derivada (HKDF) del token
 anterior: solo quien presenta ese token puede descifrarlo. Pasada la ventana es reuso.
 
+### 6. Padrón y cuentas
+
+Solo un estudiante del padrón de la EFPISC puede crear su cuenta, y la crea él mismo: nadie la
+crea por él. El correo institucional sale de una regla (inicial del primer nombre + apellido
+paterno + inicial del materno, sin tildes ni espacios: `ldelacruzs@undac.edu.pe`) que
+`correoInstitucional()` de `@convoca/compartido` aplica igual en la API y en la web. Como esa
+regla permite adivinar el correo de cualquiera, el registro exige un código enviado a ese buzón
+(15 minutos, 5 intentos, uno por minuto y cinco por hora).
+
+- El padrón se carga desde `/admin/padron` con el PDF del cuadro de mérito de e-UNDAC, la
+  plantilla en Excel o un CSV, en tres pasos: **leer** (`POST /api/padron/leer`, el archivo no
+  se guarda), **revisar** (cada fila se clasifica: nueva, ya en el padrón, correo repetido,
+  otro dominio, incompleta…) e **importar** (solo filas nuevas, todas o ninguna, en una
+  transacción con un candado para que dos importaciones no se crucen).
+- Del PDF solo se usan apellidos, nombres y el año de ingreso (los dos primeros dígitos del
+  código: `23…` → 2023). El código, los créditos, el promedio y el semestre se descartan en el
+  lector: no llegan a la base, a los logs ni a la respuesta.
+- El nombre de la cuenta sale del padrón y el estudiante no lo edita: si está mal, dirección lo
+  corrige en el padrón y la corrección pasa a su cuenta.
+- Un `RETIRADO` no entra: el login le da el mismo error que una contraseña incorrecta y no
+  recibe códigos de recuperación.
+- El personal no está en el padrón: lo crea un ADMIN en `/admin/usuarios` y recibe en ese
+  momento un correo de bienvenida con un código de `RECUPERACION` que vale 24 horas, con el que
+  elige su contraseña en «Olvidé mi contraseña» → «Ya tengo un código».
+
 ## Datos semilla
 
 `make seed` (idempotente, se puede repetir sin duplicar nada) carga:
@@ -202,10 +229,13 @@ anterior: solo quien presenta ese token puede descifrarlo. Pasada la ventana es 
   | `APOYO_ECONOMICO` | sí     | no     | sí    | DIRECTOR → DECANO           |
   | `JUSTIFICACION`   | no     | no     | no    | DOCENTE                     |
 
-- **9 usuarios**, uno por rol: `<rol>@convoca.test` (por ejemplo `estudiante@convoca.test`), más
-  un segundo tutor, `tutor2@convoca.test`, todos con contraseña `Convoca2026!`. La semilla se
-  niega a correr con `NODE_ENV=production`.
-- **3 cursos del ciclo VII, periodo 2026-II**, con el estudiante matriculado en los tres:
+- **8 usuarios de personal**, uno por rol: `<rol>@convoca.test` (por ejemplo
+  `director@convoca.test`), más un segundo tutor, `tutor2@convoca.test`, todos con contraseña
+  `Convoca2026!`. Ningún estudiante: los reales se registran desde el padrón, y el inventado
+  `estudiante@convoca.test` lo crea la semilla demo. La semilla se niega a correr con
+  `NODE_ENV=production`.
+- **3 cursos del ciclo VII, periodo 2026-II** (la semilla demo matricula en los tres a
+  `estudiante@`):
 
   | Día       | Hora        | Curso                             | Docente |
   | --------- | ----------- | --------------------------------- | ------- |
@@ -217,12 +247,14 @@ anterior: solo quien presenta ese token puede descifrarlo. Pasada la ventana es 
   | Viernes   | 08:00–10:00 | SIS-703 (laboratorio)             | TUTOR   |
 
 - **2 eventos** cuyas fechas se cruzan a propósito con esos horarios:
-  - Hackatón (VERIFICADO), miércoles 9 a viernes 11 de diciembre de 2026: afecta SIS-701 del
-    miércoles, SIS-702 del jueves y SIS-703 del viernes.
-  - Congreso (PENDIENTE), lunes 14 a miércoles 16 de diciembre de 2026: afecta los dos bloques del
-    lunes, SIS-702 del martes y SIS-701 del miércoles.
+  - Hackatón (VERIFICADO), de miércoles a viernes: el primer miércoles a 7 días o más de la
+    fecha en que se siembra (`fechasDeLaHackaton()`), para que nunca quede en el pasado; cierra
+    sus inscripciones el viernes anterior. Afecta SIS-701 del miércoles, SIS-702 del jueves y
+    SIS-703 del viernes.
+  - Congreso (PENDIENTE), de lunes a miércoles de la semana siguiente: afecta los dos bloques
+    del lunes, SIS-702 del martes y SIS-701 del miércoles.
 - **4 etiquetas**, ya normalizadas (`inteligencia artificial`, `mineria`, …).
-- **2 solicitudes ENVIADAS** del estudiante, en el paso 1, con sus formularios completos y sus
+- **2 solicitudes ENVIADAS** de `estudiante@` (las siembra la semilla demo con él), en el paso 1, con sus formularios completos y sus
   adjuntos obligatorios (un PDF de ejemplo subido a MinIO, con su fila en `documentos`): la
   semilla necesita PostgreSQL y MinIO. `test/integracion/semilla.test.ts` corre la semilla y
   comprueba que la máquina de estados deja llegar a cada solicitud al estado sembrado. El
