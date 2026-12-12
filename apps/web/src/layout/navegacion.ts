@@ -1,5 +1,13 @@
 import type { RolUsuario } from '@convoca/compartido';
-import { CalendarDays, FileText, Gauge, Inbox, type LucideIcon } from 'lucide-react';
+import {
+  CalendarDays,
+  FileText,
+  Gauge,
+  Inbox,
+  UsersRound,
+  ListChecks,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface ItemNavegacion {
   a: string;
@@ -23,4 +31,6 @@ export const NAVEGACION: ItemNavegacion[] = [
   { a: '/cartelera', texto: 'Cartelera', icono: CalendarDays },
   { a: '/tramites', texto: 'Mis trámites', icono: FileText },
   { a: '/bandeja', texto: 'Bandeja', icono: Inbox, roles: ROLES_FIRMANTES },
+  { a: '/admin/padron', texto: 'Padrón', icono: ListChecks, roles: ['ADMIN', 'DIRECTOR'] },
+  { a: '/admin/usuarios', texto: 'Usuarios', icono: UsersRound, roles: ['ADMIN'] },
 ];

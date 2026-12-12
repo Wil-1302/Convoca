@@ -23,7 +23,6 @@ const POR_CODIGO: Record<string, string> = {
   TIPO_NO_ADMITIDO: 'Sube un PDF o una imagen PNG o JPG.',
   TIPO_NO_COINCIDE:
     'Ese archivo no es lo que dice su extensión. Vuelve a guardarlo como PDF, PNG o JPG y súbelo otra vez.',
-  ARCHIVO_DEMASIADO_GRANDE: 'El archivo pasa de 10 MB. Prueba con uno más liviano.',
   ARCHIVO_VACIO: 'Ese archivo está vacío.',
   CADENA_VACIA: 'Este trámite todavía no tiene quién lo apruebe. Avísale a la dirección.',
 };
@@ -34,8 +33,28 @@ const POR_ESTADO: Record<number, string> = {
   413: 'El archivo es demasiado grande.',
 };
 
+/**
+ * Codigos cuyo mensaje de la API ya esta escrito para la persona (y trae el dato que importa:
+ * cuantos intentos quedan, cuanto esperar, el limite del archivo): se muestra tal cual.
+ */
+const MENSAJE_DE_LA_API = new Set([
+  'FUERA_DEL_PADRON',
+  'YA_REGISTRADO',
+  'CODIGO_INCORRECTO',
+  'CODIGO_INVALIDO',
+  'CODIGO_VENCIDO',
+  'CODIGO_AGOTADO',
+  'ESPERA_REENVIO',
+  'DEMASIADOS_CODIGOS',
+  'CORREO_NO_ENVIADO',
+  'ARCHIVO_INVALIDO',
+  'ARCHIVO_DEMASIADO_GRANDE',
+  'PADRON_CON_CONFLICTOS',
+]);
+
 export function mensajeDeError(error: unknown): string {
   if (error instanceof ErrorApi) {
+    if (MENSAJE_DE_LA_API.has(error.codigo)) return error.message;
     const porCodigo = POR_CODIGO[error.codigo];
     if (porCodigo) return porCodigo;
     if (error.status >= 500) return 'Algo falló de nuestro lado. Inténtalo de nuevo en un momento.';

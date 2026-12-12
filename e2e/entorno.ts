@@ -3,6 +3,8 @@
  * poder correrla con el entorno de desarrollo levantado.
  */
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const rutaEnv = fileURLToPath(new URL('../.env', import.meta.url));
@@ -21,3 +23,10 @@ export const URL_BD_E2E = urlE2e();
 export const PUERTO_API_E2E = 4100;
 export const PUERTO_WEB_E2E = 5174;
 export const CONTRASENA = 'Convoca2026!';
+
+/**
+ * Buzon de la prueba: la API (CORREO_BUZON) anota cada correo aqui, una linea JSON por
+ * mensaje, y la prueba lee de ahi el codigo que "recibe" el estudiante. preparar-bd.ts lo
+ * vacia en cada corrida.
+ */
+export const BUZON_E2E = join(tmpdir(), 'convoca-e2e-buzon.jsonl');

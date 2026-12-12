@@ -12,10 +12,10 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { TONOS_CHIP, clasesChip, type Tono } from './clases';
 import { cx } from './cx';
 
 type Estado = EstadoSolicitud | EstadoEvento;
-type Tono = 'aprobado' | 'observado' | 'rechazado' | 'revision' | 'apoyo';
 
 /** Siempre color + icono + texto: el color nunca va solo. */
 const ESTADOS: Record<Estado, { texto: string; icono: LucideIcon; tono: Tono }> = {
@@ -33,26 +33,11 @@ const ESTADOS: Record<Estado, { texto: string; icono: LucideIcon; tono: Tono }> 
   ARCHIVADO: { texto: 'Archivado', icono: Archive, tono: 'revision' },
 };
 
-// El texto va en tinta (contraste AA sobre el fondo tenido); el icono y el borde llevan el color.
-const TONOS: Record<Tono, { caja: string; icono: string }> = {
-  aprobado: { caja: 'bg-aprobado/10 border-aprobado/30', icono: 'text-aprobado' },
-  observado: { caja: 'bg-observado/10 border-observado/35', icono: 'text-observado' },
-  rechazado: { caja: 'bg-rechazado/10 border-rechazado/30', icono: 'text-rechazado' },
-  revision: { caja: 'bg-texto/6 border-borde', icono: 'text-texto-2' },
-  apoyo: { caja: 'bg-apoyo/10 border-apoyo/30', icono: 'text-apoyo' },
-};
-
 export function EstadoChip({ estado, className }: { estado: Estado; className?: string }) {
   const { texto, icono: Icono, tono } = ESTADOS[estado];
   return (
-    <span
-      className={cx(
-        'inline-flex h-7 w-fit items-center gap-1.5 rounded-chip border px-2 text-[13px] font-medium whitespace-nowrap text-texto',
-        TONOS[tono].caja,
-        className,
-      )}
-    >
-      <Icono aria-hidden className={cx('size-4', TONOS[tono].icono)} strokeWidth={2.25} />
+    <span className={cx(clasesChip(tono), className)}>
+      <Icono aria-hidden className={cx('size-4', TONOS_CHIP[tono].icono)} strokeWidth={2.25} />
       {texto}
     </span>
   );

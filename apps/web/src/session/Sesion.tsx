@@ -49,6 +49,11 @@ export function SesionProveedor({ children }: { children: ReactNode }) {
     setUsuario(resultado.usuario);
   }, []);
 
+  const adoptar = useCallback((sesion: { accessToken: string; usuario: PerfilUsuario }) => {
+    fijarAccessToken(sesion.accessToken);
+    setUsuario(sesion.usuario);
+  }, []);
+
   const cerrar = useCallback(async () => {
     try {
       await auth.logout();
@@ -63,8 +68,8 @@ export function SesionProveedor({ children }: { children: ReactNode }) {
   );
 
   const valor = useMemo(
-    () => ({ usuario, cargando, iniciar, cerrar, tieneRol }),
-    [usuario, cargando, iniciar, cerrar, tieneRol],
+    () => ({ usuario, cargando, iniciar, adoptar, cerrar, tieneRol }),
+    [usuario, cargando, iniciar, adoptar, cerrar, tieneRol],
   );
   return <SesionContext.Provider value={valor}>{children}</SesionContext.Provider>;
 }

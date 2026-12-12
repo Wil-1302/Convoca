@@ -9,17 +9,27 @@ const src = (ruta: string) => fileURLToPath(new URL(`../apps/web/src/${ruta}`, i
 
 /**
  * Componentes que no se muestran en la galeria, con su motivo. Todo lo demas que exporten
- * ui/, ui/mando/, layout/ y pantallas/inicio/ tiene que aparecer en ella (skill convoca-ui:
+ * ui/, ui/mando/, layout/, pantallas/inicio/ y las piezas de cuentas, padron y usuarios tiene que aparecer en ella (skill convoca-ui:
  * "ningun componente existe si no esta en la galeria").
  */
 const FUERA_DE_LA_GALERIA: Record<string, string> = {
   Marco: 'es el marco de la app; sus piezas (Marca, NavLateral, NavInferior, Pie...) si estan',
   Campana: 'necesita sesion y la API de avisos; se revisa dentro del marco',
   ConSesion: 'no pinta nada propio: decide si hay sesion',
+  MarcoAcceso:
+    'es la pantalla entera (fondo fijo y pie); sus piezas (Pasos y los Paso*) si estan, y se ve en /registro',
 };
 
 function componentesExportados(): string[] {
-  const carpetas = ['ui', 'ui/mando', 'layout', 'pantallas/inicio'];
+  const carpetas = [
+    'ui',
+    'ui/mando',
+    'layout',
+    'pantallas/inicio',
+    'pantallas/cuentas',
+    'pantallas/padron',
+    'pantallas/usuarios',
+  ];
   const nombres = new Set<string>();
   for (const carpeta of carpetas) {
     for (const archivo of readdirSync(src(carpeta))) {

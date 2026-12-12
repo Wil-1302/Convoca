@@ -1,0 +1,90 @@
+import type { CodigoEnviado, DatosDelPadron } from '@convoca/compartido';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { cuentas } from '../api/endpoints';
+import { useSesion } from '../session/useSesion';
+import { MarcoAcceso } from './cuentas/MarcoAcceso';
+import { PasoCodigo, PasoCorreo, PasoCuenta } from './cuentas/PasosCuenta';
+
+const PASOS = ['Tu correo', 'El código', 'Tu cuenta'] as const;
+
+type Etapa =
+  | { paso: 0 }
+  | { paso: 1; correo: string; enviado: CodigoEnviado }
+  | { paso: 2; correo: string; codigo: string; datos: DatosDelPadron };
+
+/**
+ * /registro: solo para estudiantes del padron, con su correo institucional. 1) el correo,
+ * 2) el codigo que llega a ese buzon (prueba que es suyo), 3) contrasena y perfil; el nombre
+ * viene del padron. Al terminar entra directo a su Inicio.
+ */
+export function Registro() {
+  const { usuario, adoptar } = useSesion();
+  const navegar = useNavigate();
+  const [etapa, setEtapa] = useState<Etapa>({ paso: 0 });
+
+  if (usuario) return <Navigate to="/" replace />;
+
+  return (
+    <MarcoAcceso
+      antetitulo="Estudiantes de la escuela"
+      titulo="Crea tu cuenta"
+      bajada="Con tu correo institucional. Solo para estudiantes del padrón de la EFPISC."
+      pasos={PASOS}
+      actual={etapa.paso}
+      pie={
+        <>
+          <p>
+            ¿Ya tienes cuenta?{' '}
+            <Link to="/entrar" className="font-medium text-texto underline underline-offset-4">
+              Entra
+            </Link>
+          </p>
+          <p>Docentes y personal: tu cuenta la crea la administración.</p>
+        </>
+      }
+    >
+      {etapa.paso === 0 && (
+        <PasoCorreo
+          ayuda="El de la UNDAC: inicial de tu nombre, tu apellido paterno y la inicial del materno."
+          boton="Enviarme un código"
+          onEnviar={async (correo) => {
+            const enviado = await cuentas.codigoRegistro(correo);
+            setEtapa({ paso: 1, correo, enviado });
+          }}
+        />
+      )}
+      {etapa.paso === 1 && (
+        <PasoCodigo
+          correo={etapa.correo}
+          enviado={etapa.enviado}
+          onVerificar={async (codigo) => {
+            const datos = await cuentas.verificarRegistro(etapa.correo, codigo);
+            setEtapa({ paso: 2, correo: etapa.correo, codigo, datos });
+          }}
+          onReenviar={async () => {
+            const enviado = await cuentas.codigoRegistro(etapa.correo);
+            setEtapa({ ...etapa, enviado });
+          }}
+          onCambiarCorreo={() => {
+            setEtapa({ paso: 0 });
+          }}
+        />
+      )}
+      {etapa.paso === 2 && (
+        <PasoCuenta
+          datos={etapa.datos}
+          onCrear={async (perfil) => {
+            const sesion = await cuentas.registrar({
+              correo: etapa.correo,
+              codigo: etapa.codigo,
+              ...perfil,
+            });
+            adoptar(sesion);
+            void navegar('/', { replace: true });
+          }}
+        />
+      )}
+    </MarcoAcceso>
+  );
+}

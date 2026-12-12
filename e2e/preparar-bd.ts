@@ -4,9 +4,12 @@
  * de levantar la API (ver playwright.config.ts).
  */
 import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { URL_BD_E2E } from './entorno';
+import { BUZON_E2E, URL_BD_E2E } from './entorno';
+
+rmSync(BUZON_E2E, { force: true });
 
 const destino = new URL(URL_BD_E2E);
 const nombre = destino.pathname.slice(1);

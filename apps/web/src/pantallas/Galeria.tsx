@@ -3,6 +3,7 @@ import { Fondo } from '../layout/Fondo';
 import { Marca } from '../layout/Marca';
 import { variantesPagina } from '../ui/movimiento';
 import { Componentes, Estructura } from './galeria/Componentes';
+import { Cuentas } from './galeria/Cuentas';
 import { Fundamentos } from './galeria/Fundamentos';
 import { PiezasMando, Tableros } from './galeria/Mando';
 
@@ -16,11 +17,12 @@ const INDICE = [
   ['componentes', 'Componentes'],
   ['mando', 'Mando'],
   ['tableros', 'Tableros'],
+  ['cuentas', 'Cuentas'],
 ] as const;
 
 /**
  * Galeria (/ui): la referencia del sistema visual. Cada componente de src/ui, src/ui/mando,
- * src/layout y los tableros del Inicio, en cada estado, con datos ficticios. Ningun
+ * src/layout, los tableros del Inicio y las piezas de cuentas y padron, en cada estado, con datos ficticios. Ningun
  * componente existe si no esta aqui (lo comprueba e2e/galeria.spec.ts).
  */
 export function Galeria() {
@@ -68,6 +70,7 @@ export function Galeria() {
         <Componentes />
         <PiezasMando />
         <Tableros />
+        <Cuentas />
       </motion.main>
     </div>
   );

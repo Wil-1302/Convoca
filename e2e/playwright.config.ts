@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { PUERTO_API_E2E, PUERTO_WEB_E2E, URL_BD_E2E } from './entorno';
+import { BUZON_E2E, PUERTO_API_E2E, PUERTO_WEB_E2E, URL_BD_E2E } from './entorno';
 
 /**
  * Prueba de punta a punta de la v1: levanta la API y la web contra una base propia
@@ -38,6 +38,7 @@ export default defineConfig({
         API_PORT: String(PUERTO_API_E2E),
         VENCER_PASOS_OPCIONALES: 'false',
         CORREO_MODO: 'consola',
+        CORREO_BUZON: BUZON_E2E,
       },
     },
     {

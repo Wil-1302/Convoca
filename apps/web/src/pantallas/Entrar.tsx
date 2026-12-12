@@ -3,7 +3,7 @@ import { loginSchema, type Login } from '@convoca/compartido';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { z } from 'zod';
 import { ESCUELA } from '@convoca/compartido';
 import { motion } from 'motion/react';
@@ -163,18 +163,32 @@ export function Entrar() {
                 </div>
               )}
             </Campo>
+            <Link
+              to="/recuperar"
+              className="-mt-2 inline-flex min-h-11 w-fit items-center text-[14px] text-texto-2 underline underline-offset-4 hover:text-texto"
+            >
+              Olvidé mi contraseña
+            </Link>
             <ErrorEnLinea error={error} />
             <Boton type="submit" variante="principal" icono={LogIn} ancho disabled={isSubmitting}>
               {isSubmitting ? 'Entrando…' : 'Entrar'}
             </Boton>
           </form>
 
+          <p className="mt-5 border-t border-borde pt-4 text-[14px] text-texto-2">
+            ¿Eres estudiante de la EFPISC y aún no tienes cuenta?{' '}
+            <Link to="/registro" className="font-medium text-texto underline underline-offset-4">
+              Crea tu cuenta
+            </Link>
+          </p>
+
           {import.meta.env.DEV && (
             <p className="mt-6 rounded-control border border-dashed border-borde-fuerte p-3 text-[13px] text-texto-2">
-              Desarrollo: entra como <code className="font-medium">estudiante@convoca.test</code>,{' '}
+              Desarrollo: entra como <code className="font-medium">admin@convoca.test</code>,{' '}
               <code className="font-medium">tutor@convoca.test</code> o{' '}
               <code className="font-medium">director@convoca.test</code> con la contraseña{' '}
-              <code className="font-medium">Convoca2026!</code>
+              <code className="font-medium">Convoca2026!</code>. Los estudiantes crean su cuenta
+              desde el padrón (el código sale en la consola de la API).
             </p>
           )}
         </motion.section>

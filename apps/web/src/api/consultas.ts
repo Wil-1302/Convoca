@@ -9,9 +9,17 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { DecisionEntrada, EditarSolicitud } from '@convoca/compartido';
+import type {
+  CrearPersonal,
+  DatosEstudiantePadron,
+  DecisionEntrada,
+  EditarSolicitud,
+  EditarUsuario,
+} from '@convoca/compartido';
 import {
+  administracion,
   avisos,
+  padron,
   bandeja,
   eventos,
   solicitudes,
@@ -19,6 +27,8 @@ import {
   tiposTramite,
   usuarios,
   type FiltrosCartelera,
+  type FiltrosPadron,
+  type FiltrosUsuarios,
   type NuevoEvento,
 } from './endpoints';
 
@@ -34,6 +44,8 @@ export const claves = {
   docentes: ['usuarios', 'docentes'] as const,
   estudiantes: (q: string) => ['usuarios', 'estudiantes', q] as const,
   tablero: (tablero: string) => ['tableros', tablero] as const,
+  padron: (filtros: FiltrosPadron) => ['padron', filtros] as const,
+  usuariosAdmin: (filtros: FiltrosUsuarios) => ['usuarios', 'admin', filtros] as const,
 };
 
 // --- Eventos ---------------------------------------------------------------------
@@ -262,5 +274,66 @@ export function useTableroComunidad(activo: boolean) {
     queryFn: tableros.comunidad,
     enabled: activo,
     ...VIVO,
+  });
+}
+
+// --- Padron y cuentas (ADMIN) --------------------------------------------------------
+
+export function usePadron(filtros: FiltrosPadron) {
+  return useQuery({
+    queryKey: claves.padron(filtros),
+    queryFn: () => padron.listar(filtros),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Alta o edicion de un estudiante del padron (sin id: alta). */
+export function useGuardarEstudiante() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id?: number; datos: DatosEstudiantePadron }) =>
+      id === undefined ? padron.agregar(datos) : padron.editar(id, datos),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['padron'] }),
+  });
+}
+
+export function useQuitarDelPadron() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => padron.quitar(ids),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['padron'] }),
+  });
+}
+
+export function useReincorporar() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => padron.reincorporar(id),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['padron'] }),
+  });
+}
+
+export function useUsuariosAdmin(filtros: FiltrosUsuarios) {
+  return useQuery({
+    queryKey: claves.usuariosAdmin(filtros),
+    queryFn: () => administracion.usuarios(filtros),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCrearPersonal() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: CrearPersonal) => administracion.crear(datos),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['usuarios', 'admin'] }),
+  });
+}
+
+export function useEditarUsuario() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, cambio }: { id: number; cambio: EditarUsuario }) =>
+      administracion.editar(id, cambio),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['usuarios', 'admin'] }),
   });
 }

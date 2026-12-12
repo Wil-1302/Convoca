@@ -25,6 +25,22 @@ import type {
   TableroDireccion,
   TableroEstudiante,
   TableroFirmante,
+  CodigoEnviado,
+  CompletarRegistro,
+  CrearPersonal,
+  DatosDelPadron,
+  DatosEstudiantePadron,
+  EditarUsuario,
+  EstudiantePadron,
+  FilaPadron,
+  FilaRevisada,
+  ClaseFila,
+  ListadoPadron,
+  ResultadoImportar,
+  ResultadoQuitar,
+  RolUsuario,
+  UsuarioAdmin,
+  AlcanceUsuarios,
 } from '@convoca/compartido';
 import { api, apiArchivo, json } from './cliente';
 
@@ -57,6 +73,72 @@ export const auth = {
     api<{ accessToken: string; usuario: PerfilUsuario }>('/auth/login', json('POST', credenciales)),
   logout: () => api<{ sesionCerrada: boolean }>('/auth/logout', json('POST')),
   yo: () => api<PerfilUsuario>('/auth/yo'),
+};
+
+/** Sesion recien abierta (login o registro). */
+export interface SesionNueva {
+  accessToken: string;
+  usuario: PerfilUsuario;
+}
+
+/** Registro de estudiantes y recuperacion de contrasena (sin sesion). */
+export const cuentas = {
+  codigoRegistro: (correo: string) =>
+    api<CodigoEnviado>('/auth/registro/codigo', json('POST', { correo })),
+  verificarRegistro: (correo: string, codigo: string) =>
+    api<DatosDelPadron>('/auth/registro/verificar', json('POST', { correo, codigo })),
+  registrar: (datos: CompletarRegistro) => api<SesionNueva>('/auth/registro', json('POST', datos)),
+  codigoRecuperacion: (correo: string) =>
+    api<CodigoEnviado>('/auth/recuperacion/codigo', json('POST', { correo })),
+  recuperar: (correo: string, codigo: string, password: string) =>
+    api<{ contrasenaCambiada: boolean }>(
+      '/auth/recuperacion',
+      json('POST', { correo, codigo, password }),
+    ),
+};
+
+export interface FiltrosPadron {
+  q?: string;
+  anio?: number;
+  estado?: EstudiantePadron['estado'];
+}
+
+export interface Revision {
+  filas: FilaRevisada[];
+  cuenta: Record<ClaseFila, number>;
+}
+
+export const padron = {
+  listar: (filtros: FiltrosPadron) => api<ListadoPadron>(`/padron${consulta({ ...filtros })}`),
+  leer: (archivo: File) =>
+    api<{ filas: FilaPadron[] }>(`/padron/leer${consulta({ nombre: archivo.name })}`, {
+      method: 'POST',
+      body: archivo,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  revisar: (filas: FilaPadron[]) => api<Revision>('/padron/revisar', json('POST', { filas })),
+  importar: (filas: FilaPadron[]) =>
+    api<ResultadoImportar>('/padron/importar', json('POST', { filas })),
+  plantilla: () => apiArchivo('/padron/plantilla'),
+  agregar: (datos: DatosEstudiantePadron) => api<EstudiantePadron>('/padron', json('POST', datos)),
+  editar: (id: number, datos: DatosEstudiantePadron) =>
+    api<EstudiantePadron>(`/padron/${id}`, json('PATCH', datos)),
+  quitar: (ids: number[]) => api<ResultadoQuitar>('/padron/quitar', json('POST', { ids })),
+  reincorporar: (id: number) => api<EstudiantePadron>(`/padron/${id}/reincorporar`, json('POST')),
+};
+
+export interface FiltrosUsuarios {
+  q?: string;
+  rol?: RolUsuario;
+  alcance?: AlcanceUsuarios;
+}
+
+export const administracion = {
+  usuarios: (filtros: FiltrosUsuarios) =>
+    api<UsuarioAdmin[]>(`/usuarios/admin${consulta({ ...filtros })}`),
+  crear: (datos: CrearPersonal) => api<UsuarioAdmin>('/usuarios', json('POST', datos)),
+  editar: (id: number, cambio: EditarUsuario) =>
+    api<UsuarioAdmin>(`/usuarios/${id}`, json('PATCH', cambio)),
 };
 
 export const eventos = {

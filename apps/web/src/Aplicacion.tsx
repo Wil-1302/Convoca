@@ -13,11 +13,17 @@ import { NoEncontrada } from './pantallas/NoEncontrada';
 import { Tramite } from './pantallas/Tramite';
 import { TramiteNuevo } from './pantallas/TramiteNuevo';
 import { Tramites } from './pantallas/Tramites';
+import { Padron } from './pantallas/Padron';
+import { Recuperar } from './pantallas/Recuperar';
+import { Registro } from './pantallas/Registro';
+import { Usuarios } from './pantallas/Usuarios';
 
 export function Aplicacion() {
   return (
     <Routes>
       <Route path="/entrar" element={<Entrar />} />
+      <Route path="/registro" element={<Registro />} />
+      <Route path="/recuperar" element={<Recuperar />} />
       <Route path="/ui" element={<Galeria />} />
       <Route
         element={
@@ -35,6 +41,8 @@ export function Aplicacion() {
         <Route path="/tramites/:id" element={<Tramite />} />
         <Route path="/bandeja" element={<Bandeja />} />
         <Route path="/bandeja/:id" element={<BandejaDetalle />} />
+        <Route path="/admin/padron" element={<Padron />} />
+        <Route path="/admin/usuarios" element={<Usuarios />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
     </Routes>
