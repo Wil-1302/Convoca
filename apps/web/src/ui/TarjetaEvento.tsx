@@ -1,9 +1,13 @@
 import type { EventoResumen } from '@convoca/compartido';
 import { BadgeCheck, Globe2, Hourglass, MapPin, MonitorSmartphone } from 'lucide-react';
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
+import { lugarCorto } from '../utils/eventos';
 import { partesFecha, precio, rangoFechas } from '../utils/formato';
 import { MODALIDADES, TIPOS_EVENTO } from './catalogos';
 import { cx } from './cx';
+import { MarcaCierre } from './MarcaCierre';
+import { PortadaEvento } from './PortadaEvento';
 
 /** De donde viene el evento: verificado por la escuela, importado, o aun sin verificar. */
 export function MarcaOrigen({ evento }: { evento: Pick<EventoResumen, 'fuente' | 'estado'> }) {
@@ -31,26 +35,30 @@ export function MarcaOrigen({ evento }: { evento: Pick<EventoResumen, 'fuente' |
   );
 }
 
-export function TarjetaEvento({ evento }: { evento: EventoResumen }) {
+/**
+ * Tarjeta de la cartelera: portada (con su caja reservada), fecha en cifras, tipo y modalidad,
+ * nombre, lugar, de donde viene y, si faltan 7 dias o menos, cuando cierra la inscripcion.
+ */
+export const TarjetaEvento = memo(function TarjetaEvento({ evento }: { evento: EventoResumen }) {
   const { dia, mes } = partesFecha(evento.fechaInicio);
   const modalidad = MODALIDADES[evento.modalidad];
-  const lugar =
-    evento.modalidad === 'VIRTUAL'
-      ? 'En línea'
-      : [evento.sede, evento.ciudad].filter(Boolean).join(', ') || 'Sede por confirmar';
+  const virtual = evento.modalidad === 'VIRTUAL';
 
   return (
     <Link
       to={`/eventos/${evento.id}`}
       className={cx(
-        'group relative flex h-full overflow-hidden rounded-tarjeta border border-borde bg-superficie',
-        'transition-[border-color] duration-150 ease-out hover:border-borde-fuerte',
+        'group se-eleva flex h-full flex-col overflow-hidden rounded-tarjeta border border-borde bg-superficie',
+        'hover:border-borde-fuerte',
       )}
     >
-      <span aria-hidden className={cx('w-1.5 shrink-0', modalidad.franja)} />
+      <div className="relative">
+        <PortadaEvento evento={evento} />
+        <span aria-hidden className={cx('absolute inset-x-0 bottom-0 h-1', modalidad.franja)} />
+      </div>
       <div className="flex min-w-0 flex-1 gap-3 p-3 sm:p-4">
-        <div className="flex w-14 shrink-0 flex-col items-center border-r border-borde pr-3 text-center">
-          <span className="font-titulo text-[32px] leading-none font-semibold tabular-nums">
+        <div className="flex w-12 shrink-0 flex-col items-center border-r border-borde pr-3 text-center">
+          <span className="font-cifra text-[26px] leading-none font-medium tabular-nums">
             {dia}
           </span>
           <span className="mt-1 text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
@@ -61,27 +69,27 @@ export function TarjetaEvento({ evento }: { evento: EventoResumen }) {
           <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
             {TIPOS_EVENTO[evento.tipo]} · {modalidad.texto}
           </p>
-          <h3 className="text-[17px] leading-snug group-hover:underline group-hover:decoration-texto/30 group-hover:underline-offset-4">
+          <h3 className="line-clamp-2 text-[17px] leading-snug group-hover:underline group-hover:decoration-texto/30 group-hover:underline-offset-4">
             {evento.titulo}
           </h3>
-          <p className="truncate text-[13px] text-texto-2">{evento.organizador}</p>
           <p className="flex items-center gap-1.5 text-[13px] text-texto-2">
-            {evento.modalidad === 'VIRTUAL' ? (
+            {virtual ? (
               <MonitorSmartphone aria-hidden className="size-4 shrink-0 text-texto-3" />
             ) : (
               <MapPin aria-hidden className="size-4 shrink-0 text-texto-3" />
             )}
-            <span className="truncate">{lugar}</span>
+            <span className="truncate">{lugarCorto(evento)}</span>
           </p>
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2">
+          <p className="text-[13px] text-texto-2 tabular-nums">
+            {rangoFechas(evento.fechaInicio, evento.fechaFin)} ·{' '}
+            {precio(evento.costo, evento.moneda)}
+          </p>
+          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2">
             <MarcaOrigen evento={evento} />
-            <span className="text-[13px] text-texto-2 tabular-nums">
-              {rangoFechas(evento.fechaInicio, evento.fechaFin)} ·{' '}
-              {precio(evento.costo, evento.moneda)}
-            </span>
+            <MarcaCierre cierre={evento.inscripcionCierra} />
           </div>
         </div>
       </div>
     </Link>
   );
-}
+});

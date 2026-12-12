@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ChevronDown, Paperclip, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, Paperclip, ScanSearch, X } from 'lucide-react';
 import {
   forwardRef,
   useId,
@@ -22,6 +22,11 @@ interface PropsCampo {
   ayuda?: ReactNode;
   error?: string | undefined;
   guardado?: boolean;
+  /**
+   * El valor lo puso alguien mas (p. ej. una IA a partir de un enlace o un afiche) y una
+   * persona tiene que mirarlo: muestra la marca «Revisar» hasta que se toca el campo.
+   */
+  revisar?: boolean;
   /** Para enlazar etiqueta y control; si falta se genera uno. */
   htmlFor?: string;
   children: (ids: { id: string; describedBy: string | undefined; invalido: boolean }) => ReactNode;
@@ -33,6 +38,7 @@ export function Campo({
   ayuda,
   error,
   guardado = false,
+  revisar = false,
   htmlFor,
   children,
 }: PropsCampo) {
@@ -48,6 +54,15 @@ export function Campo({
           {etiqueta}
           {!obligatorio && <span className="font-normal text-texto-2"> (opcional)</span>}
         </label>
+        {revisar && (
+          <span
+            className="inline-flex items-center gap-1 rounded-chip border border-observado/40 bg-observado/10 px-1.5 py-0.5 text-[12px] font-medium text-observado"
+            title="Este valor se completó solo: revísalo"
+          >
+            <ScanSearch aria-hidden className="size-3.5" />
+            Revisar
+          </span>
+        )}
         {guardado && (
           <span className="inline-flex items-center gap-1 text-[12px] text-apoyo">
             <Check aria-hidden className="size-3.5" strokeWidth={2.5} />

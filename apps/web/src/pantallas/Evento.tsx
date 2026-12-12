@@ -3,12 +3,15 @@ import {
   ArrowLeft,
   Award,
   CalendarDays,
+  CalendarPlus,
   Check,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   ExternalLink,
   FileSignature,
   MapPin,
+  Share2,
   Ticket,
   Trophy,
   Users,
@@ -17,13 +20,17 @@ import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useEvento, useInscripcion } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
+import { eventos as apiEventos } from '../api/endpoints';
 import { Boton } from '../ui/Boton';
+import { CuentaCierre } from '../ui/CuentaCierre';
+import { PortadaEvento } from '../ui/PortadaEvento';
 import { MODALIDADES, TIPOS_EVENTO } from '../ui/catalogos';
 import { cx } from '../ui/cx';
 import { Cargando, EsqueletoDetalle } from '../ui/Esqueleto';
 import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { MarcaOrigen } from '../ui/TarjetaEvento';
-import { fechaHora, fechaLarga, hora, plural, precio, rangoFechas } from '../utils/formato';
+import { urlMapa, urlWhatsApp } from '../utils/eventos';
+import { cifra, fechaLarga, hora, precio, rangoFechas } from '../utils/formato';
 import { NoEncontrada } from './NoEncontrada';
 import { ErrorApi } from '../api/cliente';
 
@@ -80,6 +87,9 @@ function Dato({
   );
 }
 
+const claseEnlaceAccion =
+  'se-presiona inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-borde-fuerte bg-elevada px-4 text-[15px] font-medium hover:bg-texto/8';
+
 export function Evento() {
   const id = Number(useParams().id);
   const consulta = useEvento(id);
@@ -112,10 +122,11 @@ export function Evento() {
   const verificado = evento.estado === 'VERIFICADO';
   const cerrada =
     evento.inscripcionCierra !== null && new Date(evento.inscripcionCierra) < new Date();
-  const lugar =
-    evento.modalidad === 'VIRTUAL'
-      ? 'En línea'
-      : [evento.sede, evento.ciudad, evento.pais].filter(Boolean).join(', ');
+  const virtual = evento.modalidad === 'VIRTUAL';
+  const lugar = virtual
+    ? 'En línea'
+    : [evento.sede, evento.ciudad, evento.pais].filter(Boolean).join(', ');
+  const conMapa = !virtual && Boolean(evento.sede ?? evento.ciudad);
 
   return (
     <article className="flex flex-col gap-6">
@@ -127,131 +138,186 @@ export function Evento() {
         Volver a la cartelera
       </Link>
 
-      <header className="relative overflow-hidden rounded-tarjeta border border-borde bg-superficie p-4 sm:p-6">
-        <span aria-hidden className={cx('absolute inset-y-0 left-0 w-1.5', modalidad.franja)} />
-        <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
-          {TIPOS_EVENTO[evento.tipo]} · {modalidad.texto}
-        </p>
-        <h1 className="mt-1 text-[26px] sm:text-[34px]">{evento.titulo}</h1>
-        <p className="mt-1 text-texto-2">{evento.organizador}</p>
-        <div className="mt-3">
-          <MarcaOrigen evento={evento} />
+      <header className="overflow-hidden rounded-tarjeta border border-borde bg-superficie">
+        <div className="relative">
+          <PortadaEvento evento={evento} prioridad />
+          <span aria-hidden className={cx('absolute inset-x-0 bottom-0 h-1', modalidad.franja)} />
         </div>
-
-        {verificado && (
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            {puedePedir && (
-              <Boton
-                variante="principal"
-                icono={FileSignature}
-                aria-expanded={verTramites}
-                aria-controls="tramites-del-evento"
-                onClick={() => {
-                  setVerTramites((v) => !v);
-                }}
-              >
-                Hacer un trámite
-                <ChevronDown
-                  aria-hidden
-                  className={cx(
-                    'size-4 transition-transform duration-150',
-                    verTramites && 'rotate-180',
-                  )}
-                />
-              </Boton>
-            )}
-            {evento.inscrito ? (
-              <Boton
-                icono={Check}
-                onClick={() => {
-                  inscripcion.mutate(false);
-                }}
-                disabled={inscripcion.isPending}
-                aria-label="Ya estás inscrito. Cancelar la inscripción"
-              >
-                {inscripcion.isPending ? 'Cancelando…' : 'Inscrito · cancelar'}
-              </Boton>
-            ) : (
-              <Boton
-                icono={Ticket}
-                onClick={() => {
-                  inscripcion.mutate(true);
-                }}
-                disabled={inscripcion.isPending || cerrada}
-              >
-                {cerrada
-                  ? 'Inscripción cerrada'
-                  : inscripcion.isPending
-                    ? 'Inscribiendo…'
-                    : 'Inscribirme'}
-              </Boton>
+        <div className="p-4 sm:p-6">
+          <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
+            {TIPOS_EVENTO[evento.tipo]} · {modalidad.texto}
+          </p>
+          <h1 className="mt-1 text-[26px] sm:text-[34px]">{evento.titulo}</h1>
+          <p className="mt-1 text-texto-2">Organiza {evento.organizador}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <MarcaOrigen evento={evento} />
+            {verificado && (
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-texto-2">
+                <Users aria-hidden className="size-4 text-texto-3" />
+                <span>
+                  <span className="font-cifra font-medium text-texto tabular-nums">
+                    {cifra(evento.estudiantesInscritos)}
+                  </span>{' '}
+                  {evento.estudiantesInscritos === 1
+                    ? 'estudiante de la EFPISC ya se inscribió'
+                    : 'estudiantes de la EFPISC ya se inscribieron'}
+                </span>
+              </span>
             )}
           </div>
-        )}
-        {verificado && puedePedir && verTramites && (
-          <ListaTramites id="tramites-del-evento" eventoId={evento.id} tramites={evento.tramites} />
-        )}
-        {!verificado && (
-          <p className="mt-4 rounded-control border border-observado/35 bg-observado/8 p-3 text-[14px]">
-            {evento.estado === 'RECHAZADO'
-              ? `Dirección no lo publicó: ${evento.motivoRechazo ?? 'sin motivo'}`
-              : 'Este evento aún no aparece en la cartelera: espera que dirección lo verifique.'}
-          </p>
-        )}
-        <div className="mt-2">
-          <ErrorEnLinea error={inscripcion.error} />
+
+          {verificado && (
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {evento.inscrito ? (
+                <Boton
+                  icono={Check}
+                  onClick={() => {
+                    inscripcion.mutate(false);
+                  }}
+                  disabled={inscripcion.isPending}
+                  aria-label="Ya estás inscrito. Cancelar la inscripción"
+                >
+                  {inscripcion.isPending ? 'Cancelando…' : 'Inscrito · cancelar'}
+                </Boton>
+              ) : (
+                <Boton
+                  variante="principal"
+                  icono={Ticket}
+                  onClick={() => {
+                    inscripcion.mutate(true);
+                  }}
+                  disabled={inscripcion.isPending || cerrada}
+                >
+                  {cerrada
+                    ? 'Inscripción cerrada'
+                    : inscripcion.isPending
+                      ? 'Inscribiendo…'
+                      : 'Inscribirme'}
+                </Boton>
+              )}
+              {puedePedir && (
+                <Boton
+                  icono={FileSignature}
+                  aria-expanded={verTramites}
+                  aria-controls="tramites-del-evento"
+                  onClick={() => {
+                    setVerTramites((v) => !v);
+                  }}
+                >
+                  Hacer un trámite
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      'size-4 transition-transform duration-150',
+                      verTramites && 'rotate-180',
+                    )}
+                  />
+                </Boton>
+              )}
+              <a href={apiEventos.urlCalendario(evento.id)} download className={claseEnlaceAccion}>
+                <CalendarPlus aria-hidden className="size-[18px]" />
+                Agregar a mi calendario
+              </a>
+              <a
+                href={urlWhatsApp(evento, window.location.origin)}
+                target="_blank"
+                rel="noreferrer"
+                className={claseEnlaceAccion}
+              >
+                <Share2 aria-hidden className="size-[18px]" />
+                Compartir por WhatsApp
+              </a>
+            </div>
+          )}
+          {verificado && puedePedir && verTramites && (
+            <ListaTramites
+              id="tramites-del-evento"
+              eventoId={evento.id}
+              tramites={evento.tramites}
+            />
+          )}
+          {!verificado && (
+            <p className="mt-4 rounded-control border border-observado/35 bg-observado/8 p-3 text-[14px]">
+              {evento.estado === 'RECHAZADO'
+                ? `Dirección no lo publicó: ${evento.motivoRechazo ?? 'sin motivo'}`
+                : 'Este evento aún no aparece en la cartelera: espera que dirección lo verifique.'}
+            </p>
+          )}
+          <div className="mt-2">
+            <ErrorEnLinea error={inscripcion.error} />
+          </div>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_300px]">
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[20px]">De qué se trata</h2>
-          <p className="whitespace-pre-line">{evento.descripcion}</p>
-          {evento.urlOficial && (
-            <a
-              href={evento.urlOficial}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 w-fit items-center gap-2 font-medium text-apoyo underline-offset-4 hover:underline"
-            >
-              Página oficial del evento
-              <ExternalLink aria-hidden className="size-4" />
-            </a>
-          )}
-        </section>
-
-        <dl className="flex flex-col gap-4 rounded-tarjeta border border-borde bg-superficie p-4">
-          <Dato icono={<CalendarDays className="size-5" />} titulo="Cuándo">
-            <span className="tabular-nums">{rangoFechas(evento.fechaInicio, evento.fechaFin)}</span>
-            <span className="block text-[14px] font-normal text-texto-2">
-              Empieza el {fechaLarga(evento.fechaInicio)} a las {hora(evento.fechaInicio)}
-            </span>
-          </Dato>
-          <Dato icono={<MapPin className="size-5" />} titulo="Dónde">
-            {lugar || 'Por confirmar'}
-          </Dato>
-          <Dato icono={<Ticket className="size-5" />} titulo="Costo">
-            {precio(evento.costo, evento.moneda)}
-            {evento.inscripcionCierra && (
-              <span className="block text-[14px] font-normal text-texto-2 tabular-nums">
-                Inscripción hasta el {fechaHora(evento.inscripcionCierra)}
-              </span>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_320px]">
+        <div className="flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-[20px]">De qué se trata</h2>
+            <p className="whitespace-pre-line">{evento.descripcion}</p>
+            {evento.urlOficial && (
+              <a
+                href={evento.urlOficial}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 w-fit items-center gap-2 font-medium text-apoyo underline-offset-4 hover:underline"
+              >
+                Página oficial del evento
+                <ExternalLink aria-hidden className="size-4" />
+              </a>
             )}
-          </Dato>
-          {evento.premio && (
-            <Dato icono={<Trophy className="size-5" />} titulo="Premio">
-              {evento.premio}
-            </Dato>
+          </section>
+          {evento.requisitos && (
+            <section className="flex flex-col gap-3">
+              <h2 className="flex items-center gap-2 text-[20px]">
+                <ClipboardList aria-hidden className="size-5 text-texto-3" />
+                Requisitos
+              </h2>
+              <p className="whitespace-pre-line">{evento.requisitos}</p>
+            </section>
           )}
-          {evento.otorgaCertificado && (
-            <Dato icono={<Award className="size-5" />} titulo="Certificado">
-              Otorga certificado de participación
+        </div>
+
+        <aside className="flex flex-col gap-4">
+          {evento.inscripcionCierra && <CuentaCierre cierre={evento.inscripcionCierra} />}
+          <dl className="flex flex-col gap-4 rounded-tarjeta border border-borde bg-superficie p-4">
+            <Dato icono={<CalendarDays className="size-5" />} titulo="Cuándo">
+              <span className="tabular-nums">
+                {rangoFechas(evento.fechaInicio, evento.fechaFin)}
+              </span>
+              <span className="block text-[14px] font-normal text-texto-2">
+                Empieza el {fechaLarga(evento.fechaInicio)} a las{' '}
+                <span className="tabular-nums">{hora(evento.fechaInicio)}</span>
+              </span>
             </Dato>
-          )}
-          <Dato icono={<Users className="size-5" />} titulo="De la escuela">
-            {plural(evento.inscritos, 'inscrito', 'inscritos')}
-          </Dato>
-        </dl>
+            <Dato icono={<MapPin className="size-5" />} titulo="Dónde">
+              {lugar || 'Por confirmar'}
+              {conMapa && (
+                <a
+                  href={urlMapa(lugar)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-apoyo underline-offset-4 hover:underline"
+                >
+                  Ver en el mapa
+                  <ExternalLink aria-hidden className="size-3.5" />
+                </a>
+              )}
+            </Dato>
+            <Dato icono={<Ticket className="size-5" />} titulo="Costo">
+              {precio(evento.costo, evento.moneda)}
+            </Dato>
+            {evento.premio && (
+              <Dato icono={<Trophy className="size-5" />} titulo="Premio">
+                {evento.premio}
+              </Dato>
+            )}
+            {evento.otorgaCertificado && (
+              <Dato icono={<Award className="size-5" />} titulo="Certificado">
+                Otorga certificado de participación
+              </Dato>
+            )}
+          </dl>
+        </aside>
       </div>
     </article>
   );

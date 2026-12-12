@@ -42,6 +42,7 @@ import type {
   UsuarioAdmin,
   AlcanceUsuarios,
   PersonalCreado,
+  PortadaSubida,
 } from '@convoca/compartido';
 import { api, apiArchivo, json } from './cliente';
 
@@ -54,10 +55,15 @@ export type NuevoEvento = Omit<CrearEvento, 'fechaInicio' | 'fechaFin' | 'inscri
 
 export interface FiltrosCartelera {
   q?: string;
+  tipo?: string;
   modalidad?: string;
   etiqueta?: string;
   desde?: string;
   hasta?: string;
+  /** Solo los que aun reciben inscripciones. */
+  abiertas?: boolean;
+  orden?: 'fechaInicio' | 'inscripcionCierra';
+  limite?: number;
 }
 
 function consulta(parametros: Record<string, string | number | boolean | undefined>): string {
@@ -144,7 +150,16 @@ export const administracion = {
 
 export const eventos = {
   listar: (filtros: FiltrosCartelera, cursor?: string) =>
-    api<PaginaEventos>(`/eventos${consulta({ ...filtros, cursor, limite: 24 })}`),
+    api<PaginaEventos>(`/eventos${consulta({ limite: 24, ...filtros, cursor })}`),
+  /** Sube la portada (ya recortada en el navegador) y devuelve su clave para el evento. */
+  subirPortada: (imagen: Blob) =>
+    api<PortadaSubida>('/eventos/portadas', {
+      method: 'POST',
+      body: imagen,
+      headers: { 'Content-Type': imagen.type },
+    }),
+  /** El .ics del evento: un enlace comun, que el navegador descarga. */
+  urlCalendario: (id: number) => `/api/eventos/${id}/calendario.ics`,
   ficha: (id: number) => api<FichaEvento>(`/eventos/${id}`),
   crear: (evento: NuevoEvento) => api<FichaEvento>('/eventos', json('POST', evento)),
   verificar: (id: number) => api<FichaEvento>(`/eventos/${id}/verificar`, json('POST')),

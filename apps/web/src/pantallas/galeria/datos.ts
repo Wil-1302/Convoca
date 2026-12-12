@@ -31,7 +31,7 @@ const base: EventoResumen = {
   moneda: 'PEN',
   otorgaCertificado: true,
   requiereViaje: true,
-  aficheUrl: null,
+  portada: null,
   estado: 'VERIFICADO',
   fuente: null,
   etiquetas: ['mineria'],
@@ -344,4 +344,140 @@ export const TABLERO_FIRMANTE_VACIO: TableroFirmante = {
     rechazadas: 0,
   })),
   ranking: RANKING_VACIO,
+};
+
+// ---------------------------------------------------------------------------
+// Cartelera (relativas a hoy, para que las marcas de cierre y el calendario se vean vivos)
+// ---------------------------------------------------------------------------
+
+const HORA_MS = 3_600_000;
+const enHoras = (horas: number): string => new Date(Date.now() + horas * HORA_MS).toISOString();
+
+/** Una portada subida de muestra: la imagen generica de vista previa (1200x630). */
+export const PORTADA_ANCHA = { url: '/og-convoca.png', forma: 'ancha' } as const;
+
+/** Un logo cuadrado de muestra, como los de Devpost (SVG propio, sin red). */
+export const PORTADA_LOGO = {
+  url: `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#0e1a2b"/><circle cx="60" cy="60" r="34" fill="none" stroke="#6fa9f2" stroke-width="8"/><path d="M42 62l12 12 24-28" fill="none" stroke="#5fc777" stroke-width="8" stroke-linecap="round"/></svg>',
+  )}`,
+  forma: 'logo',
+} as const;
+
+/** Una imagen que no carga: la portada vuelve a la generada. */
+export const PORTADA_ROTA = { url: 'data:image/png;base64,AAAA', forma: 'logo' } as const;
+
+export const EVENTOS_CARTELERA: EventoResumen[] = [
+  {
+    ...base,
+    id: 101,
+    titulo: 'Hackatón de Datos Abiertos de Pasco',
+    fechaInicio: enHoras(24 * 5),
+    fechaFin: enHoras(24 * 6),
+    inscripcionCierra: enHoras(30),
+    portada: PORTADA_ANCHA,
+  },
+  {
+    ...base,
+    id: 102,
+    titulo: 'Hackatón Andina de Innovación Minera',
+    modalidad: 'HIBRIDO',
+    fechaInicio: enHoras(24 * 9),
+    fechaFin: enHoras(24 * 11),
+    inscripcionCierra: enHoras(24 * 4),
+  },
+  {
+    ...base,
+    id: 103,
+    tipo: 'CONGRESO',
+    titulo: 'Congreso Regional de Ingeniería de Software',
+    modalidad: 'PRESENCIAL',
+    sede: 'Auditorio de la UNDAC',
+    ciudad: 'Cerro de Pasco',
+    fechaInicio: enHoras(24 * 14),
+    fechaFin: enHoras(24 * 15),
+    inscripcionCierra: enHoras(24 * 12),
+  },
+  {
+    ...base,
+    id: 104,
+    tipo: 'HACKATON',
+    titulo: 'Global Climate Data Hackathon',
+    modalidad: 'VIRTUAL',
+    organizador: 'Open Climate Collective',
+    sede: null,
+    ciudad: null,
+    fechaInicio: enHoras(24 * 2),
+    fechaFin: enHoras(24 * 4),
+    inscripcionCierra: enHoras(24 * 1.5),
+    fuente: 'Devpost',
+    portada: PORTADA_LOGO,
+  },
+  {
+    ...base,
+    id: 105,
+    tipo: 'CONCURSO',
+    titulo: 'Concurso de Programación Competitiva Centro',
+    modalidad: 'PRESENCIAL',
+    ciudad: 'Huancayo',
+    fechaInicio: enHoras(24 * 3),
+    fechaFin: enHoras(24 * 3 + 6),
+    inscripcionCierra: null,
+  },
+  {
+    ...base,
+    id: 106,
+    tipo: 'TALLER',
+    titulo: 'Taller de Seguridad Web para Estudiantes',
+    modalidad: 'VIRTUAL',
+    sede: null,
+    ciudad: null,
+    fechaInicio: enHoras(24 * 3),
+    fechaFin: enHoras(24 * 3 + 3),
+    inscripcionCierra: enHoras(24 * 2 + 12),
+  },
+  {
+    ...base,
+    id: 107,
+    tipo: 'BECA',
+    titulo: 'Beca de Verano en Ciencia de Datos',
+    modalidad: 'VIRTUAL',
+    sede: null,
+    ciudad: null,
+    fechaInicio: enHoras(24 * 20),
+    fechaFin: enHoras(24 * 20),
+    inscripcionCierra: enHoras(24 * 6),
+  },
+  {
+    ...base,
+    id: 108,
+    tipo: 'FERIA',
+    titulo: 'Feria de Proyectos Tecnológicos EFPISC',
+    modalidad: 'PRESENCIAL',
+    sede: 'Pabellón de Ingeniería',
+    ciudad: 'Cerro de Pasco',
+    fechaInicio: enHoras(24 * 3),
+    fechaFin: enHoras(24 * 3 + 8),
+    inscripcionCierra: null,
+  },
+  {
+    ...base,
+    id: 109,
+    tipo: 'OTRO',
+    titulo: 'Convocatoria de Voluntariado Tecnológico',
+    modalidad: 'HIBRIDO',
+    fechaInicio: enHoras(24 * 3),
+    fechaFin: enHoras(24 * 3),
+    inscripcionCierra: null,
+  },
+];
+
+/** Cierres para las marcas: 6 días, 3 días, 30 h, 40 min y ya cerrada. */
+export const CIERRES_DE_MUESTRA = {
+  seisDias: enHoras(24 * 6 - 1),
+  tresDias: enHoras(24 * 3 - 1),
+  treintaHoras: enHoras(30),
+  minutos: enHoras(0.6),
+  cerrada: enHoras(-5),
+  lejana: enHoras(24 * 20),
 };

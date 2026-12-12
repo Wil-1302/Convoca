@@ -60,6 +60,16 @@ export function useCartelera(filtros: FiltrosCartelera) {
   });
 }
 
+/** El destacado de la cartelera: el verificado que antes cierra su inscripcion. */
+export function useEventoDestacado() {
+  return useQuery({
+    queryKey: [...claves.cartelera({}), 'destacado'],
+    queryFn: async () =>
+      (await eventos.listar({ abiertas: true, orden: 'inscripcionCierra', limite: 1 }))
+        .eventos[0] ?? null,
+  });
+}
+
 export function useEvento(id: number) {
   return useQuery({ queryKey: claves.evento(id), queryFn: () => eventos.ficha(id) });
 }

@@ -29,12 +29,13 @@ export function Cargando({
 
 export function EsqueletoTarjetaEvento() {
   return (
-    <div className="flex overflow-hidden rounded-tarjeta border border-borde bg-superficie">
-      <span className="w-1.5 bg-texto/10" />
+    <div className="flex flex-col overflow-hidden rounded-tarjeta border border-borde bg-superficie">
+      {/* La misma caja que la portada: al llegar los eventos nada salta. */}
+      <Bloque className="aspect-[1200/630] w-full rounded-none" />
       <div className="flex flex-1 gap-3 p-3 sm:p-4">
-        <div className="flex w-14 flex-col items-center gap-2 border-r border-borde pr-3">
-          <Bloque className="h-8 w-9" />
-          <Bloque className="h-3 w-8" />
+        <div className="flex w-12 flex-col items-center gap-2 border-r border-borde pr-3">
+          <Bloque className="h-7 w-8" />
+          <Bloque className="h-3 w-7" />
         </div>
         <div className="flex flex-1 flex-col gap-2">
           <Bloque className="h-3 w-28" />
