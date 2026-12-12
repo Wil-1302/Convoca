@@ -91,14 +91,21 @@ http_estado() { curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
 pedir() { curl -sk --max-time 10 "$@" || true; }
 contiene() { grep -qE -- "$2" <<<"$1"; } # contiene "$texto" regex
 
-login() {
+login() { # login email contrasena
   pedir -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$DIRECTOR_EMAIL\",\"password\":\"$1\"}" "$URL/api/auth/login"
+    -d "{\"email\":\"$1\",\"password\":\"$2\"}" "$URL/api/auth/login"
 }
+token_de() { sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p' <<<"$(login "$1" "$2")"; }
 entra_director() {
-  TOKEN="$(sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p' <<<"$(login "$DIRECTOR_PASSWORD")")"
+  TOKEN="$(token_de "$DIRECTOR_EMAIL" "$DIRECTOR_PASSWORD")"
   [[ -n "$TOKEN" ]] &&
     contiene "$(pedir -H "Authorization: Bearer $TOKEN" "$URL/api/auth/yo")" '"rol":"DIRECTOR"'
+}
+entra_admin() {
+  local token
+  token="$(token_de "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
+  [[ -n "$token" ]] &&
+    contiene "$(pedir -H "Authorization: Bearer $token" "$URL/api/auth/yo")" '"ADMIN"'
 }
 contrasena_incorrecta_401() {
   [[ "$(http_estado -H 'Content-Type: application/json' \
@@ -123,8 +130,9 @@ cabeceras_seguras() {
   grep -qi '^x-content-type-options: nosniff' <<<"$h" && ! grep -qi '^server: nginx/' <<<"$h"
 }
 inicial_idempotente() {
-  contiene "$(printf 'x\n' | dc run --rm -T herramientas npm run --silent db:inicial 2>&1)" \
-    'DIRECTOR: ya existe'
+  local salida
+  salida="$(printf 'x\n' | dc run --rm -T herramientas npm run --silent db:inicial 2>&1)"
+  contiene "$salida" 'DIRECTOR: ya existe' && contiene "$salida" 'ADMIN: ya existe'
 }
 semilla_se_niega() {
   local salida
@@ -161,8 +169,9 @@ comprobar "una ruta de la SPA devuelve index.html" ruta_spa
 comprobar "HTTP redirige a HTTPS" redirige_https
 comprobar "cabeceras de seguridad (CSP, nosniff) y sin version de nginx" cabeceras_seguras
 comprobar "el DIRECTOR inicial entra y /yo dice DIRECTOR" entra_director
+comprobar "el ADMIN inicial entra y /yo dice ADMIN" entra_admin
 comprobar "una contrasena incorrecta da 401" contrasena_incorrecta_401
-comprobar "la carga inicial es idempotente (no crea otro DIRECTOR)" inicial_idempotente
+comprobar "la carga inicial es idempotente (no crea otro DIRECTOR ni otro ADMIN)" inicial_idempotente
 comprobar "la API rechaza sin token: GET /api/solicitudes/mias da 401" \
   test "$(http_estado "$URL/api/solicitudes/mias")" = 401
 comprobar "la API rechaza un token falso: GET /api/bandeja da 401" \
