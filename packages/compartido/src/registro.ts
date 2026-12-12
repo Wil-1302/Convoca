@@ -132,9 +132,15 @@ export const editarUsuarioSchema = z
   );
 export type EditarUsuario = z.infer<typeof editarUsuarioSchema>;
 
+/** De quien: personal (por defecto: alguien con un rol vigente que no es ESTUDIANTE, o sin
+ * roles), estudiantes o todas las cuentas. Con `rol`, manda el rol. */
+export const ALCANCES_USUARIOS = ['personal', 'estudiantes', 'todos'] as const;
+export type AlcanceUsuarios = (typeof ALCANCES_USUARIOS)[number];
+
 export const listarUsuariosSchema = z.object({
   q: z.string().trim().max(100).optional(),
   rol: z.enum(RolUsuario).optional(),
+  alcance: z.enum(ALCANCES_USUARIOS).default('personal'),
 });
 
 export interface UsuarioAdmin {

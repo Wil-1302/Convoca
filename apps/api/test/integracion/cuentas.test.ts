@@ -372,4 +372,24 @@ describe('administracion de cuentas de personal', () => {
     expect((await editar(admin.id, { activo: false })).status).toBe(409);
     expect((await editar(999_999, { activo: false })).status).toBe(404);
   });
+
+  it('la lista muestra al personal por defecto; los estudiantes, si se piden', async () => {
+    await crearUsuario(['ESTUDIANTE'], { email: 'solo-estudiante@undac.edu.pe' });
+    await crearUsuario(['ESTUDIANTE', 'PROMOTOR'], { email: 'promotora@undac.edu.pe' });
+    const correos = async (query: Record<string, string>) =>
+      (
+        (await request(app).get('/api/usuarios/admin').query(query).set('Authorization', token))
+          .body as { data: { email: string }[] }
+      ).data.map((u) => u.email);
+
+    const personal = await correos({});
+    expect(personal).toContain('promotora@undac.edu.pe');
+    expect(personal).toContain('admin-cuentas@convoca.test');
+    expect(personal).not.toContain('solo-estudiante@undac.edu.pe');
+    const estudiantes = await correos({ alcance: 'estudiantes' });
+    expect(estudiantes).toContain('solo-estudiante@undac.edu.pe');
+    expect(estudiantes).not.toContain('admin-cuentas@convoca.test');
+    expect(await correos({ alcance: 'todos' })).toContain('solo-estudiante@undac.edu.pe');
+    expect(await correos({ rol: 'ESTUDIANTE' })).toContain('solo-estudiante@undac.edu.pe');
+  });
 });

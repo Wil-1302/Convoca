@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RolUsuario } from '@convoca/compartido';
+import type { listarUsuariosSchema } from '@convoca/compartido';
 
 export type { PersonaBuscada } from '@convoca/compartido';
 
@@ -31,7 +31,4 @@ export {
 
 export const idUsuarioParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
-export interface ListarUsuariosQuery {
-  q?: string;
-  rol?: RolUsuario;
-}
+export type ListarUsuariosQuery = z.output<typeof listarUsuariosSchema>;
