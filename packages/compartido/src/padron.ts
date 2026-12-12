@@ -93,7 +93,7 @@ export const esApellidoCompuesto = (apellido: string | null): boolean =>
 /**
  * Regla de la UNDAC: inicial del primer nombre + apellido paterno + inicial del apellido
  * materno, en minusculas, sin tildes, la ñ como n y sin espacios.
- * Jonh Wildem / Travezaño / Rodriguez -> jtravezanor@undac.edu.pe
+ * Iván / Ñaupari / Ríos -> inauparir@undac.edu.pe (nombres inventados)
  */
 export function correoInstitucional(persona: {
   nombres: string;
