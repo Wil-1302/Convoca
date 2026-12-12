@@ -202,11 +202,11 @@ export function Cartelera() {
           />
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div
             role="radiogroup"
             aria-label="Modalidad"
-            className="flex overflow-x-auto rounded-control border border-borde bg-superficie p-0.5"
+            className="flex shrink-0 overflow-x-auto rounded-control border border-borde bg-superficie p-0.5"
           >
             {(['', 'PRESENCIAL', 'VIRTUAL', 'HIBRIDO'] as const).map((valor) => {
               const activo = modalidad === valor;
@@ -229,14 +229,14 @@ export function Cartelera() {
               );
             })}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:flex">
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3">
             <Selector
               aria-label="Tipo"
               value={tipo}
               onChange={(e) => {
                 cambiar({ tipo: e.target.value });
               }}
-              className="sm:w-44"
+              className="min-w-0"
             >
               <option value="">Todos los tipos</option>
               {Object.values(TipoEvento).map((t) => (
@@ -251,7 +251,7 @@ export function Cartelera() {
               onChange={(e) => {
                 cambiar({ tema: e.target.value });
               }}
-              className="sm:w-52"
+              className="min-w-0"
             >
               <option value="">Todos los temas</option>
               {temas.map((tema) => (
@@ -267,7 +267,7 @@ export function Cartelera() {
                 onChange={(e) => {
                   cambiar({ cuando: e.target.value });
                 }}
-                className="sm:w-48"
+                className="min-w-0"
               >
                 <option value="">Cualquier fecha</option>
                 {Object.entries(CUANDO).map(([valor, { texto: nombre }]) => (

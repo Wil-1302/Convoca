@@ -21,7 +21,12 @@ export function EventoDestacado({ evento }: { evento: EventoResumen }) {
       aria-label={`Destacado: ${evento.titulo}`}
       className="group se-eleva grid overflow-hidden rounded-tarjeta border border-borde bg-superficie hover:border-borde-fuerte md:grid-cols-[1.35fr_1fr]"
     >
-      <PortadaEvento evento={evento} conTitulo prioridad />
+      <PortadaEvento
+        evento={evento}
+        prioridad
+        rotulo={false}
+        className="md:aspect-auto md:h-full md:min-h-full"
+      />
       <div className="flex flex-col gap-3 p-4 sm:p-6">
         <p className="font-cifra text-[11px] tracking-[0.08em] text-acento uppercase">
           Cierra pronto · {TIPOS_EVENTO[evento.tipo]}

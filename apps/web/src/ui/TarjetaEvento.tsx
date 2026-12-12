@@ -43,6 +43,8 @@ export const TarjetaEvento = memo(function TarjetaEvento({ evento }: { evento: E
   const { dia, mes } = partesFecha(evento.fechaInicio);
   const modalidad = MODALIDADES[evento.modalidad];
   const virtual = evento.modalidad === 'VIRTUAL';
+  // La portada generada lleva el nombre y hace de titulo; con una imagen, va abajo.
+  const generada = evento.portada === null;
 
   return (
     <Link
@@ -53,7 +55,7 @@ export const TarjetaEvento = memo(function TarjetaEvento({ evento }: { evento: E
       )}
     >
       <div className="relative">
-        <PortadaEvento evento={evento} />
+        <PortadaEvento evento={evento} conTitulo etiquetaTitulo="h3" rotulo={false} />
         <span aria-hidden className={cx('absolute inset-x-0 bottom-0 h-1', modalidad.franja)} />
       </div>
       <div className="flex min-w-0 flex-1 gap-3 p-3 sm:p-4">
@@ -69,9 +71,11 @@ export const TarjetaEvento = memo(function TarjetaEvento({ evento }: { evento: E
           <p className="text-[12px] font-semibold tracking-wide text-texto-2 uppercase">
             {TIPOS_EVENTO[evento.tipo]} · {modalidad.texto}
           </p>
-          <h3 className="line-clamp-2 text-[17px] leading-snug group-hover:underline group-hover:decoration-texto/30 group-hover:underline-offset-4">
-            {evento.titulo}
-          </h3>
+          {!generada && (
+            <h3 className="line-clamp-2 text-[17px] leading-snug group-hover:underline group-hover:decoration-texto/30 group-hover:underline-offset-4">
+              {evento.titulo}
+            </h3>
+          )}
           <p className="flex items-center gap-1.5 text-[13px] text-texto-2">
             {virtual ? (
               <MonitorSmartphone aria-hidden className="size-4 shrink-0 text-texto-3" />

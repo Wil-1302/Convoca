@@ -373,7 +373,6 @@ export function EventoNuevo() {
                 type="datetime-local"
                 aria-describedby={describedBy}
                 invalido={invalido}
-                className="sm:max-w-[calc(50%-0.5rem)]"
                 {...register('inscripcionCierra', {
                   validate: (cierre, { fechaInicio }) =>
                     !cierre ||

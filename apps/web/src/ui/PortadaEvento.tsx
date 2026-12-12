@@ -295,18 +295,29 @@ function imagenDelPatron(evento: DatosPortada): string {
   return uri;
 }
 
+type EtiquetaTitulo = 'p' | 'h2' | 'h3';
+
+interface OpcionesTexto {
+  /** El nombre del evento abajo a la izquierda, sobre tinta. */
+  conTitulo?: boolean;
+  /** Con que etiqueta va el nombre: h3 cuando hace de titulo de la tarjeta. */
+  etiquetaTitulo?: EtiquetaTitulo;
+  /** "HACKATÓN · PRESENCIAL" sobre el nombre (quitarlo donde ya se dice al lado). */
+  rotulo?: boolean;
+}
+
 /**
  * Portada generada: un patron propio del tipo de evento, en el color de su modalidad, con un
- * solo trazo en cian. Con `conTitulo`, el nombre del evento abajo a la izquierda, sobre tinta
- * (un degradado apaga el patron ahi).
+ * solo trazo en cian, y el nombre del evento sobre tinta (un degradado apaga el patron ahi).
  */
 export const PortadaGenerada = memo(function PortadaGenerada({
   evento,
   conTitulo = false,
+  etiquetaTitulo: Titulo = 'p',
+  rotulo = true,
   className,
-}: {
+}: OpcionesTexto & {
   evento: DatosPortada;
-  conTitulo?: boolean;
   className?: string;
 }) {
   return (
@@ -326,16 +337,18 @@ export const PortadaGenerada = memo(function PortadaGenerada({
       />
       <div
         aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(to_top_right,var(--fondo)_12%,transparent_62%)]"
+        className="absolute inset-0 bg-[linear-gradient(to_right,var(--fondo)_28%,transparent_70%),linear-gradient(to_top,var(--fondo)_4%,transparent_45%)]"
       />
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-4 sm:p-6">
-        <p className="font-cifra text-[11px] tracking-[0.08em] text-texto-2 uppercase">
-          {TIPOS_EVENTO[evento.tipo]} · {MODALIDADES[evento.modalidad].texto}
-        </p>
-        {conTitulo && (
-          <p className="line-clamp-3 max-w-[85%] font-titulo text-[clamp(20px,4.2cqw,40px)] leading-[1.1] font-semibold tracking-[-0.01em] text-texto">
-            {evento.titulo}
+        {rotulo && (
+          <p className="font-cifra text-[11px] tracking-[0.08em] text-texto-2 uppercase">
+            {TIPOS_EVENTO[evento.tipo]} · {MODALIDADES[evento.modalidad].texto}
           </p>
+        )}
+        {conTitulo && (
+          <Titulo className="line-clamp-3 max-w-[66%] font-titulo text-[clamp(20px,4.6cqw,40px)] leading-[1.1] font-semibold tracking-[-0.01em] text-texto">
+            {evento.titulo}
+          </Titulo>
         )}
       </div>
     </div>
@@ -349,11 +362,12 @@ export const PortadaGenerada = memo(function PortadaGenerada({
 export function PortadaEvento({
   evento,
   conTitulo = false,
+  etiquetaTitulo,
+  rotulo,
   prioridad = false,
   className,
-}: {
+}: OpcionesTexto & {
   evento: DatosPortada & Pick<EventoResumen, 'portada'>;
-  conTitulo?: boolean;
   prioridad?: boolean;
   className?: string;
 }) {
@@ -384,7 +398,7 @@ export function PortadaEvento({
   if (portada?.forma === 'logo') {
     return (
       <div className={cx('relative', className)}>
-        <PortadaGenerada evento={evento} conTitulo={false} />
+        <PortadaGenerada evento={evento} rotulo={rotulo} className="h-full" />
         <div className="absolute inset-0 flex items-center justify-end p-[6%]">
           <img
             src={portada.url}
@@ -400,5 +414,13 @@ export function PortadaEvento({
       </div>
     );
   }
-  return <PortadaGenerada evento={evento} conTitulo={conTitulo} className={className} />;
+  return (
+    <PortadaGenerada
+      evento={evento}
+      conTitulo={conTitulo}
+      etiquetaTitulo={etiquetaTitulo}
+      rotulo={rotulo}
+      className={className}
+    />
+  );
 }

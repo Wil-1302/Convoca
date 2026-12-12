@@ -140,7 +140,7 @@ export function Evento() {
 
       <header className="overflow-hidden rounded-tarjeta border border-borde bg-superficie">
         <div className="relative">
-          <PortadaEvento evento={evento} prioridad />
+          <PortadaEvento evento={evento} prioridad rotulo={false} />
           <span aria-hidden className={cx('absolute inset-x-0 bottom-0 h-1', modalidad.franja)} />
         </div>
         <div className="p-4 sm:p-6">
