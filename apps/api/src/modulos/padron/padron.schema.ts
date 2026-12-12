@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listarPadronSchema } from '@convoca/compartido';
+import type { listarPadronSchema } from '@convoca/compartido';
 import { limpiarNombreArchivo } from '../../dominio/archivos.js';
 
 export {

@@ -28,3 +28,18 @@ export async function recorrer(pagina: Page): Promise<void> {
   });
   await pagina.waitForTimeout(1000); // contadores (900 ms) y sello (520 ms)
 }
+
+/**
+ * Los dias (AAAA-MM-DD, Lima) de la hackaton de la semilla: del miercoles de la semana que
+ * viene (al menos 7 dias desde hoy) al viernes. La misma cuenta que fechasDeLaHackaton en
+ * apps/api/prisma/seed.ts.
+ */
+export function diasDeLaHackaton(hoy = new Date()): { desde: string; hasta: string } {
+  const enLima = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(d);
+  const dia = new Date(`${enLima(hoy)}T00:00:00Z`);
+  const DIA = 86_400_000;
+  const miercoles = new Date(dia.getTime() + (7 + ((3 - dia.getUTCDay() + 7) % 7)) * DIA);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  return { desde: iso(miercoles), hasta: iso(new Date(miercoles.getTime() + 2 * DIA)) };
+}

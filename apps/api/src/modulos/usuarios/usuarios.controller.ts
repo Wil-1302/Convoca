@@ -1,12 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import { responder } from '../../lib/respuesta.js';
-import type {
-  BuscarUsuariosQuery,
-  CrearPersonal,
-  EditarUsuario,
-  ListarUsuariosQuery,
-} from './usuarios.schema.js';
+import type { BuscarUsuariosQuery, CrearPersonal, EditarUsuario } from './usuarios.schema.js';
 import {
   buscarUsuarios,
   crearPersonal,
@@ -20,7 +15,7 @@ export async function getUsuarios(req: Request, res: Response): Promise<void> {
 }
 
 export async function getUsuariosAdmin(req: Request, res: Response): Promise<void> {
-  responder(res, await listarUsuariosAdmin(req.query as unknown as ListarUsuariosQuery));
+  responder(res, await listarUsuariosAdmin(req.query));
 }
 
 export async function postUsuario(req: Request, res: Response): Promise<void> {

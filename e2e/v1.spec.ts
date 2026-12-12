@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { diasDeLaHackaton } from './apoyo';
 import { CONTRASENA } from './entorno';
 
 /**
@@ -90,8 +91,9 @@ test('guion de la v1', async ({ browser }) => {
     await estudiante
       .getByLabel('Docente responsable')
       .selectOption({ label: 'Maria Elena Cardenas Soto' });
-    await estudiante.getByLabel('Desde (salida)').fill('2026-12-09');
-    await estudiante.getByLabel('Hasta (retorno)').fill('2026-12-11');
+    const { desde, hasta } = diasDeLaHackaton();
+    await estudiante.getByLabel('Desde (salida)').fill(desde);
+    await estudiante.getByLabel('Hasta (retorno)').fill(hasta);
     await expect(estudiante.getByText('Guardado')).toHaveCount(4);
     await sacar(estudiante, '02a-borrador-a-medias');
 
@@ -99,7 +101,7 @@ test('guion de la v1', async ({ browser }) => {
     await estudiante.getByRole('link', { name: /Todavía no la envías/ }).click();
     await expect(estudiante).toHaveURL(urlTramite);
     await expect(estudiante.getByLabel('Nombre del equipo')).toHaveValue('Los Cóndores');
-    await expect(estudiante.getByLabel('Hasta (retorno)')).toHaveValue('2026-12-11');
+    await expect(estudiante.getByLabel('Hasta (retorno)')).toHaveValue(diasDeLaHackaton().hasta);
     codigo = (await estudiante.locator('main header p').first().textContent()) ?? '';
     expect(codigo).toMatch(/^HACKATON-/);
 

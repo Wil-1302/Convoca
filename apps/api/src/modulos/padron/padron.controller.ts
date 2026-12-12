@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import { responder } from '../../lib/respuesta.js';
-import type { DatosEstudiantePadron, FilaPadron, ListarPadronQuery } from './padron.schema.js';
+import type { DatosEstudiantePadron, FilaPadron } from './padron.schema.js';
 import {
   agregarEstudiante,
   editarEstudiante,
@@ -17,7 +17,7 @@ import {
 // Entradas ya validadas con zod en la ruta.
 
 export async function getPadron(req: Request, res: Response): Promise<void> {
-  responder(res, await listarPadron(req.query as unknown as ListarPadronQuery));
+  responder(res, await listarPadron(req.query));
 }
 
 export async function postLeer(req: Request, res: Response): Promise<void> {

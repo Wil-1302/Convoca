@@ -7,7 +7,6 @@
  */
 import ExcelJS from 'exceljs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { TextItem } from 'pdfjs-dist/types/src/display/api.js';
 import {
   LIMITES_PADRON,
   anioDeCodigo,
@@ -92,9 +91,9 @@ async function leerPdfMerito(datos: Buffer, nombre: string): Promise<FilaPadron[
       const lineas = new Map<number, { x: number; texto: string }[]>();
       for (const item of contenido.items) {
         if (!('str' in item)) continue;
-        const texto = (item as TextItem).str.trim();
+        const texto = item.str.trim();
         if (!texto) continue;
-        const [, , , , x = 0, y = 0] = (item as TextItem).transform as number[];
+        const [, , , , x = 0, y = 0] = item.transform as number[];
         const clave = Math.round(y);
         const linea = lineas.get(clave) ?? [];
         linea.push({ x, texto });
@@ -205,7 +204,7 @@ function textoDeCelda(valor: ExcelJS.CellValue): string {
   if (valor instanceof Date) return String(valor.getUTCFullYear());
   if ('text' in valor && typeof valor.text === 'string') return valor.text; // hipervinculo
   if ('richText' in valor) return valor.richText.map((t) => t.text).join('');
-  if ('result' in valor) return textoDeCelda(valor.result as ExcelJS.CellValue);
+  if ('result' in valor) return textoDeCelda(valor.result);
   return '';
 }
 
@@ -232,7 +231,7 @@ async function leerExcel(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
 
 /** CSV con coma o punto y coma (Excel en español usa ;), comillas dobles y BOM opcional. */
 export function leerCsv(texto: string, nombre: string): FilaPadron[] {
-  const limpio = texto.replace(/^﻿/, '');
+  const limpio = texto.replace(/^\uFEFF/, '');
   const primera = limpio.split(/\r?\n/, 1)[0] ?? '';
   const separador =
     (primera.match(/;/g)?.length ?? 0) > (primera.match(/,/g)?.length ?? 0) ? ';' : ',';
@@ -241,7 +240,7 @@ export function leerCsv(texto: string, nombre: string): FilaPadron[] {
   let campo = '';
   let entreComillas = false;
   for (let i = 0; i < limpio.length; i += 1) {
-    const c = limpio[i];
+    const c = limpio.charAt(i);
     if (entreComillas) {
       if (c === '"' && limpio[i + 1] === '"') {
         campo += '"';

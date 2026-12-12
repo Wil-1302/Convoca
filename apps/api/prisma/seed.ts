@@ -25,6 +25,7 @@ import {
 import { hashPassword } from '../src/lib/password.js';
 import { cargarFuentes, cargarTramites } from './catalogo.js';
 import { normalizarEtiqueta } from '@convoca/compartido';
+import { fechaLima } from '../src/dominio/tiempo-lima.js';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
@@ -45,6 +46,27 @@ export const PASSWORD_PRUEBAS = 'Convoca2026!';
 const PERIODO_ACTUAL = '2026-II';
 const CICLO_ACTUAL = 7;
 export const INICIO_VIGENCIA = new Date('2026-01-01');
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+const HORA_MS = 60 * 60 * 1000;
+
+/**
+ * La hackaton de prueba: del miercoles de la semana que viene (al menos 7 dias desde hoy, en
+ * Lima) al viernes, de 08:00 a 18:00; la inscripcion cierra el viernes anterior. Relativa a
+ * hoy para que la semilla nunca quede con el evento en el pasado. e2e/apoyo.ts repite la
+ * cuenta (fechasDeLaHackaton) para llenar el permiso con esas fechas.
+ */
+export function fechasDeLaHackaton(hoy = new Date()): { inicio: Date; fin: Date; cierre: Date } {
+  const dia = new Date(`${fechaLima(hoy)}T00:00:00Z`);
+  const hastaMiercoles = (3 - dia.getUTCDay() + 7) % 7;
+  const miercoles = new Date(dia.getTime() + (7 + hastaMiercoles) * DIA_MS);
+  return {
+    inicio: new Date(miercoles.getTime() + 13 * HORA_MS), // 08:00 en Lima
+    fin: new Date(miercoles.getTime() + 2 * DIA_MS + 23 * HORA_MS), // viernes 18:00
+    // viernes anterior, 23:59:59 en Lima
+    cierre: new Date(miercoles.getTime() - 4 * DIA_MS + 5 * HORA_MS - 1000),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // 1. Tipos de tramite
@@ -272,8 +294,9 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
 
   const promotorId = idDe(usuarios, RolUsuario.PROMOTOR);
 
-  // Fechas dentro del semestre 2026-II a proposito: ambos eventos se cruzan con
-  // los horarios sembrados arriba, para probar el calculo de clases afectadas.
+  // Fechas relativas a hoy (ver fechasDeLaHackaton): los dos eventos caen en dias de clase y
+  // se cruzan con los horarios sembrados arriba, para probar el calculo de clases afectadas.
+  const { inicio, fin, cierre } = fechasDeLaHackaton();
   const eventos = [
     {
       titulo: 'Hackaton Andina de Innovacion Minera 2026',
@@ -284,10 +307,10 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       modalidad: ModalidadEvento.PRESENCIAL,
       sede: 'Centro de Convenciones de Huancayo',
       ciudad: 'Huancayo',
-      // Miercoles 9 a viernes 11 de diciembre de 2026 (08:00 a 18:00 hora de Lima)
-      fechaInicio: new Date('2026-12-09T13:00:00Z'),
-      fechaFin: new Date('2026-12-11T23:00:00Z'),
-      inscripcionCierra: new Date('2026-12-04T04:59:59Z'),
+      // De miercoles a viernes (08:00 a 18:00 hora de Lima)
+      fechaInicio: inicio,
+      fechaFin: fin,
+      inscripcionCierra: cierre,
       costo: 0,
       urlOficial: 'https://example.org/hackaton-andina-2026',
       otorgaCertificado: true,
@@ -306,10 +329,10 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       modalidad: ModalidadEvento.HIBRIDO,
       sede: 'Auditorio central',
       ciudad: 'Arequipa',
-      // Lunes 14 a miercoles 16 de diciembre de 2026
-      fechaInicio: new Date('2026-12-14T13:00:00Z'),
-      fechaFin: new Date('2026-12-16T22:00:00Z'),
-      inscripcionCierra: new Date('2026-12-07T04:59:59Z'),
+      // De lunes a miercoles de la semana siguiente a la hackaton
+      fechaInicio: new Date(inicio.getTime() + 5 * DIA_MS),
+      fechaFin: new Date(fin.getTime() + 5 * DIA_MS - HORA_MS),
+      inscripcionCierra: new Date(cierre.getTime() + 3 * DIA_MS),
       costo: 150,
       urlOficial: 'https://example.org/congreso-computacion-2026',
       otorgaCertificado: true,
@@ -437,8 +460,10 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
   const estudianteId = idDe(usuarios, RolUsuario.ESTUDIANTE);
   const hackaton = await prisma.evento.findFirstOrThrow({
     where: { tipo: TipoEvento.HACKATON, fuenteId: null },
-    select: { id: true },
+    select: { id: true, fechaInicio: true, fechaFin: true },
   });
+  const inicio = hackaton.fechaInicio;
+  const fin = hackaton.fechaFin;
 
   const solicitudes = [
     {
@@ -447,8 +472,9 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       tramite: 'HACKATON',
       eventoId: hackaton.id,
       docenteResponsableId: idDe(usuarios, RolUsuario.TUTOR),
-      fechaSalida: new Date('2026-12-08T00:00:00Z'),
-      fechaRetorno: new Date('2026-12-12T00:00:00Z'),
+      // Un dia antes y uno despues de la hackaton (columnas de fecha, sin hora)
+      fechaSalida: new Date(`${fechaLima(new Date(inicio.getTime() - DIA_MS))}T00:00:00Z`),
+      fechaRetorno: new Date(`${fechaLima(new Date(fin.getTime() + DIA_MS))}T00:00:00Z`),
       datos: {
         nombreEquipo: 'Los Andinos',
         retoElegido: 'Trazabilidad del mineral',
