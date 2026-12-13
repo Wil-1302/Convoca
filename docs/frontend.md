@@ -113,7 +113,10 @@ Otras corridas, fuera de `make e2e`:
 - `make capturas-rediseno R=r1`: capturas a 375 y 1280 px de la galeria, el login y el Inicio de
   estudiante, tutor y director (con la semilla demo) en `docs/rediseno/r1/`.
 - `make rendimiento`: navegacion y scroll con la CPU 4x mas lenta; falla si el percentil 95 de
-  la duracion de cuadro pasa de 34 ms.
+  la duracion de cuadro pasa de 34 ms (30 cuadros por segundo) en las pantallas que usan los
+  estudiantes. La galeria `/ui` tiene su propio limite, 50 ms (20 cuadros por segundo): es una
+  herramienta interna que junta todos los componentes en todos sus estados a la vez, algo que
+  ninguna pantalla real hace, y no debe obligar a simplificar las pantallas reales.
 
 `e2e/padron.spec.ts`: el admin importa un padron inventado (un PDF armado en la prueba y un
 CSV), corrige un correo repetido y confirma; una estudiante de ese padron crea su cuenta con
