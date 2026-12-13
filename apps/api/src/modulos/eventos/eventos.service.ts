@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import {
   ACCION_CAMBIO_LOGISTICA,
+  ESCUELA,
   PORTADA,
   avisoCambioLogistica,
   camposLogisticaCambiados,
@@ -15,10 +16,12 @@ import { tipoDeImagen } from '../../dominio/archivos.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
+import { enlaceWeb, enviarCorreo } from '../../lib/correo.js';
 import { obtenerMinio } from '../../lib/clientes.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
+import { crearAvisos } from '../avisos/avisos.service.js';
 import {
   ROLES_CREAN_VERIFICADO,
   ROLES_VERIFICADORES,
@@ -266,6 +269,11 @@ export async function listarPorVerificar(): Promise<EventoResumen[]> {
     select: selectResumen,
   });
   return filas.map(aResumen);
+}
+
+/** Cuantos eventos esperan verificacion (contador de la bandeja). */
+export function contarPorVerificar(): Promise<number> {
+  return prisma.evento.count({ where: { estado: 'PENDIENTE' } });
 }
 
 /** Roles vigentes hoy (dia de Lima). */
@@ -635,27 +643,73 @@ export async function editarEvento(
   return obtenerFicha(id, usuario);
 }
 
-/** Solo un evento PENDIENTE se verifica o se rechaza. */
+/**
+ * Solo un evento PENDIENTE se verifica o se rechaza. A quien lo publico le llega el aviso en
+ * la app y, si lo rechazaron, un correo con el motivo (si el correo falla, el rechazo queda
+ * igual: el aviso en la app basta).
+ */
 async function decidir(
   id: number,
   usuario: UsuarioAutenticado,
   data: Prisma.EventoUpdateManyMutationInput & { verificadoPorId?: number | null },
+  aviso: (evento: { titulo: string }) => { titulo: string; cuerpo: string },
 ): Promise<FichaEvento> {
-  const { count } = await prisma.evento.updateMany({ where: { id, estado: 'PENDIENTE' }, data });
-  if (count === 0) {
-    const existe = await prisma.evento.count({ where: { id } });
-    if (!existe) throw AppError.noEncontrado('Evento no encontrado');
-    throw new AppError(409, 'ESTADO_INVALIDO', 'Solo se puede decidir sobre un evento pendiente');
+  const evento = await transaccion(async (tx) => {
+    const { count } = await tx.evento.updateMany({ where: { id, estado: 'PENDIENTE' }, data });
+    if (count === 0) {
+      const existe = await tx.evento.count({ where: { id } });
+      if (!existe) throw AppError.noEncontrado('Evento no encontrado');
+      throw new AppError(409, 'ESTADO_INVALIDO', 'Solo se puede decidir sobre un evento pendiente');
+    }
+    const fila = await tx.evento.findUniqueOrThrow({
+      where: { id },
+      select: { titulo: true, creadoPor: { select: { id: true, email: true, nombres: true } } },
+    });
+    if (fila.creadoPor && fila.creadoPor.id !== usuario.id) {
+      await crearAvisos(tx, {
+        usuarioIds: [fila.creadoPor.id],
+        ...aviso(fila),
+        enlace: `/eventos/${id}`,
+      });
+    }
+    return fila;
+  });
+
+  if (data.estado === 'RECHAZADO' && evento.creadoPor && evento.creadoPor.id !== usuario.id) {
+    try {
+      await enviarCorreo({
+        para: evento.creadoPor.email,
+        asunto: 'Tu evento no se publicó en Convoca',
+        texto: [
+          `Hola, ${evento.creadoPor.nombres}:`,
+          '',
+          `Revisamos «${evento.titulo}» y no se publicó en la cartelera. El motivo:`,
+          '',
+          `«${typeof data.motivoRechazo === 'string' ? data.motivoRechazo : ''}»`,
+          '',
+          'Si lo puedes corregir, publícalo de nuevo con los datos completos.',
+          '',
+          `Convoca · ${ESCUELA.corto}`,
+        ].join('\n'),
+        boton: { texto: 'Ver mi evento', url: enlaceWeb(`/eventos/${id}`) },
+      });
+    } catch (error) {
+      if (!(error instanceof AppError && error.codigo === 'CORREO_NO_ENVIADO')) throw error;
+    }
   }
   return obtenerFicha(id, usuario);
 }
 
 export function verificarEvento(id: number, usuario: UsuarioAutenticado): Promise<FichaEvento> {
-  return decidir(id, usuario, {
-    estado: 'VERIFICADO',
-    verificadoPorId: usuario.id,
-    motivoRechazo: null,
-  });
+  return decidir(
+    id,
+    usuario,
+    { estado: 'VERIFICADO', verificadoPorId: usuario.id, motivoRechazo: null },
+    (e) => ({
+      titulo: 'Tu evento ya está en la cartelera',
+      cuerpo: `«${e.titulo}» se verificó y ya lo ve toda la escuela.`,
+    }),
+  );
 }
 
 /** Quien rechazo queda en auditoria (el trigger registra el UPDATE con su usuario). */
@@ -664,11 +718,12 @@ export function rechazarEvento(
   motivo: string,
   usuario: UsuarioAutenticado,
 ): Promise<FichaEvento> {
-  return decidir(id, usuario, {
-    estado: 'RECHAZADO',
-    verificadoPorId: null,
-    motivoRechazo: motivo,
-  });
+  return decidir(
+    id,
+    usuario,
+    { estado: 'RECHAZADO', verificadoPorId: null, motivoRechazo: motivo },
+    (e) => ({ titulo: 'Tu evento no se publicó', cuerpo: `«${e.titulo}»: ${motivo}` }),
+  );
 }
 
 // ---------------------------------------------------------------------------

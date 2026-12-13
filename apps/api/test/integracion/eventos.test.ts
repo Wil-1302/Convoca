@@ -4,6 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DOMINIOS_IMAGEN_EXTERNA } from '@convoca/compartido';
 import type { Prisma, RolUsuario } from '../../src/generated/prisma/client.js';
+import type * as ModuloCorreo from '../../src/lib/correo.js';
+import type { Correo } from '../../src/lib/correo.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
@@ -26,6 +28,19 @@ vi.mock('../../src/lib/clientes.js', () => ({
   }),
   cerrarClientes: () => Promise.resolve(),
 }));
+
+// Los correos quedan en memoria para revisarlos.
+const enviados = vi.hoisted((): Correo[] => []);
+vi.mock('../../src/lib/correo.js', async () => {
+  const real = await vi.importActual<typeof ModuloCorreo>('../../src/lib/correo.js');
+  return {
+    ...real,
+    enviarCorreo: (correo: Correo) => {
+      enviados.push(correo);
+      return Promise.resolve();
+    },
+  };
+});
 
 const app = appDePruebas();
 
@@ -469,6 +484,31 @@ describe('crear, ver, editar, verificar y rechazar', () => {
         motivo: 'x',
       });
       expect(estudiante.status).toBe(403);
+    });
+
+    it('quien publico se entera: aviso al verificar; aviso y correo con el motivo al rechazar', async () => {
+      const verificado = await crearId('estudiante');
+      await pedir('post', `/api/eventos/${verificado}/verificar`, 'director');
+      const rechazado = await crearId('estudiante');
+      enviados.length = 0;
+      await pedir('post', `/api/eventos/${rechazado}/rechazar`, 'director').send({
+        motivo: 'La pagina del organizador no existe',
+      });
+      const avisos = await prisma.notificacion.findMany({
+        where: {
+          usuarioId: personas.estudiante.id,
+          enlace: { in: [`/eventos/${verificado}`, `/eventos/${rechazado}`] },
+        },
+        orderBy: { id: 'asc' },
+      });
+      expect(avisos.map((a) => a.enlace)).toEqual([
+        `/eventos/${verificado}`,
+        `/eventos/${rechazado}`,
+      ]);
+      expect(avisos[1]?.cuerpo).toContain('La pagina del organizador no existe');
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0]?.texto).toContain('La pagina del organizador no existe');
+      expect(enviados[0]?.boton.url).toContain(`/eventos/${rechazado}`);
     });
 
     it('verificar un evento inexistente da 404', async () => {
