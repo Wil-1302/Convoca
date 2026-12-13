@@ -186,7 +186,7 @@ async function validarDatos(
   }
 
   if (valores.docenteResponsableId !== null && cambiados.has('docenteResponsableId')) {
-    const roles = await rolesVigentesDe(valores.docenteResponsableId);
+    const roles = await rolesVigentesDe(valores.docenteResponsableId, tx);
     if (!roles.some((rol) => ROLES_DOCENTE_RESPONSABLE.includes(rol))) {
       throw new AppError(
         400,
@@ -595,7 +595,7 @@ async function exigirRolCompatible(
   usuarioId: number,
   rol: AgregarParticipante['rol'],
 ): Promise<void> {
-  const roles = await rolesVigentesDe(usuarioId);
+  const roles = await rolesVigentesDe(usuarioId, tx);
   const compatible =
     rol === 'INTEGRANTE'
       ? roles.includes('ESTUDIANTE')
@@ -605,6 +605,7 @@ async function exigirRolCompatible(
       400,
       'ROL_INCOMPATIBLE',
       rol === 'INTEGRANTE'
+  tx: ClienteTransaccion,
         ? 'Un integrante debe ser estudiante'
         : 'Un docente acompanante debe tener rol DOCENTE o TUTOR',
     );
@@ -660,7 +661,7 @@ async function resolverCuenta(
   if (!destino?.activo) {
     throw new AppError(400, 'USUARIO_INVALIDO', 'El usuario no existe o esta desactivado');
   }
-  await exigirRolCompatible(usuarioId, rol);
+  await exigirRolCompatible(tx, usuarioId, rol);
   return { usuarioId, padronId: destino.padron?.id ?? null, sinCuenta: null };
 }
 
@@ -903,7 +904,7 @@ export async function contextoDeEnvio(
         ? null
         : {
             id: fila.docenteResponsableId,
-            roles: await rolesVigentesDe(fila.docenteResponsableId),
+            roles: await rolesVigentesDe(fila.docenteResponsableId, cliente),
           },
     participantes: fila._count.participantes,
     solicitaApoyo: tipo.permiteMonto,

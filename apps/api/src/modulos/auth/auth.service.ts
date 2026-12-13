@@ -3,7 +3,7 @@ import type { RolUsuario } from '@convoca/compartido';
 import { AppError } from '../../lib/app-error.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { hashPassword, verificarPassword } from '../../lib/password.js';
-import { prisma, transaccion } from '../../lib/prisma.js';
+import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import {
   DURACION_REFRESH_MS,
   VENTANA_GRACIA_MS,
@@ -34,9 +34,12 @@ function hoyEnLima(): Date {
   return new Date(`${hoy}T00:00:00Z`);
 }
 
-async function consultarRolesVigentes(usuarioId: number): Promise<RolVigente[]> {
+async function consultarRolesVigentes(
+  usuarioId: number,
+  cliente: ClienteTransaccion | typeof prisma = prisma,
+): Promise<RolVigente[]> {
   const hoy = hoyEnLima();
-  const filas = await prisma.rolAsignado.findMany({
+  const filas = await cliente.rolAsignado.findMany({
     where: {
       usuarioId,
       vigenteDesde: { lte: hoy },
@@ -51,9 +54,16 @@ async function consultarRolesVigentes(usuarioId: number): Promise<RolVigente[]> 
   }));
 }
 
-/** Roles vigentes hoy de cualquier usuario (sin repetir). */
-export async function rolesVigentesDe(usuarioId: number): Promise<RolUsuario[]> {
-  return [...new Set((await consultarRolesVigentes(usuarioId)).map((r) => r.rol))];
+/**
+ * Roles vigentes hoy de cualquier usuario (sin repetir). Dentro de una transaccion, pasale
+ * su cliente: pedir otra conexion del pool mientras se tiene una abierta bloquea todo cuando
+ * hay tantas transacciones a la vez como conexiones.
+ */
+export async function rolesVigentesDe(
+  usuarioId: number,
+  cliente: ClienteTransaccion | typeof prisma = prisma,
+): Promise<RolUsuario[]> {
+  return [...new Set((await consultarRolesVigentes(usuarioId, cliente)).map((r) => r.rol))];
 }
 
 /** Para middleware/auth.ts: el usuario debe existir, estar activo; solo roles vigentes. */
