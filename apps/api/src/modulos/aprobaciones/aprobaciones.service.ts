@@ -154,7 +154,11 @@ async function avisar(
   mensaje: { titulo: string; cuerpo: string } | null,
   actorId: number | null,
 ): Promise<void> {
-  const participantes = [fila.solicitanteId, ...fila.participantes.map((p) => p.usuarioId)];
+  // Quien todavia no tiene cuenta no recibe avisos en la app.
+  const participantes = [
+    fila.solicitanteId,
+    ...fila.participantes.flatMap((p) => (p.usuarioId === null ? [] : [p.usuarioId])),
+  ];
   if (mensaje) {
     await crearAvisos(tx, {
       usuarioIds: participantes.filter((id) => id !== actorId),

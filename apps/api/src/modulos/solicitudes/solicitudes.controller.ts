@@ -4,12 +4,14 @@ import { responder } from '../../lib/respuesta.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
 import type {
   AgregarParticipante,
+  BuscarEstudiantesQuery,
   CrearSolicitud,
   EditarSolicitud,
   ListarMisSolicitudesQuery,
 } from './solicitudes.schema.js';
 import {
   agregarParticipante,
+  buscarEstudiantes,
   crearSolicitud,
   editarSolicitud,
   eliminarSolicitud,
@@ -53,6 +55,11 @@ export async function postParticipante(req: Request, res: Response): Promise<voi
 }
 
 export async function deleteParticipante(req: Request, res: Response): Promise<void> {
-  const usuarioId = Number(req.params.usuarioId);
-  responder(res, await quitarParticipante(idDe(req), usuarioId, usuarioDe(req)));
+  const participanteId = Number(req.params.participanteId);
+  responder(res, await quitarParticipante(idDe(req), participanteId, usuarioDe(req)));
+}
+
+export async function getEstudiantes(req: Request, res: Response): Promise<void> {
+  const consulta = req.query as unknown as BuscarEstudiantesQuery;
+  responder(res, await buscarEstudiantes(consulta));
 }

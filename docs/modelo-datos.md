@@ -126,6 +126,29 @@ participante…" y funciona igual con 1 o con 6 personas. `tipos_tramite.es_grup
 el formulario permite agregar más de uno; no cambia el modelo. `confirmado` registra que cada
 integrante aceptó ser incluido, para que nadie quede comprometido en un trámite sin saberlo.
 
+**Participantes que todavía no tienen cuenta.** Un docente que arma una visita técnica con 30
+estudiantes no puede esperar a que todos se registren: los busca en el padrón y los agrega. Esa
+persona entra a `participantes` como cualquier otra, con `padron_id` (su fila en
+`padron_estudiantes`) y `usuario_id` en null. Así la regla no se rompe: sigue siendo una fila de
+`participantes`, no una tabla aparte de "invitados".
+
+- La fila tiene su propio `id` (la clave ya no puede ser `(solicitud_id, usuario_id)`), con dos
+  únicos, `(solicitud_id, usuario_id)` y `(solicitud_id, padron_id)`, para no repetir a nadie.
+  Quien ya tiene cuenta y viene del padrón lleva los dos.
+- CHECK `participantes_cuenta_o_padron`: al menos uno de los dos. CHECK
+  `participantes_lider_con_cuenta`: el `LIDER` (el solicitante) siempre tiene cuenta.
+- Al agregarla le llega un correo: «Te agregaron a la solicitud de … en Convoca; crea tu cuenta
+  para seguirla». Si el correo falla, igual queda agregada.
+- Cuando crea su cuenta (`completarRegistro`), en la misma transacción se le pone su
+  `usuario_id` a toda fila con su `padron_id`: entra y ya ve la solicitud en sus trámites.
+- Mientras no tenga cuenta, cuenta como participante para enviar, pero no recibe avisos en la
+  app ni tiene clases afectadas (no tiene matrículas). Las clases se calculan al pedirlas, así
+  que aparecen solas cuando crea su cuenta y se matricula; `GET .../clases-afectadas` dice
+  cuántos faltan (`sinCuenta`).
+- Un `RETIRADO` del padrón no se puede agregar. Nunca se expone el correo del padrón: la búsqueda
+  (`GET /api/solicitudes/estudiantes`) devuelve nombre, año de ingreso y, si tiene cuenta, su
+  código.
+
 ### 3. Por qué `aprobaciones` y `auditoria` no se actualizan nunca
 
 Son el registro de quién decidió qué y cuándo. Una aprobación de un permiso institucional tiene

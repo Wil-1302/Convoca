@@ -1,6 +1,9 @@
 import {
+  ESCUELA,
   ESTADOS_EDITABLES,
+  apellidosDelPadron,
   construirEsquemaDatos,
+  miniPasos,
   type Campo,
   type EstadoSolicitud,
   type RolUsuario,
@@ -8,9 +11,10 @@ import {
 import type { ContextoDe } from '../../dominio/solicitudes/maquina-estados.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
+import { enviarCorreo } from '../../lib/correo.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
-import { fechaDeColumna } from '../../dominio/tiempo-lima.js';
+import { fechaDeColumna, fechaLima } from '../../dominio/tiempo-lima.js';
 import { esAprobadorDeSolicitud, firmaLaCadena, rolesVigentesDe } from '../auth/auth.service.js';
 import {
   aTipoPublico,
@@ -20,10 +24,12 @@ import {
 import {
   cursorSolicitudesSchema,
   type AgregarParticipante,
+  type BuscarEstudiantesQuery,
   type CrearSolicitud,
   type CursorSolicitudes,
   type DetalleSolicitud,
   type EditarSolicitud,
+  type EstudianteBuscado,
   type ListarMisSolicitudesQuery,
   type PaginaSolicitudes,
   type ParticipanteSolicitud,
@@ -223,6 +229,28 @@ async function validarDatos(
 // Lectura
 // ---------------------------------------------------------------------------
 
+/** Un participante, con cuenta o solo en el padron. */
+const selectParticipante = {
+  id: true,
+  usuarioId: true,
+  rol: true,
+  confirmado: true,
+  usuario: { select: { nombres: true, apellidos: true, codigoAlumno: true } },
+  padron: { select: { nombres: true, apellidoPaterno: true, apellidoMaterno: true } },
+} satisfies Prisma.ParticipanteSelect;
+
+type FilaParticipante = Prisma.ParticipanteGetPayload<{ select: typeof selectParticipante }>;
+
+/** El nombre sale de la cuenta si la tiene; si no, del padron (el CHECK asegura uno). */
+function aParticipante({ usuario, padron, ...fila }: FilaParticipante): ParticipanteSolicitud {
+  return {
+    ...fila,
+    nombres: usuario?.nombres ?? padron?.nombres ?? '',
+    apellidos: usuario?.apellidos ?? (padron ? apellidosDelPadron(padron) : ''),
+    codigoAlumno: usuario?.codigoAlumno ?? null,
+  };
+}
+
 const selectDetalle = {
   id: true,
   codigo: true,
@@ -243,14 +271,7 @@ const selectDetalle = {
   evento: { select: { id: true, titulo: true, fechaInicio: true, fechaFin: true } },
   solicitante: persona,
   docenteResponsable: persona,
-  participantes: {
-    orderBy: [{ rol: 'asc' }, { usuarioId: 'asc' }],
-    select: {
-      rol: true,
-      confirmado: true,
-      usuario: { select: { id: true, nombres: true, apellidos: true, codigoAlumno: true } },
-    },
-  },
+  participantes: { orderBy: [{ rol: 'asc' }, { id: 'asc' }], select: selectParticipante },
   aprobaciones: {
     orderBy: { id: 'asc' },
     select: { paso: true, decision: true, comentario: true, firmadaEn: true, aprobador: persona },
@@ -274,9 +295,10 @@ type FilaDetalle = Prisma.SolicitudGetPayload<{ select: typeof selectDetalle }>;
 const decimal = (valor: Prisma.Decimal | null): string | null => valor?.toFixed(2) ?? null;
 
 function aDetalle(fila: FilaDetalle): DetalleSolicitud {
-  const { solicitanteId: _s, tipoTramite, aprobaciones, datos, ...resto } = fila;
+  const { solicitanteId: _s, tipoTramite, aprobaciones, datos, participantes, ...resto } = fila;
   return {
     ...resto,
+    participantes: participantes.map(aParticipante),
     fechaSalida: fila.fechaSalida && fechaDeColumna(fila.fechaSalida),
     fechaRetorno: fila.fechaRetorno && fechaDeColumna(fila.fechaRetorno),
     datos: comoObjeto(datos),
@@ -288,11 +310,11 @@ function aDetalle(fila: FilaDetalle): DetalleSolicitud {
 }
 
 async function puedeVer(
-  fila: { id: number; solicitanteId: number; participantes: { usuario: { id: number } }[] },
+  fila: { id: number; solicitanteId: number; participantes: { usuarioId: number | null }[] },
   usuario: UsuarioAutenticado,
 ): Promise<boolean> {
   if (fila.solicitanteId === usuario.id) return true;
-  if (fila.participantes.some((p) => p.usuario.id === usuario.id)) return true;
+  if (fila.participantes.some((p) => p.usuarioId === usuario.id)) return true;
   if (usuario.roles.includes('DIRECTOR')) return true;
   return (
     (await esAprobadorDeSolicitud(usuario, fila.id)) || (await firmaLaCadena(usuario, fila.id))
@@ -303,7 +325,7 @@ async function puedeVer(
 export async function puedeVerSolicitud(id: number, usuario: UsuarioAutenticado): Promise<boolean> {
   const fila = await prisma.solicitud.findUnique({
     where: { id },
-    select: { id: true, solicitanteId: true, participantes: { select: { usuario: persona } } },
+    select: { id: true, solicitanteId: true, participantes: { select: { usuarioId: true } } },
   });
   return fila !== null && (await puedeVer(fila, usuario));
 }
@@ -372,18 +394,26 @@ export async function listarMias(
         },
       },
       evento: { select: { id: true, titulo: true } },
+      aprobaciones: { orderBy: { id: 'asc' }, select: { paso: true, decision: true } },
     },
   });
 
   const pagina = filas.slice(0, consulta.limite);
   const ultimo = pagina.at(-1);
   const solicitudes: SolicitudResumen[] = pagina.map(
-    ({ solicitanteId, tipoTramite: { pasos, ...tipo }, montoSolicitado, ...fila }) => ({
+    ({
+      solicitanteId,
+      tipoTramite: { pasos, ...tipo },
+      montoSolicitado,
+      aprobaciones,
+      ...fila
+    }) => ({
       ...fila,
       pasoRol: pasos.find((p) => p.orden === fila.pasoActual)?.rolAprobador ?? null,
       tipo,
       montoSolicitado: decimal(montoSolicitado),
       miRol: solicitanteId === usuario.id ? 'SOLICITANTE' : 'PARTICIPANTE',
+      pasos: miniPasos({ estado: fila.estado, pasoActual: fila.pasoActual, pasos, aprobaciones }),
     }),
   );
   return {
@@ -477,7 +507,7 @@ export async function cargarParaEditar(
       codigo: true,
       datos: true,
       tipoTramite: { select: selectTipoTramite },
-      participantes: { select: { usuario: { select: { id: true } } } },
+      participantes: { select: { usuarioId: true } },
     },
   });
   if (!fila || !(await puedeVer(fila, usuario))) throw noEncontrada();
@@ -548,80 +578,283 @@ async function participantesDe(
   tx: ClienteTransaccion,
   solicitudId: number,
 ): Promise<ParticipanteSolicitud[]> {
-  return tx.participante.findMany({
+  const filas = await tx.participante.findMany({
     where: { solicitudId },
-    orderBy: [{ rol: 'asc' }, { usuarioId: 'asc' }],
-    select: {
-      rol: true,
-      confirmado: true,
-      usuario: { select: { id: true, nombres: true, apellidos: true, codigoAlumno: true } },
-    },
+    orderBy: [{ rol: 'asc' }, { id: 'asc' }],
+    select: selectParticipante,
   });
+  return filas.map(aParticipante);
 }
 
 const yaParticipa = (): AppError =>
-  new AppError(409, 'YA_PARTICIPA', 'El usuario ya figura en la solicitud');
+  new AppError(409, 'YA_PARTICIPA', 'Esa persona ya figura en la solicitud');
 
+/** Rol vigente que pide cada rol de participante. */
+async function exigirRolCompatible(
+  usuarioId: number,
+  rol: AgregarParticipante['rol'],
+): Promise<void> {
+  const roles = await rolesVigentesDe(usuarioId);
+  const compatible =
+    rol === 'INTEGRANTE'
+      ? roles.includes('ESTUDIANTE')
+      : roles.some((r) => ROLES_DOCENTE_RESPONSABLE.includes(r));
+  if (!compatible) {
+    throw new AppError(
+      400,
+      'ROL_INCOMPATIBLE',
+      rol === 'INTEGRANTE'
+        ? 'Un integrante debe ser estudiante'
+        : 'Un docente acompanante debe tener rol DOCENTE o TUTOR',
+    );
+  }
+}
+
+/** A quien se agrega, ya resuelto: su cuenta (si la tiene) y su fila del padron (si viene de ahi). */
+interface Destino {
+  usuarioId: number | null;
+  padronId: number | null;
+  /** Para el correo a quien todavia no tiene cuenta. */
+  sinCuenta: { correo: string; nombres: string } | null;
+}
+
+async function resolverDestino(
+  tx: ClienteTransaccion,
+  { usuarioId, padronId, rol }: AgregarParticipante,
+): Promise<Destino> {
+  if (padronId !== undefined) {
+    const fila = await tx.padronEstudiante.findUnique({
+      where: { id: padronId },
+      select: { estado: true, usuarioId: true, correo: true, nombres: true },
+    });
+    if (!fila || fila.estado === 'RETIRADO') {
+      throw new AppError(400, 'PADRON_INVALIDO', 'Esa persona no esta en el padron vigente');
+    }
+    if (rol !== 'INTEGRANTE') {
+      throw new AppError(400, 'ROL_INCOMPATIBLE', 'Desde el padron solo se agregan integrantes');
+    }
+    if (fila.usuarioId !== null) {
+      // Ya creo su cuenta: va como cualquier cuenta, con su fila del padron.
+      return { ...(await resolverCuenta(tx, fila.usuarioId, rol)), padronId };
+    }
+    return {
+      usuarioId: null,
+      padronId,
+      sinCuenta: { correo: fila.correo, nombres: fila.nombres },
+    };
+  }
+  if (usuarioId === undefined) throw AppError.solicitudInvalida('Indica a quien agregar');
+  return resolverCuenta(tx, usuarioId, rol);
+}
+
+async function resolverCuenta(
+  tx: ClienteTransaccion,
+  usuarioId: number,
+  rol: AgregarParticipante['rol'],
+): Promise<Destino> {
+  const destino = await tx.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { activo: true, padron: { select: { id: true } } },
+  });
+  if (!destino?.activo) {
+    throw new AppError(400, 'USUARIO_INVALIDO', 'El usuario no existe o esta desactivado');
+  }
+  await exigirRolCompatible(usuarioId, rol);
+  return { usuarioId, padronId: destino.padron?.id ?? null, sinCuenta: null };
+}
+
+/**
+ * Agrega a alguien: una cuenta o una fila del padron. A quien no tiene cuenta le llega un
+ * correo para crearla; cuando la crea, ya ve la solicitud (completarRegistro le pone su
+ * usuario_id). El correo sale despues de confirmar: si falla, la persona igual queda agregada.
+ */
 export async function agregarParticipante(
   id: number,
-  { usuarioId, rol }: AgregarParticipante,
+  entrada: AgregarParticipante,
   usuario: UsuarioAutenticado,
 ): Promise<ParticipanteSolicitud[]> {
-  return transaccion(async (tx) => {
+  const { participantes, aviso } = await transaccion(async (tx) => {
     const solicitud = await cargarParaEditar(tx, id, usuario, 'cambiar participantes de');
     if (!solicitud.tipoTramite.esGrupal) {
       throw new AppError(409, 'TRAMITE_INDIVIDUAL', 'Este tramite no admite mas participantes');
     }
-    if (usuarioId === solicitud.solicitanteId) throw yaParticipa();
+    if (entrada.usuarioId === solicitud.solicitanteId) throw yaParticipa();
+    const destino = await resolverDestino(tx, entrada);
+    if (destino.usuarioId === solicitud.solicitanteId) throw yaParticipa();
 
-    const destino = await tx.usuario.findUnique({
-      where: { id: usuarioId },
-      select: { activo: true },
+    const repetido = await tx.participante.findFirst({
+      where: {
+        solicitudId: id,
+        OR: [
+          ...(destino.usuarioId === null ? [] : [{ usuarioId: destino.usuarioId }]),
+          ...(destino.padronId === null ? [] : [{ padronId: destino.padronId }]),
+        ],
+      },
+      select: { id: true },
     });
-    if (!destino?.activo) {
-      throw new AppError(400, 'USUARIO_INVALIDO', 'El usuario no existe o esta desactivado');
-    }
-    const roles = await rolesVigentesDe(usuarioId);
-    const compatible =
-      rol === 'INTEGRANTE'
-        ? roles.includes('ESTUDIANTE')
-        : roles.some((r) => ROLES_DOCENTE_RESPONSABLE.includes(r));
-    if (!compatible) {
-      throw new AppError(
-        400,
-        'ROL_INCOMPATIBLE',
-        rol === 'INTEGRANTE'
-          ? 'Un integrante debe ser estudiante'
-          : 'Un docente acompanante debe tener rol DOCENTE o TUTOR',
-      );
-    }
-
+    if (repetido) throw yaParticipa();
     try {
-      await tx.participante.create({ data: { solicitudId: id, usuarioId, rol } });
+      await tx.participante.create({
+        data: {
+          solicitudId: id,
+          usuarioId: destino.usuarioId,
+          padronId: destino.padronId,
+          rol: entrada.rol,
+        },
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw yaParticipa();
       }
       throw error;
     }
-    return participantesDe(tx, id);
+    const quien = await tx.usuario.findUniqueOrThrow({
+      where: { id: usuario.id },
+      select: { nombres: true, apellidos: true },
+    });
+    const aviso = destino.sinCuenta && {
+      ...destino.sinCuenta,
+      tramite: solicitud.tipoTramite.nombre,
+      codigo: solicitud.codigo,
+      quien: `${quien.nombres} ${quien.apellidos}`,
+    };
+    return { participantes: await participantesDe(tx, id), aviso };
   });
+
+  if (aviso) {
+    try {
+      await enviarCorreo({
+        para: aviso.correo,
+        asunto: `Te agregaron a una solicitud en Convoca`,
+        texto: [
+          `Hola, ${aviso.nombres}:`,
+          '',
+          `Te agregaron a la solicitud de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
+          'cuenta para seguirla.',
+          '',
+          `La armó ${aviso.quien}. Para crear tu cuenta, entra a Convoca, pulsa «Crear mi`,
+          `cuenta» y escribe este correo (${aviso.correo}). Apenas la crees, la solicitud`,
+          'aparece en tus trámites.',
+          '',
+          `Convoca · ${ESCUELA.corto}`,
+        ].join('\n'),
+      });
+    } catch (error) {
+      // Ya quedo agregada: el correo es un aviso, no una condicion.
+      if (!(error instanceof AppError && error.codigo === 'CORREO_NO_ENVIADO')) throw error;
+    }
+  }
+  return participantes;
 }
 
 export async function quitarParticipante(
   id: number,
-  usuarioId: number,
+  participanteId: number,
   usuario: UsuarioAutenticado,
 ): Promise<ParticipanteSolicitud[]> {
   return transaccion(async (tx) => {
     const solicitud = await cargarParaEditar(tx, id, usuario, 'cambiar participantes de');
-    if (usuarioId === solicitud.solicitanteId) {
+    const fila = await tx.participante.findFirst({
+      where: { id: participanteId, solicitudId: id },
+      select: { usuarioId: true },
+    });
+    if (!fila) throw AppError.noEncontrado('Esa persona no figura en la solicitud');
+    if (fila.usuarioId === solicitud.solicitanteId) {
       throw new AppError(409, 'NO_PUEDE_QUITARSE', 'El solicitante no puede quitarse a si mismo');
     }
-    const { count } = await tx.participante.deleteMany({ where: { solicitudId: id, usuarioId } });
-    if (count === 0) throw AppError.noEncontrado('El usuario no figura en la solicitud');
+    await tx.participante.delete({ where: { id: participanteId } });
     return participantesDe(tx, id);
   });
+}
+
+/**
+ * Estudiantes para agregar a una solicitud: el padron vigente (con cuenta o sin ella) y las
+ * cuentas de estudiante que no vienen del padron. Busca por cada palabra en nombres y
+ * apellidos (y por codigo de alumno en las cuentas). Sin correos: solo lo que hace falta
+ * para reconocer a la persona.
+ */
+export async function buscarEstudiantes(
+  { q }: BuscarEstudiantesQuery,
+  limite = 12,
+): Promise<EstudianteBuscado[]> {
+  const palabras = q.split(/\s+/).filter(Boolean);
+  const enPadron: Prisma.PadronEstudianteWhereInput[] = palabras.map((palabra) => ({
+    OR: [
+      { nombres: { contains: palabra, mode: 'insensitive' } },
+      { apellidoPaterno: { contains: palabra, mode: 'insensitive' } },
+      { apellidoMaterno: { contains: palabra, mode: 'insensitive' } },
+      { usuario: { codigoAlumno: { startsWith: palabra, mode: 'insensitive' } } },
+    ],
+  }));
+  const enCuentas: Prisma.UsuarioWhereInput[] = palabras.map((palabra) => ({
+    OR: [
+      { nombres: { contains: palabra, mode: 'insensitive' } },
+      { apellidos: { contains: palabra, mode: 'insensitive' } },
+      { codigoAlumno: { startsWith: palabra, mode: 'insensitive' } },
+    ],
+  }));
+  const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
+  const [padron, cuentas] = await Promise.all([
+    prisma.padronEstudiante.findMany({
+      where: { AND: [{ estado: { not: 'RETIRADO' } }, ...enPadron] },
+      orderBy: [{ apellidoPaterno: 'asc' }, { apellidoMaterno: 'asc' }, { nombres: 'asc' }],
+      take: limite,
+      select: {
+        id: true,
+        nombres: true,
+        apellidoPaterno: true,
+        apellidoMaterno: true,
+        anioIngreso: true,
+        usuario: { select: { id: true, codigoAlumno: true, activo: true } },
+      },
+    }),
+    prisma.usuario.findMany({
+      where: {
+        AND: [
+          { activo: true, padron: { is: null } },
+          {
+            roles: {
+              some: {
+                rol: 'ESTUDIANTE',
+                vigenteDesde: { lte: hoy },
+                OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: hoy } }],
+              },
+            },
+          },
+          ...enCuentas,
+        ],
+      },
+      orderBy: [{ apellidos: 'asc' }, { nombres: 'asc' }],
+      take: limite,
+      select: { id: true, nombres: true, apellidos: true, codigoAlumno: true },
+    }),
+  ]);
+  const resultados: EstudianteBuscado[] = [
+    ...padron
+      .filter((f) => f.usuario === null || f.usuario.activo)
+      .map((f) => ({
+        usuarioId: f.usuario?.id ?? null,
+        padronId: f.id,
+        nombres: f.nombres,
+        apellidos: apellidosDelPadron(f),
+        codigoAlumno: f.usuario?.codigoAlumno ?? null,
+        anioIngreso: f.anioIngreso,
+      })),
+    ...cuentas.map((u) => ({
+      usuarioId: u.id,
+      padronId: null,
+      nombres: u.nombres,
+      apellidos: u.apellidos,
+      codigoAlumno: u.codigoAlumno,
+      anioIngreso: null,
+    })),
+  ];
+  return resultados
+    .sort(
+      (a, b) =>
+        a.apellidos.localeCompare(b.apellidos, 'es') || a.nombres.localeCompare(b.nombres, 'es'),
+    )
+    .slice(0, limite);
 }
 
 // ---------------------------------------------------------------------------

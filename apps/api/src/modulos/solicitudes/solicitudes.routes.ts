@@ -1,9 +1,10 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { autenticar } from '../../middleware/auth.js';
 import { validar } from '../../middleware/validacion.js';
 import {
   deleteParticipante,
   deleteSolicitud,
+  getEstudiantes,
   getMias,
   getSolicitud,
   patchSolicitud,
@@ -12,6 +13,7 @@ import {
 } from './solicitudes.controller.js';
 import {
   agregarParticipanteSchema,
+  buscarEstudiantesQuerySchema,
   crearSolicitudSchema,
   editarSolicitudSchema,
   idSolicitudParamsSchema,
@@ -21,27 +23,37 @@ import {
 
 /**
  * Los permisos sobre una solicitud concreta (verla, editarla, sus participantes) los
- * decide el servicio, porque quien no puede verla debe recibir 404 y no 403.
+ * decide el servicio, porque quien no puede verla debe recibir 404 y no 403. La busqueda de
+ * estudiantes (padron y cuentas) pasa por `limiteBusqueda` (por usuario y por minuto).
  */
-export const solicitudesRouter: Router = Router();
-const params = idSolicitudParamsSchema;
+export function crearSolicitudesRouter(limiteBusqueda: RequestHandler): Router {
+  const router = Router();
+  const params = idSolicitudParamsSchema;
 
-solicitudesRouter.use(autenticar);
+  router.use(autenticar);
 
-solicitudesRouter.post('/', validar({ body: crearSolicitudSchema }), postSolicitud);
-// Antes de /:id, para que "mias" no se tome como un id.
-solicitudesRouter.get('/mias', validar({ query: listarMisSolicitudesQuerySchema }), getMias);
-solicitudesRouter.get('/:id', validar({ params }), getSolicitud);
-solicitudesRouter.patch('/:id', validar({ params, body: editarSolicitudSchema }), patchSolicitud);
-solicitudesRouter.delete('/:id', validar({ params }), deleteSolicitud);
+  router.post('/', validar({ body: crearSolicitudSchema }), postSolicitud);
+  // Antes de /:id, para que "mias" y "estudiantes" no se tomen como un id.
+  router.get('/mias', validar({ query: listarMisSolicitudesQuerySchema }), getMias);
+  router.get(
+    '/estudiantes',
+    validar({ query: buscarEstudiantesQuerySchema }),
+    limiteBusqueda,
+    getEstudiantes,
+  );
+  router.get('/:id', validar({ params }), getSolicitud);
+  router.patch('/:id', validar({ params, body: editarSolicitudSchema }), patchSolicitud);
+  router.delete('/:id', validar({ params }), deleteSolicitud);
 
-solicitudesRouter.post(
-  '/:id/participantes',
-  validar({ params, body: agregarParticipanteSchema }),
-  postParticipante,
-);
-solicitudesRouter.delete(
-  '/:id/participantes/:usuarioId',
-  validar({ params: participanteParamsSchema }),
-  deleteParticipante,
-);
+  router.post(
+    '/:id/participantes',
+    validar({ params, body: agregarParticipanteSchema }),
+    postParticipante,
+  );
+  router.delete(
+    '/:id/participantes/:participanteId',
+    validar({ params: participanteParamsSchema }),
+    deleteParticipante,
+  );
+  return router;
+}

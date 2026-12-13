@@ -213,6 +213,28 @@ export interface MiniPaso {
   estado: EstadoMiniPaso;
 }
 
+/** El estado de cada paso de la cadena, para la mini linea (tablero y Mis tramites). */
+export function miniPasos(fila: {
+  estado: string;
+  pasoActual: number | null;
+  pasos: readonly { orden: number; rolAprobador: RolUsuario }[];
+  aprobaciones: readonly { paso: number; decision: string }[];
+}): MiniPaso[] {
+  const abiertos = ['ENVIADA', 'EN_REVISION', 'OBSERVADA'];
+  return [...fila.pasos]
+    .sort((a, b) => a.orden - b.orden)
+    .map((paso) => {
+      const ultima = fila.aprobaciones.filter((a) => a.paso === paso.orden).at(-1);
+      let estado: EstadoMiniPaso = 'pendiente';
+      if (abiertos.includes(fila.estado) && fila.pasoActual === paso.orden) {
+        estado = fila.estado === 'OBSERVADA' ? 'observado' : 'actual';
+      } else if (ultima?.decision === 'APROBADA') estado = 'firmado';
+      else if (ultima?.decision === 'OMITIDA') estado = 'omitido';
+      else if (ultima?.decision === 'RECHAZADA') estado = 'rechazado';
+      return { orden: paso.orden, rol: paso.rolAprobador, estado };
+    });
+}
+
 export interface TramiteTablero<TFecha = string> {
   id: number;
   codigo: string;

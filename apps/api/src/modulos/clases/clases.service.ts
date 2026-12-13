@@ -42,12 +42,15 @@ export async function clasesAfectadas(
       fechaRetorno: true,
       evento: { select: { fechaInicio: true, fechaFin: true } },
       participantes: {
-        orderBy: [{ rol: 'asc' }, { usuarioId: 'asc' }],
+        orderBy: [{ rol: 'asc' }, { id: 'asc' }],
         select: { usuario: persona },
       },
     },
   });
-  const ids = solicitud.participantes.map((p) => p.usuario.id);
+  // Quien todavia no tiene cuenta no tiene matriculas: se cuenta aparte.
+  const conCuenta = solicitud.participantes.flatMap((p) => (p.usuario ? [p.usuario] : []));
+  const sinCuenta = solicitud.participantes.length - conCuenta.length;
+  const ids = conCuenta.map((u) => u.id);
   const esParticipante = solicitud.solicitanteId === usuario.id || ids.includes(usuario.id);
   if (
     !esParticipante &&
@@ -74,7 +77,8 @@ export async function clasesAfectadas(
       origen,
       desde: null,
       hasta: null,
-      participantes: solicitud.participantes.map(({ usuario: u }) => ({ usuario: u, clases: [] })),
+      participantes: conCuenta.map((u) => ({ usuario: u, clases: [] })),
+      sinCuenta,
       total: { clases: 0, cursos: 0 },
     };
   }
@@ -123,7 +127,7 @@ export async function clasesAfectadas(
       }));
 
   const cruce = cruzarClases(
-    solicitud.participantes.map(({ usuario: u }) => ({
+    conCuenta.map((u) => ({
       participante: u,
       horarios: deParticipante(u.id),
     })),
@@ -138,6 +142,7 @@ export async function clasesAfectadas(
       usuario: participante,
       clases: propias,
     })),
+    sinCuenta,
     total: { clases: clases.length, cursos: new Set(clases.map((c) => c.curso.id)).size },
   };
 }

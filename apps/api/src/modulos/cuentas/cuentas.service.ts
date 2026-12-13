@@ -1,5 +1,10 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { esCorreoInstitucional, ESCUELA, ROL_DE_PERSONA } from '@convoca/compartido';
+import {
+  apellidosDelPadron,
+  esCorreoInstitucional,
+  ESCUELA,
+  ROL_DE_PERSONA,
+} from '@convoca/compartido';
 import { env } from '../../config/env.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import type { PropositoCodigo, RolUsuario } from '../../generated/prisma/client.js';
@@ -211,7 +216,7 @@ export async function pedirCodigoRegistro(correo: string): Promise<CodigoEnviado
 
 const datosDelPadron = (fila: Awaited<ReturnType<typeof filaParaRegistro>>): DatosDelPadron => ({
   nombres: fila.nombres,
-  apellidos: [fila.apellidoPaterno, fila.apellidoMaterno].filter(Boolean).join(' '),
+  apellidos: apellidosDelPadron(fila),
   correo: fila.correo,
   anioIngreso: fila.anioIngreso,
 });
@@ -229,7 +234,8 @@ export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<D
 
 /**
  * Paso 3: crea la cuenta (rol ESTUDIANTE, nombre del padron, perfil que completa el
- * estudiante), pasa su fila del padron a REGISTRADO y consume el codigo; todo o nada.
+ * estudiante), pasa su fila del padron a REGISTRADO, le pone la cuenta a las solicitudes en
+ * las que ya figuraba (participantes con su padron_id) y consume el codigo; todo o nada.
  */
 export async function completarRegistro(
   datos: CompletarRegistro,
@@ -268,6 +274,12 @@ export async function completarRegistro(
       data: { estado: 'REGISTRADO', usuarioId: usuario.id },
     });
     if (marcada.count === 0) throw yaRegistrado();
+    // Las solicitudes a las que la agregaron antes de tener cuenta pasan a ser suyas: ya las
+    // ve en sus tramites.
+    await tx.participante.updateMany({
+      where: { padronId: fila.id, usuarioId: null },
+      data: { usuarioId: usuario.id },
+    });
     return usuario.id;
   }).catch((error: unknown) => {
     // Carrera contra otro registro con el mismo correo: el unico de usuarios.email.

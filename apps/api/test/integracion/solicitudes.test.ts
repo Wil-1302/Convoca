@@ -171,7 +171,7 @@ describe('POST /api/solicitudes: una de cada tipo sembrado', () => {
       tipo: { codigo },
       solicitante: { id: personas.estudiante.id },
       docenteResponsable: { id: personas.tutor.id },
-      participantes: [{ rol: 'LIDER', confirmado: true, usuario: { id: personas.estudiante.id } }],
+      participantes: [{ rol: 'LIDER', confirmado: true, usuarioId: personas.estudiante.id }],
       firmas: [],
       documentos: [],
     });
@@ -301,16 +301,14 @@ describe('regla 3: el solicitante es LIDER y no puede quitarse', () => {
   it('en un tramite grupal entra como LIDER y no se puede quitar a si mismo', async () => {
     const { id } = await crear('VISITA_TECNICA');
     const detalle = await pedir('get', `/api/solicitudes/${id}`, 'estudiante');
-    expect(detalle.body.data.participantes).toEqual([
-      expect.objectContaining({
-        rol: 'LIDER',
-        usuario: expect.objectContaining({ id: personas.estudiante.id }),
-      }),
+    const participantes = detalle.body.data.participantes as { id: number }[];
+    expect(participantes).toEqual([
+      expect.objectContaining({ rol: 'LIDER', usuarioId: personas.estudiante.id }),
     ]);
 
     const res = await pedir(
       'delete',
-      `/api/solicitudes/${id}/participantes/${personas.estudiante.id}`,
+      `/api/solicitudes/${id}/participantes/${participantes[0]?.id}`,
       'estudiante',
     );
     expect(res.status).toBe(409);
@@ -440,15 +438,13 @@ describe('regla 6: participantes', () => {
       usuarioId: personas.docente.id,
       rol: 'DOCENTE_ACOMPANANTE',
     });
-    expect((docente.body.data as { rol: string }[]).map((p) => p.rol)).toEqual([
-      'LIDER',
-      'INTEGRANTE',
-      'DOCENTE_ACOMPANANTE',
-    ]);
+    const filas = docente.body.data as { id: number; rol: string; usuarioId: number }[];
+    expect(filas.map((p) => p.rol)).toEqual(['LIDER', 'INTEGRANTE', 'DOCENTE_ACOMPANANTE']);
+    const companero = filas.find((p) => p.usuarioId === personas.companero.id);
 
     const quitado = await pedir(
       'delete',
-      `/api/solicitudes/${id}/participantes/${personas.companero.id}`,
+      `/api/solicitudes/${id}/participantes/${companero?.id}`,
       'estudiante',
     );
     expect(quitado.status).toBe(200);
@@ -523,11 +519,7 @@ describe('regla 6: participantes', () => {
 
   it('quitar a quien no figura da 404', async () => {
     const { id } = await crear('VISITA_TECNICA');
-    const res = await pedir(
-      'delete',
-      `/api/solicitudes/${id}/participantes/${personas.ajeno.id}`,
-      'estudiante',
-    );
+    const res = await pedir('delete', `/api/solicitudes/${id}/participantes/999999`, 'estudiante');
     expect(res.status).toBe(404);
   });
 });
@@ -583,8 +575,8 @@ describe('GET /api/solicitudes/:id: quien ve el detalle', () => {
       tipo: { codigo: 'HACKATON', pasos: [{ orden: 1, rolAprobador: 'TUTOR' }, { orden: 2 }] },
       evento: { id: eventoVerificado, titulo: 'Hackaton VERIFICADO' },
       participantes: [
-        { rol: 'LIDER', usuario: { id: personas.estudiante.id } },
-        { rol: 'INTEGRANTE', usuario: { id: personas.companero.id } },
+        { rol: 'LIDER', usuarioId: personas.estudiante.id },
+        { rol: 'INTEGRANTE', usuarioId: personas.companero.id },
       ],
       firmas: [
         {
@@ -652,5 +644,56 @@ describe('GET /api/solicitudes/mias', () => {
   it('valida los filtros', async () => {
     expect((await pedir('get', '/api/solicitudes/mias?estado=PERDIDA', 'ajeno')).status).toBe(400);
     expect((await pedir('get', '/api/solicitudes/mias?cursor=basura', 'ajeno')).status).toBe(400);
+  });
+});
+
+// ===========================================================================
+
+describe('GET /api/tipos-tramite: cuanto suele tardar cada tipo', () => {
+  it('promedia el envio -> ultima firma de los aprobados; sin aprobados, null', async () => {
+    const enviada = new Date('2026-05-04T14:00:00Z');
+    for (const horas of [24, 72]) {
+      const { id } = await crear('MOVILIDAD');
+      await prisma.solicitud.update({
+        where: { id },
+        data: { estado: 'APROBADA', pasoActual: null, enviadaEn: enviada },
+      });
+      await prisma.aprobacion.create({
+        data: {
+          solicitudId: id,
+          paso: 1,
+          aprobadorId: personas.director.id,
+          decision: 'APROBADA',
+          firmadaEn: new Date(enviada.getTime() + horas * 3_600_000),
+          hashFirma: 'prueba',
+        },
+      });
+    }
+    // Una observada no cuenta, aunque tenga firmas.
+    const { id: observada } = await crear('MOVILIDAD');
+    await prisma.solicitud.update({
+      where: { id: observada },
+      data: { estado: 'OBSERVADA', enviadaEn: enviada },
+    });
+
+    const res = await pedir('get', '/api/tipos-tramite', 'estudiante');
+    const tipos = res.body.data as { codigo: string; promedioHoras: number | null }[];
+    expect(tipos.find((t) => t.codigo === 'MOVILIDAD')?.promedioHoras).toBe(48);
+    expect(tipos.find((t) => t.codigo === 'PRACTICAS')?.promedioHoras).toBeNull();
+  });
+});
+
+describe('GET /api/solicitudes/mias: la mini linea', () => {
+  it('trae el estado de cada paso de la cadena', async () => {
+    const { id } = await crear('HACKATON');
+    await ponerEstado(id, 'OBSERVADA', 1);
+    const res = await pedir('get', '/api/solicitudes/mias?tipo=hackaton', 'estudiante');
+    const fila = (res.body.data.solicitudes as { id: number; pasos: unknown[] }[]).find(
+      (s) => s.id === id,
+    );
+    expect(fila?.pasos).toEqual([
+      { orden: 1, rol: 'TUTOR', estado: 'observado' },
+      { orden: 2, rol: 'DIRECTOR', estado: 'pendiente' },
+    ]);
   });
 });

@@ -202,20 +202,20 @@ model Usuario {
   actualizadoEn DateTime @updatedAt @map("actualizado_en")
 
   roles                  RolAsignado[]
-  cursosDictados         Curso[]         @relation("CursoDocente")
+  cursosDictados         Curso[]           @relation("CursoDocente")
   matriculas             Matricula[]
-  eventosCreados         Evento[]        @relation("EventoCreador")
-  eventosVerificados     Evento[]        @relation("EventoVerificador")
+  eventosCreados         Evento[]          @relation("EventoCreador")
+  eventosVerificados     Evento[]          @relation("EventoVerificador")
   inscripciones          Inscripcion[]
-  equiposLiderados       Equipo[]        @relation("EquipoLider")
+  equiposLiderados       Equipo[]          @relation("EquipoLider")
   membresias             EquipoMiembro[]
   postulaciones          Postulacion[]
-  solicitudes            Solicitud[]     @relation("SolicitudSolicitante")
-  solicitudesResponsable Solicitud[]     @relation("SolicitudDocenteResponsable")
+  solicitudes            Solicitud[]       @relation("SolicitudSolicitante")
+  solicitudesResponsable Solicitud[]       @relation("SolicitudDocenteResponsable")
   participaciones        Participante[]
   aprobaciones           Aprobacion[]
-  clasesAfectadas        ClaseAfectada[] @relation("ClaseAfectadaEstudiante")
-  clasesAfectadasDocente ClaseAfectada[] @relation("ClaseAfectadaDocente")
+  clasesAfectadas        ClaseAfectada[]   @relation("ClaseAfectadaEstudiante")
+  clasesAfectadasDocente ClaseAfectada[]   @relation("ClaseAfectadaDocente")
   constancias            Constancia[]
   notificaciones         Notificacion[]
   suscripciones          Suscripcion[]
@@ -240,7 +240,8 @@ model PadronEstudiante {
   creadoEn        DateTime     @default(now()) @map("creado_en")
   actualizadoEn   DateTime     @updatedAt @map("actualizado_en")
 
-  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  usuario       Usuario?       @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  participantes Participante[]
 
   @@index([anioIngreso])
   @@index([estado])
@@ -504,27 +505,27 @@ model FuenteExterna {
 // ============================================================================
 
 model TipoTramite {
-  id               Int      @id @default(autoincrement())
-  codigo           String   @unique @db.VarChar(40)
-  nombre           String   @db.VarChar(150)
-  descripcion      String   @db.Text
+  id               Int          @id @default(autoincrement())
+  codigo           String       @unique @db.VarChar(40)
+  nombre           String       @db.VarChar(150)
+  descripcion      String       @db.Text
   // Lista de campos del formulario: [{ clave, etiqueta, tipo, obligatorio, opciones? }]
   // tipo: texto | numero | fecha | seleccion | archivo. Contra este esquema se valida
   // Solicitud.datos.
-  esquemaCampos    Json     @map("esquema_campos")
-  requiereEvento   Boolean  @default(false) @map("requiere_evento")
+  esquemaCampos    Json         @map("esquema_campos")
+  requiereEvento   Boolean      @default(false) @map("requiere_evento")
   // El formulario pide el rango en que el estudiante deja de asistir (solicitudes.fecha_salida
   // y fecha_retorno); con el se calculan las clases afectadas.
-  pideFechas       Boolean  @default(false) @map("pide_fechas")
-  esGrupal         Boolean  @default(false) @map("es_grupal") // admite mas de un participante
-  permiteMonto     Boolean  @default(false) @map("permite_monto")
-  generaConstancia Boolean  @default(false) @map("genera_constancia")
+  pideFechas       Boolean      @default(false) @map("pide_fechas")
+  esGrupal         Boolean      @default(false) @map("es_grupal") // admite mas de un participante
+  permiteMonto     Boolean      @default(false) @map("permite_monto")
+  generaConstancia Boolean      @default(false) @map("genera_constancia")
   // Tipos de evento desde los que se puede pedir este tramite (la ficha del evento los
   // ofrece). Vacio: no se pide desde un evento. Si requiere evento, no puede ir vacio.
   tiposEvento      TipoEvento[] @default([]) @map("tipos_evento")
-  activo           Boolean  @default(true)
-  creadoEn         DateTime @default(now()) @map("creado_en")
-  actualizadoEn    DateTime @updatedAt @map("actualizado_en")
+  activo           Boolean      @default(true)
+  creadoEn         DateTime     @default(now()) @map("creado_en")
+  actualizadoEn    DateTime     @updatedAt @map("actualizado_en")
 
   pasos        PasoAprobacion[]
   plantillas   Plantilla[]
@@ -612,17 +613,26 @@ model CorrelativoSolicitud {
 // Todo tramite tiene al menos un participante (el solicitante, como LIDER),
 // aunque sea individual. Asi la logica de constancias, clases afectadas y
 // notificaciones es siempre la misma: "para cada participante...".
+// Quien va en una solicitud. Toda solicitud tiene al menos una fila (el LIDER, que es el
+// solicitante), aunque sea individual. Un estudiante del padron que todavia no crea su cuenta
+// tambien puede ir: entra con padron_id y usuario_id en null, y cuando se registra la API le
+// pone su usuario_id (cuentas.service, completarRegistro). CHECK: al menos uno de los dos.
 model Participante {
+  id          Int             @id @default(autoincrement())
   solicitudId Int             @map("solicitud_id")
-  usuarioId   Int             @map("usuario_id")
+  usuarioId   Int?            @map("usuario_id") // null: todavia no tiene cuenta
+  padronId    Int?            @map("padron_id") // la fila del padron por la que se agrego
   rol         RolParticipante @default(INTEGRANTE)
   confirmado  Boolean         @default(false) // el integrante acepto ser incluido
 
-  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
-  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  solicitud Solicitud         @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  usuario   Usuario?          @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  padron    PadronEstudiante? @relation(fields: [padronId], references: [id], onDelete: Restrict)
 
-  @@id([solicitudId, usuarioId])
+  @@unique([solicitudId, usuarioId])
+  @@unique([solicitudId, padronId])
   @@index([usuarioId])
+  @@index([padronId])
   @@map("participantes")
 }
 
@@ -700,18 +710,18 @@ model Plantilla {
 }
 
 model Documento {
-  id          Int           @id @default(autoincrement())
-  solicitudId Int           @map("solicitud_id")
-  plantillaId Int?          @map("plantilla_id") // null para ADJUNTO
-  tipo        TipoDocumento
-  archivoUrl  String        @map("archivo_url") // clave del objeto en MinIO
-  hash        String        @db.VarChar(128) // SHA-256 del archivo
+  id            Int           @id @default(autoincrement())
+  solicitudId   Int           @map("solicitud_id")
+  plantillaId   Int?          @map("plantilla_id") // null para ADJUNTO
+  tipo          TipoDocumento
+  archivoUrl    String        @map("archivo_url") // clave del objeto en MinIO
+  hash          String        @db.VarChar(128) // SHA-256 del archivo
   // Del archivo subido (ADJUNTO): para mostrarlo y descargarlo con su nombre. Null en los
   // documentos anteriores a esta columna y en los GENERADOS.
-  nombreArchivo String?     @map("nombre_archivo") @db.VarChar(255)
-  tipoMime      String?     @map("tipo_mime") @db.VarChar(100)
-  tamanoBytes   Int?        @map("tamano_bytes")
-  generadoEn  DateTime      @default(now()) @map("generado_en")
+  nombreArchivo String?       @map("nombre_archivo") @db.VarChar(255)
+  tipoMime      String?       @map("tipo_mime") @db.VarChar(100)
+  tamanoBytes   Int?          @map("tamano_bytes")
+  generadoEn    DateTime      @default(now()) @map("generado_en")
 
   solicitud Solicitud  @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
   plantilla Plantilla? @relation(fields: [plantillaId], references: [id], onDelete: Restrict)

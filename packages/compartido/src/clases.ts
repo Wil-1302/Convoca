@@ -17,6 +17,11 @@ export interface ClasesAfectadas<TFecha = string> {
   desde: TFecha | null;
   hasta: TFecha | null;
   participantes: { usuario: PersonaBreve; clases: ClaseAfectada[] }[];
+  /**
+   * Participantes que todavia no crean su cuenta: sus clases no se conocen hasta que la
+   * crean (y se cuentan desde entonces, porque se calculan al pedirlas).
+   */
+  sinCuenta: number;
   /** Totales para el resumen ("se pierden 14 clases de 5 cursos"). */
   total: { clases: number; cursos: number };
 }

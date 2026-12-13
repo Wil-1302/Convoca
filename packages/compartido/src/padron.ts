@@ -59,6 +59,12 @@ export function nombrePropio(texto: string): string {
     .join(' ');
 }
 
+/** Los apellidos de una fila del padron, como los lleva una cuenta: "Paterno Materno". */
+export const apellidosDelPadron = (fila: {
+  apellidoPaterno: string;
+  apellidoMaterno: string | null;
+}): string => [fila.apellidoPaterno, fila.apellidoMaterno].filter(Boolean).join(' ');
+
 /**
  * Separa "PATERNO MATERNO" en sus dos apellidos, respetando los compuestos: las particulas
  * se unen a la palabra que sigue. "DE LA CRUZ QUISPE" -> De la Cruz / Quispe.

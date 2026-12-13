@@ -14,8 +14,7 @@ import {
   semaforoDeEspera,
   semestreDe,
   type CierreProximo,
-  type EstadoMiniPaso,
-  type MiniPaso,
+  miniPasos,
   type Ranking,
   type RolUsuario,
   type Semestre,
@@ -138,28 +137,6 @@ async function eventosPorMes({ semestre, desde, hasta }: Rango) {
 // Estudiante
 // ---------------------------------------------------------------------------
 
-/** El estado de cada paso de la cadena, para la mini linea del tablero. */
-function miniPasos(fila: {
-  estado: string;
-  pasoActual: number | null;
-  tipoTramite: { pasos: { orden: number; rolAprobador: RolUsuario }[] };
-  aprobaciones: { paso: number; decision: string }[];
-}): MiniPaso[] {
-  const abiertos = ['ENVIADA', 'EN_REVISION', 'OBSERVADA'];
-  return [...fila.tipoTramite.pasos]
-    .sort((a, b) => a.orden - b.orden)
-    .map((paso) => {
-      const ultima = fila.aprobaciones.filter((a) => a.paso === paso.orden).at(-1);
-      let estado: EstadoMiniPaso = 'pendiente';
-      if (abiertos.includes(fila.estado) && fila.pasoActual === paso.orden) {
-        estado = fila.estado === 'OBSERVADA' ? 'observado' : 'actual';
-      } else if (ultima?.decision === 'APROBADA') estado = 'firmado';
-      else if (ultima?.decision === 'OMITIDA') estado = 'omitido';
-      else if (ultima?.decision === 'RECHAZADA') estado = 'rechazado';
-      return { orden: paso.orden, rol: paso.rolAprobador, estado };
-    });
-}
-
 export async function tableroEstudiante(
   usuario: UsuarioAutenticado,
   ahora = new Date(),
@@ -219,7 +196,7 @@ export async function tableroEstudiante(
       estado: s.estado,
       tipo: s.tipoTramite.nombre,
       evento: s.evento?.titulo ?? null,
-      pasos: miniPasos(s),
+      pasos: miniPasos({ ...s, pasos: s.tipoTramite.pasos }),
       actualizadaEn: s.actualizadaEn,
     })),
     eventos: eventos.map((e) => ({ ...e, participo: fui.has(e.id) })),

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EstadoSolicitud } from './enums.js';
 import type { RolParticipante, RolUsuario, TipoDocumento, Decision, TipoEvento } from './enums.js';
 import type { PersonaBreve } from './eventos.js';
+import type { MiniPaso } from './tableros.js';
 import type { Campo } from './tramites.js';
 
 /** Estados en los que el solicitante puede editar y gestionar participantes. */
@@ -55,16 +56,31 @@ export const listarMisSolicitudesQuerySchema = z.object({
   limite: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const agregarParticipanteSchema = z.object({
-  usuarioId: id,
-  /** LIDER no se asigna: es siempre el solicitante. */
-  rol: z.enum(['INTEGRANTE', 'DOCENTE_ACOMPANANTE']).default('INTEGRANTE'),
+/**
+ * A quien se agrega: una cuenta (usuarioId) o una fila del padron (padronId), que puede no
+ * tener cuenta todavia. Uno de los dos, no ambos.
+ */
+export const agregarParticipanteSchema = z
+  .object({
+    usuarioId: id.optional(),
+    padronId: id.optional(),
+    /** LIDER no se asigna: es siempre el solicitante. */
+    rol: z.enum(['INTEGRANTE', 'DOCENTE_ACOMPANANTE']).default('INTEGRANTE'),
+  })
+  .refine((p) => (p.usuarioId === undefined) !== (p.padronId === undefined), {
+    error: 'Indica usuarioId o padronId (uno de los dos)',
+  });
+
+/** Busqueda de estudiantes para agregar a una solicitud: en el padron y entre las cuentas. */
+export const buscarEstudiantesQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Escribe al menos 2 letras').max(100),
 });
 
 export type CrearSolicitud = z.infer<typeof crearSolicitudSchema>;
 export type EditarSolicitud = z.infer<typeof editarSolicitudSchema>;
 export type ListarMisSolicitudesQuery = z.infer<typeof listarMisSolicitudesQuerySchema>;
 export type AgregarParticipante = z.infer<typeof agregarParticipanteSchema>;
+export type BuscarEstudiantesQuery = z.infer<typeof buscarEstudiantesQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Salida. TFecha: string por JSON (web), Date en la API.
@@ -93,6 +109,15 @@ export interface TipoTramitePublico {
   pasos: PasoTramite[];
 }
 
+/** Un tipo en el catalogo para elegir el tramite. */
+export interface TipoTramiteCatalogo extends TipoTramitePublico {
+  /**
+   * Cuanto suelen tardar, en horas: promedio real, desde el envio hasta la ultima firma, de
+   * los tramites aprobados de este tipo. null si todavia no hay ninguno.
+   */
+  promedioHoras: number | null;
+}
+
 export interface SolicitudResumen<TFecha = string> {
   id: number;
   codigo: string;
@@ -107,6 +132,8 @@ export interface SolicitudResumen<TFecha = string> {
   actualizadaEn: TFecha;
   /** Como figura el usuario que pregunta. */
   miRol: 'SOLICITANTE' | 'PARTICIPANTE';
+  /** La cadena en miniatura: el estado de cada paso. */
+  pasos: MiniPaso[];
 }
 
 export interface PaginaSolicitudes<TFecha = string> {
@@ -119,10 +146,32 @@ export interface PersonaBuscada extends PersonaBreve {
   codigoAlumno: string | null;
 }
 
+/**
+ * Quien va en una solicitud. Puede no tener cuenta todavia (usuarioId null): se agrego desde
+ * el padron y le llego un correo para crearla.
+ */
 export interface ParticipanteSolicitud {
-  usuario: PersonaBreve & { codigoAlumno: string | null };
+  /** Id de la fila: con el se quita. */
+  id: number;
+  usuarioId: number | null;
+  nombres: string;
+  apellidos: string;
+  codigoAlumno: string | null;
   rol: RolParticipante;
   confirmado: boolean;
+}
+
+/**
+ * Un estudiante que se puede agregar a una solicitud: del padron (con o sin cuenta) o una
+ * cuenta de estudiante que no viene del padron. Nunca lleva su correo.
+ */
+export interface EstudianteBuscado {
+  usuarioId: number | null;
+  padronId: number | null;
+  nombres: string;
+  apellidos: string;
+  codigoAlumno: string | null;
+  anioIngreso: number | null;
 }
 
 export interface FirmaSolicitud<TFecha = string> {
