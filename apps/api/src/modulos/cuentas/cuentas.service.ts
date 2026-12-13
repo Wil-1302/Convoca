@@ -9,7 +9,7 @@ import { env } from '../../config/env.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import type { PropositoCodigo, RolUsuario } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
-import { enviarCorreo } from '../../lib/correo.js';
+import { enlaceWeb, enviarCorreo } from '../../lib/correo.js';
 import { hashPassword } from '../../lib/password.js';
 import { prisma, transaccion } from '../../lib/prisma.js';
 import type { PerfilUsuario, SesionEmitida } from '../auth/auth.schema.js';
@@ -66,11 +66,25 @@ interface Mensaje {
   minutos: number;
   asunto: string;
   texto: (codigo: string) => string[];
+  /** Texto del boton; su enlace abre la pantalla del proposito en el paso del codigo. */
+  boton: string;
 }
+
+/** Donde se escribe el codigo de cada proposito (la pantalla lo abre ya en ese paso). */
+const PANTALLAS: Record<PropositoCodigo, string> = {
+  REGISTRO: '/registro',
+  RECUPERACION: '/recuperar',
+};
+
+const BOTONES: Record<PropositoCodigo, string> = {
+  REGISTRO: 'Crear mi cuenta',
+  RECUPERACION: 'Cambiar mi contraseña',
+};
 
 const mensajeDe = (proposito: PropositoCodigo): Mensaje => ({
   minutos: CODIGO_CORREO.minutosVigencia,
   asunto: ASUNTOS[proposito],
+  boton: BOTONES[proposito],
   texto: (codigo) => [
     `Tu código es: ${codigo}`,
     '',
@@ -131,6 +145,10 @@ async function emitirCodigo(
     para: correo,
     asunto: mensaje.asunto,
     texto: [...mensaje.texto(codigo), '', `Convoca · ${ESCUELA.corto}`].join('\n'),
+    boton: {
+      texto: mensaje.boton,
+      url: enlaceWeb(PANTALLAS[proposito], { correo, paso: 'codigo' }),
+    },
   });
   return {
     venceEn: expiraEn.toISOString(),
@@ -329,6 +347,7 @@ export async function enviarBienvenida(persona: {
     await emitirCodigo(persona.email, 'RECUPERACION', {
       minutos: horas * 60,
       asunto: 'Tu cuenta en Convoca: elige tu contraseña',
+      boton: 'Elegir mi contraseña',
       texto: (codigo) => [
         `Hola, ${persona.nombres}:`,
         '',

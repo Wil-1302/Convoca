@@ -15,6 +15,7 @@ const valido = {
   JWT_SECRET: 'x'.repeat(32),
   VENCER_PASOS_OPCIONALES: 'true',
   CORREO_MODO: 'consola',
+  WEB_URL_PUBLICA: 'http://localhost:5173',
 };
 
 describe('parsearEnv', () => {
@@ -40,5 +41,31 @@ describe('parsearEnv', () => {
     expect(() => parsearEnv({ ...valido, DATABASE_URL: 'mysql://u:p@h/db' })).toThrow(
       EnvInvalidoError,
     );
+  });
+
+  it('WEB_URL_PUBLICA: una URL http(s), sin / al final, y con https en produccion', () => {
+    expect(
+      parsearEnv({ ...valido, WEB_URL_PUBLICA: 'http://localhost:5173/' }).WEB_URL_PUBLICA,
+    ).toBe('http://localhost:5173');
+    expect(() => parsearEnv({ ...valido, WEB_URL_PUBLICA: 'convoca.pe' })).toThrow(
+      EnvInvalidoError,
+    );
+    const produccion = {
+      ...valido,
+      NODE_ENV: 'production',
+      CORREO_MODO: 'smtp',
+      SMTP_HOST: 'smtp.x.pe',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_USER: 'u',
+      SMTP_PASSWORD: 'p',
+      SMTP_REMITENTE: 'Convoca <c@x.pe>',
+    };
+    expect(() => parsearEnv({ ...produccion, WEB_URL_PUBLICA: 'http://convoca.pe' })).toThrow(
+      EnvInvalidoError,
+    );
+    expect(
+      parsearEnv({ ...produccion, WEB_URL_PUBLICA: 'https://convoca.pe' }).WEB_URL_PUBLICA,
+    ).toBe('https://convoca.pe');
   });
 });

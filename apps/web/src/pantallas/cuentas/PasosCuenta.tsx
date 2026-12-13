@@ -37,9 +37,12 @@ export function PasoCorreo({
   boton,
   onEnviar,
   onTengoCodigo,
+  correoInicial = '',
 }: {
   ayuda: string;
   boton: string;
+  /** El que trae el enlace del correo (?correo=). */
+  correoInicial?: string;
   onEnviar: (correo: string) => Promise<void>;
   /** «Ya tengo un código»: sigue sin pedir otro (el que llego antes dejaria de valer). */
   onTengoCodigo?: (correo: string) => void;
@@ -51,7 +54,7 @@ export function PasoCorreo({
     formState: { errors, isSubmitting },
   } = useForm<z.input<typeof correoSchema>, unknown, z.output<typeof correoSchema>>({
     resolver: zodResolver(correoSchema),
-    defaultValues: { correo: '' },
+    defaultValues: { correo: correoInicial },
   });
   const enviar = handleSubmit(async ({ correo }) => {
     setError(null);
@@ -213,7 +216,8 @@ export function PasoCodigo({
   onCambiarCorreo,
 }: {
   correo: string;
-  enviado: CodigoEnviado;
+  /** null: se llego por el enlace del correo (el codigo ya se envio antes). */
+  enviado: CodigoEnviado | null;
   onVerificar: (codigo: string) => Promise<void>;
   onReenviar: () => Promise<void>;
   onCambiarCorreo: () => void;

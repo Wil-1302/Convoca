@@ -61,6 +61,7 @@ sed -i \
   -e "s/^SMTP_USER=.*/SMTP_USER=prodcheck@example.org/" \
   -e "s/^SMTP_PASSWORD=.*/SMTP_PASSWORD=$(openssl rand -hex 12)/" \
   -e "s/^SMTP_REMITENTE=.*/SMTP_REMITENTE=Convoca <prodcheck@example.org>/" \
+  -e "s#^WEB_URL_PUBLICA=.*#WEB_URL_PUBLICA=https://localhost:$HTTPS#" \
   -e "s/^DIRECTOR_EMAIL=.*/DIRECTOR_EMAIL=$DIRECTOR_EMAIL/" \
   -e "s/^DIRECTOR_NOMBRES=.*/DIRECTOR_NOMBRES=Directora/" \
   -e "s/^DIRECTOR_APELLIDOS=.*/DIRECTOR_APELLIDOS=De Prueba/" \

@@ -39,6 +39,7 @@ export default defineConfig({
         VENCER_PASOS_OPCIONALES: 'false',
         CORREO_MODO: 'consola',
         CORREO_BUZON: BUZON_E2E,
+        WEB_URL_PUBLICA: `http://localhost:${PUERTO_WEB_E2E}`,
       },
     },
     {

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { desconectarSemilla, sembrarTramites } from '../../prisma/seed.js';
+import type * as ModuloCorreo from '../../src/lib/correo.js';
 import type { Correo } from '../../src/lib/correo.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
@@ -14,7 +15,9 @@ const buzon = vi.hoisted(() => [] as Correo[]);
 const smtp = vi.hoisted(() => ({ caido: false }));
 vi.mock('../../src/lib/correo.js', async () => {
   const { AppError } = await import('../../src/lib/app-error.js');
+  const real = await vi.importActual<typeof ModuloCorreo>('../../src/lib/correo.js');
   return {
+    ...real,
     enviarCorreo: (correo: Correo) => {
       if (smtp.caido) {
         return Promise.reject(new AppError(503, 'CORREO_NO_ENVIADO', 'No salio.'));
@@ -105,6 +108,11 @@ describe('agregar desde el padron a quien no tiene cuenta', () => {
     expect(buzon[0]?.texto).toMatch(/Te agregaron a la solicitud de Visita/);
     expect(buzon[0]?.texto).toContain('crea tu');
     expect(buzon[0]?.texto).toContain('cuenta para seguirla');
+    // El boton lleva a crear la cuenta, con el correo ya puesto.
+    expect(buzon[0]?.boton.texto).toBe('Crear mi cuenta');
+    expect(buzon[0]?.boton.url).toBe(
+      `http://localhost:5173/registro?correo=${encodeURIComponent(buzon[0]?.para ?? '')}`,
+    );
 
     const enBase = await prisma.participante.findFirstOrThrow({
       where: { solicitudId: id, padronId: fila.id },

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MENSAJE_FUERA_DEL_PADRON } from '@convoca/compartido';
+import type * as ModuloCorreo from '../../src/lib/correo.js';
 import type { Correo } from '../../src/lib/correo.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { COOKIE_REFRESH } from '../../src/modulos/auth/auth.schema.js';
@@ -19,7 +20,9 @@ const buzon = vi.hoisted(() => [] as Correo[]);
 const smtp = vi.hoisted(() => ({ caido: false }));
 vi.mock('../../src/lib/correo.js', async () => {
   const { AppError } = await import('../../src/lib/app-error.js');
+  const real = await vi.importActual<typeof ModuloCorreo>('../../src/lib/correo.js');
   return {
+    ...real,
     enviarCorreo: (correo: Correo) => {
       if (smtp.caido) {
         return Promise.reject(
@@ -117,6 +120,11 @@ describe('registro de estudiantes con el padron', () => {
     expect(buzon).toHaveLength(1);
     const codigo = ultimoCodigo('rquispem@undac.edu.pe');
     expect(buzon[0]?.texto).toContain('Vence en 15 minutos');
+    // El boton abre /registro ya en el paso del codigo, con el correo puesto.
+    expect(buzon[0]?.boton).toEqual({
+      texto: 'Crear mi cuenta',
+      url: 'http://localhost:5173/registro?correo=rquispem%40undac.edu.pe&paso=codigo',
+    });
 
     const ver = await verificar('rquispem@undac.edu.pe', codigo);
     expect(ver.status).toBe(200);
@@ -264,6 +272,9 @@ describe('olvide mi contrasena', () => {
     ).toBe(200);
     const codigo = ultimoCodigo(tutor.email);
     expect(buzon.at(-1)?.asunto).toContain('cambiar tu contraseña');
+    expect(buzon.at(-1)?.boton.url).toBe(
+      `http://localhost:5173/recuperar?correo=${encodeURIComponent(tutor.email)}&paso=codigo`,
+    );
 
     const cambio = await request(app)
       .post('/api/auth/recuperacion')
@@ -380,6 +391,10 @@ describe('administracion de cuentas de personal', () => {
     expect(correo?.texto).toContain('como Tutor');
     expect(correo?.texto).toContain('«Ya tengo un código»');
     expect(correo?.texto).toContain('Vence en 24 horas');
+    expect(correo?.boton).toEqual({
+      texto: 'Elegir mi contraseña',
+      url: 'http://localhost:5173/recuperar?correo=bienvenida%40convoca.test&paso=codigo',
+    });
 
     const fila = await prisma.codigoVerificacion.findFirstOrThrow({
       where: { correo: 'bienvenida@convoca.test', usadoEn: null },

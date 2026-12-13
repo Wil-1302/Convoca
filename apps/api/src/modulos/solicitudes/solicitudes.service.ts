@@ -11,7 +11,7 @@ import {
 import type { ContextoDe } from '../../dominio/solicitudes/maquina-estados.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
-import { enviarCorreo } from '../../lib/correo.js';
+import { enlaceWeb, enviarCorreo } from '../../lib/correo.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
 import { fechaDeColumna, fechaLima } from '../../dominio/tiempo-lima.js';
@@ -733,12 +733,12 @@ export async function agregarParticipante(
           `Te agregaron a la solicitud de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
           'cuenta para seguirla.',
           '',
-          `La armó ${aviso.quien}. Para crear tu cuenta, entra a Convoca, pulsa «Crear mi`,
-          `cuenta» y escribe este correo (${aviso.correo}). Apenas la crees, la solicitud`,
-          'aparece en tus trámites.',
+          `La armó ${aviso.quien}. Crea tu cuenta con este correo (${aviso.correo}): apenas`,
+          'la crees, la solicitud aparece en tus trámites.',
           '',
           `Convoca · ${ESCUELA.corto}`,
         ].join('\n'),
+        boton: { texto: 'Crear mi cuenta', url: enlaceWeb('/registro', { correo: aviso.correo }) },
       });
     } catch (error) {
       // Ya quedo agregada: el correo es un aviso, no una condicion.

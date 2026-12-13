@@ -1,6 +1,7 @@
 import type { CodigoEnviado, DatosDelPadron } from '@convoca/compartido';
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { etapaDelEnlace } from './cuentas/enlace';
 import { cuentas } from '../api/endpoints';
 import { useSesion } from '../session/useSesion';
 import { MarcoAcceso } from './cuentas/MarcoAcceso';
@@ -10,18 +11,24 @@ const PASOS = ['Tu correo', 'El código', 'Tu cuenta'] as const;
 
 type Etapa =
   | { paso: 0 }
-  | { paso: 1; correo: string; enviado: CodigoEnviado }
+  // enviado null: se llego por el boton del correo que ya trae el codigo.
+  | { paso: 1; correo: string; enviado: CodigoEnviado | null }
   | { paso: 2; correo: string; codigo: string; datos: DatosDelPadron };
 
 /**
  * /registro: solo para estudiantes del padron, con su correo institucional. 1) el correo,
  * 2) el codigo que llega a ese buzon (prueba que es suyo), 3) contrasena y perfil; el nombre
- * viene del padron. Al terminar entra directo a su Inicio.
+ * viene del padron. Al terminar entra directo a su Inicio. El boton de los correos trae
+ * ?correo= (y &paso=codigo si el correo lleva el codigo): abre con eso puesto.
  */
 export function Registro() {
   const { usuario, adoptar } = useSesion();
   const navegar = useNavigate();
-  const [etapa, setEtapa] = useState<Etapa>({ paso: 0 });
+  const [parametros] = useSearchParams();
+  const [enlace] = useState(() => etapaDelEnlace(parametros));
+  const [etapa, setEtapa] = useState<Etapa>(
+    enlace.conCodigo ? { paso: 1, correo: enlace.correo, enviado: null } : { paso: 0 },
+  );
 
   if (usuario) return <Navigate to="/" replace />;
 
@@ -48,6 +55,7 @@ export function Registro() {
         <PasoCorreo
           ayuda="El de la UNDAC: inicial de tu nombre, tu apellido paterno y la inicial del materno."
           boton="Enviarme un código"
+          correoInicial={enlace.correo}
           onEnviar={async (correo) => {
             const enviado = await cuentas.codigoRegistro(correo);
             setEtapa({ paso: 1, correo, enviado });

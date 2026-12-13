@@ -139,6 +139,12 @@ Cada variable esta explicada en `.env.produccion.ejemplo`. Las que se completan 
   - `SMTP_REMITENTE`: lo que ve quien recibe, `Convoca EFPISC <convoca@undac.edu.pe>`. Con Gmail
     tiene que ser el mismo buzón de `SMTP_USER` (o un alias verificado de él).
 
+- `WEB_URL_PUBLICA`: la dirección con la que se entra a Convoca, con `https://` y sin `/` al
+  final (`https://convoca.undac.edu.pe`, o `https://<SERVIDOR_NOMBRE>` sin dominio). Todos los
+  correos llevan un botón con su enlace directo (crear la cuenta, cambiar la contraseña, la
+  bienvenida, la solicitud a la que agregaron a alguien) armado con ella. Sin `https`, la API no
+  arranca en producción.
+
   Si el servidor SMTP falla, la API no se cae: responde «No pudimos enviar el correo» y la
   persona pide otro código. La API escribe en su log que no pudo enviar, sin la dirección.
 

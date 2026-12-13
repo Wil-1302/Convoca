@@ -1,7 +1,8 @@
 import type { CodigoEnviado } from '@convoca/compartido';
 import { LogIn } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { etapaDelEnlace } from './cuentas/enlace';
 import { cuentas } from '../api/endpoints';
 import { BotonEnlace } from '../ui/Boton';
 import { Vacio } from '../ui/Vacio';
@@ -23,7 +24,12 @@ type Etapa =
  * primera contrasena con el codigo del correo de bienvenida («Ya tengo un código»).
  */
 export function Recuperar() {
-  const [etapa, setEtapa] = useState<Etapa>({ paso: 0 });
+  // El boton del correo (codigo de recuperacion o bienvenida) trae ?correo=...&paso=codigo.
+  const [parametros] = useSearchParams();
+  const [enlace] = useState(() => etapaDelEnlace(parametros));
+  const [etapa, setEtapa] = useState<Etapa>(
+    enlace.conCodigo ? { paso: 1, correo: enlace.correo, enviado: null } : { paso: 0 },
+  );
 
   return (
     <MarcoAcceso
@@ -44,6 +50,7 @@ export function Recuperar() {
         <PasoCorreo
           ayuda="El correo con el que entras a Convoca."
           boton="Enviarme un código"
+          correoInicial={enlace.correo}
           onEnviar={async (correo) => {
             const enviado = await cuentas.codigoRecuperacion(correo);
             setEtapa({ paso: 1, correo, enviado });

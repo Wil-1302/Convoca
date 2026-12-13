@@ -146,6 +146,7 @@ services:
       SMTP_USER: ${SMTP_USER:?falta SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD:?falta SMTP_PASSWORD}
       SMTP_REMITENTE: ${SMTP_REMITENTE:?falta SMTP_REMITENTE}
+      WEB_URL_PUBLICA: ${WEB_URL_PUBLICA:?falta WEB_URL_PUBLICA}
       # Una sola instancia: es la que omite los pasos opcionales vencidos.
       VENCER_PASOS_OPCIONALES: 'true'
       TZ: America/Lima

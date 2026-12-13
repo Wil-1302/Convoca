@@ -25,6 +25,11 @@ export const esquemaEnv = z
     // Codigos de registro y recuperacion: "smtp" los envia por correo; "consola" los escribe
     // en la consola de la API (solo desarrollo y tests: en produccion se rechaza).
     CORREO_MODO: z.enum(['smtp', 'consola']),
+    // Direccion publica de la web (sin / al final), para los enlaces de los correos:
+    // "https://convoca.undac.edu.pe". En produccion, https.
+    WEB_URL_PUBLICA: z
+      .url({ protocol: /^https?$/, error: 'debe ser una URL http(s)' })
+      .transform((url) => url.replace(/\/+$/, '')),
     // Solo con CORREO_MODO=smtp (ver la validacion de abajo).
     SMTP_HOST: z.string().trim().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -44,6 +49,13 @@ export const esquemaEnv = z
         code: 'custom',
         path: ['CORREO_MODO'],
         message: 'en produccion los codigos se envian por correo: usa "smtp"',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.WEB_URL_PUBLICA.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_URL_PUBLICA'],
+        message: 'en produccion los enlaces de los correos van con https',
       });
     }
     if (env.CORREO_BUZON !== undefined && env.NODE_ENV === 'production') {
