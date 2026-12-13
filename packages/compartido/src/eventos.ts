@@ -180,6 +180,13 @@ const diaLima = (finDelDia: boolean) =>
 export const listarEventosQuerySchema = z
   .object({
     tipo: z.enum(TipoEvento).optional(),
+    /** Varios tipos separados por coma ("HACKATON,CONCURSO"): el selector de un tramite. */
+    tipos: z
+      .string()
+      .max(200)
+      .transform((v) => v.split(',').filter(Boolean))
+      .pipe(z.array(z.enum(TipoEvento)).min(1))
+      .optional(),
     modalidad: z.enum(ModalidadEvento).optional(),
     gratuito: z.stringbool().optional(),
     etiqueta: texto(50).transform(normalizarEtiqueta).optional(),

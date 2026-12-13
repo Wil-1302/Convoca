@@ -193,6 +193,7 @@ function filtros(q: ListarEventosQuery, usuario: Usuario): Prisma.EventoWhereInp
   }
 
   if (q.tipo) condiciones.push({ tipo: q.tipo });
+  if (q.tipos) condiciones.push({ tipo: { in: q.tipos } });
   if (q.modalidad) condiciones.push({ modalidad: q.modalidad });
   if (q.gratuito !== undefined) {
     condiciones.push(

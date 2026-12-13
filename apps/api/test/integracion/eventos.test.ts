@@ -208,6 +208,7 @@ describe('GET /api/eventos: filtros', () => {
 
   it.each([
     ['tipo=HACKATON', ['E1']],
+    ['tipos=HACKATON,CONCURSO', ['E1', 'E3']], // el selector de evento de un tramite
     ['modalidad=VIRTUAL', ['E3', 'E4']],
     ['gratuito=true', ['E1', 'E3']], // costo null o 0
     ['gratuito=false', ['E2', 'E4']],

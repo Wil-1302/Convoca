@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type { PasoTramite, TipoTramitePublico } from '@convoca/compartido';
+export type { PasoTramite, TipoTramiteCatalogo, TipoTramitePublico } from '@convoca/compartido';
 
 export const codigoTipoParamsSchema = z.object({
   codigo: z
