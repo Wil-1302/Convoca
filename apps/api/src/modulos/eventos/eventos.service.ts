@@ -561,8 +561,8 @@ export async function crearEvento(
 }
 
 /**
- * El creador edita solo mientras el evento esta PENDIENTE; DIRECTOR edita siempre y el
- * evento conserva su estado. Si en un evento VERIFICADO cambia la fecha o el lugar,
+ * El creador edita solo mientras el evento esta PENDIENTE, y quien verifica tambien (para
+ * corregirlo antes de verificarlo); DIRECTOR edita siempre y el evento conserva su estado. Si en un evento VERIFICADO cambia la fecha o el lugar,
  * queda una fila EVENTO_CAMBIO_LOGISTICA en auditoria y se encola un aviso para cada
  * inscrito (fila en notificaciones con enviadaEn nulo; el envio lo hara el modulo de
  * notificaciones). El agregador hace lo mismo con avisoCambioLogistica (compartido).
@@ -576,7 +576,11 @@ export async function editarEvento(
     const actual = await tx.evento.findUnique({ where: { id } });
     if (!actual) throw AppError.noEncontrado('Evento no encontrado');
 
-    if (!usuario.roles.includes('DIRECTOR')) {
+    // Quien verifica puede corregir un evento PENDIENTE antes de verificarlo.
+    const verificaPendiente =
+      actual.estado === 'PENDIENTE' &&
+      usuario.roles.some((r) => (ROLES_VERIFICADORES as readonly string[]).includes(r));
+    if (!usuario.roles.includes('DIRECTOR') && !verificaPendiente) {
       if (actual.creadoPorId !== usuario.id) throw AppError.prohibido();
       if (actual.estado !== 'PENDIENTE') {
         throw AppError.prohibido('Solo puedes editar tu evento mientras esta pendiente');

@@ -65,12 +65,12 @@ eventosRouter.post(
   portadaDemasiadoGrande,
 );
 
-// El servicio ademas limita al creador a eventos PENDIENTES.
+// El servicio ademas limita al creador y a quien verifica a eventos PENDIENTES.
 eventosRouter.patch(
   '/:id',
   autenticar,
   validar({ params, body: editarEventoSchema }),
-  permite(tieneRol('DIRECTOR'), esCreadorDe(param('id'))),
+  permite(tieneRol(...ROLES_VERIFICADORES), esCreadorDe(param('id'))),
   patchEvento,
 );
 

@@ -543,6 +543,18 @@ describe('crear, ver, editar, verificar y rechazar', () => {
       expect(res.status).toBe(403);
     });
 
+    it('quien verifica corrige un evento pendiente antes de verificarlo, no despues', async () => {
+      const id = await crearId('estudiante');
+      const res = await pedir('patch', `/api/eventos/${id}`, 'docente').send({
+        titulo: 'Hackaton corregido por el docente',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ estado: 'PENDIENTE' });
+      await pedir('post', `/api/eventos/${id}/verificar`, 'docente');
+      const despues = await pedir('patch', `/api/eventos/${id}`, 'docente').send({ titulo: 'x' });
+      expect(despues.status).toBe(403);
+    });
+
     it('DIRECTOR edita siempre', async () => {
       const id = await crearId('promotor'); // nace verificado
       const res = await pedir('patch', `/api/eventos/${id}`, 'director').send({ premio: 'S/ 500' });
