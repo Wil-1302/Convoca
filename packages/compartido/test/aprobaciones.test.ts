@@ -6,8 +6,8 @@ const apoyo: TipoTramitePublico = {
   nombre: 'Apoyo',
   descripcion: '-',
   esquemaCampos: [
-    { clave: 'justificacion', etiqueta: 'Justificacion', tipo: 'texto', requerido: true },
-    { clave: 'cotizacion', etiqueta: 'Cotizacion', tipo: 'archivo', requerido: true },
+    { clave: 'justificacion', etiqueta: 'Justificacion', tipo: 'texto', obligatorio: true },
+    { clave: 'cotizacion', etiqueta: 'Cotizacion', tipo: 'archivo', obligatorio: true },
   ],
   requiereEvento: false,
   pideFechas: false,
