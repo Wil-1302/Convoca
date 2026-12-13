@@ -19,6 +19,7 @@ import { Encabezado } from '../ui/Encabezado';
 import { ErrorEnLinea } from '../ui/MensajeError';
 import { erroresPorCampo } from '../utils/errores';
 import { leerSugerencia } from '../utils/eventos';
+import { portadaGeneradaPng } from '../utils/portada';
 
 interface Formulario {
   titulo: string;
@@ -131,10 +132,15 @@ export function EventoNuevo() {
     if (f.tipo === '' || f.modalidad === '') return;
     setErrorPortada(undefined);
     let portadaClave: string | undefined;
-    if (portada) {
+    // Sin imagen, la portada generada se dibuja aqui y se sube como cualquier otra.
+    const generada = portada
+      ? null
+      : await portadaGeneradaPng({ titulo: f.titulo.trim(), tipo: f.tipo, modalidad: f.modalidad });
+    const archivo = portada ?? generada;
+    if (archivo) {
       setSubiendo(true);
       try {
-        portadaClave = (await apiEventos.subirPortada(portada)).clave;
+        portadaClave = (await apiEventos.subirPortada(archivo)).clave;
       } catch (error) {
         setErrorPortada(
           error instanceof Error

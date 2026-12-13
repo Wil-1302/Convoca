@@ -196,6 +196,10 @@ test('guion de la v1', async ({ browser }) => {
     await sacar(estudiante, '07a-publicar-evento');
     await estudiante.getByRole('button', { name: 'Enviar a verificación' }).click();
     await expect(estudiante.getByText(/espera que dirección lo verifique/)).toBeVisible();
+    // Sin imagen elegida, el formulario dibujo la portada generada y la subio como PNG: el
+    // evento llega a WhatsApp con su imagen.
+    const idEvento = /\/eventos\/(\d+)/.exec(estudiante.url())?.[1] ?? '';
+    await expect(estudiante.locator(`img[src^="/api/eventos/${idEvento}/portada/"]`)).toBeVisible();
     await sacar(estudiante, '07b-evento-pendiente');
 
     const director = await entrarComo(browser, 'director');

@@ -2,7 +2,10 @@
  * Portada de un evento en el navegador: se recorta a 1200x630 y se reduce antes de subirla,
  * con canvas (sin librerias). La API vuelve a revisar el tipo por los bytes.
  */
+import type { ModalidadEvento, TipoEvento } from '@convoca/compartido';
 import { PORTADA } from '@convoca/compartido';
+import { MODALIDADES, TIPOS_EVENTO } from '../ui/catalogos';
+import { imagenDelPatron } from './patron-portada';
 
 export interface Recorte {
   sx: number;
@@ -62,4 +65,62 @@ export async function archivoDePortada(canvas: HTMLCanvasElement): Promise<Blob 
     if (blob && blob.size <= PORTADA.maximoBytes) return blob;
   }
   return null;
+}
+
+const variable = (nombre: string, respaldo: string): string =>
+  getComputedStyle(document.documentElement).getPropertyValue(nombre).trim() || respaldo;
+
+/**
+ * La portada generada de un evento que se publica sin imagen, dibujada en un canvas y lista
+ * para subir como PNG, igual que una portada subida: asi todo evento propio llega a WhatsApp
+ * con su imagen. Es la misma que dibuja `PortadaGenerada` (patron del tipo, color de la
+ * modalidad, el degradado que apaga el patron y el rotulo «HACKATÓN · PRESENCIAL»), sin el
+ * nombre: la cartelera y las vistas previas ya lo ponen debajo de la imagen. Todavia no hay id,
+ * asi que el patron sale del nombre (id 0). null si el navegador no pudo dibujarla.
+ */
+export async function portadaGeneradaPng(evento: {
+  titulo: string;
+  tipo: TipoEvento;
+  modalidad: ModalidadEvento;
+}): Promise<Blob | null> {
+  const { ancho, alto } = PORTADA;
+  const patron = new Image(ancho, alto);
+  patron.src = imagenDelPatron({ id: 0, ...evento });
+  try {
+    await patron.decode();
+  } catch {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = ancho;
+  canvas.height = alto;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  const fondo = variable('--fondo', '#070b15');
+  c.fillStyle = fondo;
+  c.fillRect(0, 0, ancho, alto);
+  c.drawImage(patron, 0, 0, ancho, alto);
+  // El mismo degradado de PortadaGenerada: tinta a la izquierda y abajo.
+  const transparente = 'rgba(0,0,0,0)';
+  const izquierda = c.createLinearGradient(0, 0, ancho, 0);
+  izquierda.addColorStop(0.28, fondo);
+  izquierda.addColorStop(0.7, transparente);
+  c.fillStyle = izquierda;
+  c.fillRect(0, 0, ancho, alto);
+  const abajo = c.createLinearGradient(0, alto, 0, 0);
+  abajo.addColorStop(0.04, fondo);
+  abajo.addColorStop(0.45, transparente);
+  c.fillStyle = abajo;
+  c.fillRect(0, 0, ancho, alto);
+  const fuente = `500 22px ${variable('--font-cifra', 'monospace')}`;
+  await document.fonts.load(fuente).catch(() => undefined);
+  c.font = fuente;
+  c.letterSpacing = '1.8px';
+  c.fillStyle = variable('--texto-2', '#a9b4c8');
+  c.textBaseline = 'alphabetic';
+  const rotulo = `${TIPOS_EVENTO[evento.tipo]} · ${MODALIDADES[evento.modalidad].texto}`;
+  c.fillText(rotulo.toUpperCase(), 48, alto - 48);
+  const png = await comoBlob(canvas, 'image/png', 1);
+  if (png?.type === 'image/png' && png.size <= PORTADA.maximoBytes) return png;
+  return archivoDePortada(canvas);
 }
