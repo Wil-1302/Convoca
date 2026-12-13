@@ -208,6 +208,8 @@ export function Componentes() {
                     comentario: 'El evento se cruza con los exámenes parciales.',
                     firmadaEn: '2026-12-01T15:10:00Z',
                     aprobador: tutor,
+                    camposObservados: [],
+                    montoAprobado: null,
                   },
                 ]}
                 estado="RECHAZADA"

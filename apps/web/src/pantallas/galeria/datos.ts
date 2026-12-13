@@ -3,8 +3,8 @@
  * que las cuentas regresivas y la linea del semestre se vean como en la app.
  */
 import {
-  semestreDe,
   type EstadoSolicitud,
+  type Semestre,
   type EventoResumen,
   type FirmaSolicitud,
   type PasoTramite,
@@ -83,6 +83,8 @@ export const FIRMAS: FirmaSolicitud[] = [
     comentario: 'Falta la constancia de inscripción del equipo.',
     firmadaEn: '2026-12-01T15:10:00Z',
     aprobador: tutor,
+    camposObservados: ['constanciaInscripcion'],
+    montoAprobado: null,
   },
   {
     paso: 1,
@@ -90,6 +92,8 @@ export const FIRMAS: FirmaSolicitud[] = [
     comentario: null,
     firmadaEn: '2026-12-02T14:00:00Z',
     aprobador: tutor,
+    camposObservados: [],
+    montoAprobado: '700.00',
   },
   {
     paso: 2,
@@ -97,6 +101,8 @@ export const FIRMAS: FirmaSolicitud[] = [
     comentario: 'Sin decisión en 2 días hábiles: el paso opcional se omitió.',
     firmadaEn: '2026-12-04T14:00:00Z',
     aprobador: null,
+    camposObservados: [],
+    montoAprobado: null,
   },
 ];
 
@@ -117,7 +123,16 @@ const DIA = 24 * HORA;
 export const desdeAhora = (ms: number) => new Date(Date.now() + ms).toISOString();
 const diaRelativo = (dias: number) => desdeAhora(dias * DIA).slice(0, 10);
 
-export const SEMESTRE = semestreDe(hoyEnLima());
+/** Un periodo de la galeria: el semestre de hoy, partido como lo carga la escuela. */
+function semestreDeHoy(): Semestre {
+  const hoy = hoyEnLima();
+  const anio = hoy.slice(0, 4);
+  return Number(hoy.slice(5, 7)) >= 8
+    ? { codigo: `${anio}-II`, desde: `${anio}-08-01`, hasta: `${anio}-12-31` }
+    : { codigo: `${anio}-I`, desde: `${anio}-03-16`, hasta: `${anio}-07-31` };
+}
+
+export const SEMESTRE = semestreDeHoy();
 
 export const RANKING: Ranking = {
   semestre: SEMESTRE.codigo,

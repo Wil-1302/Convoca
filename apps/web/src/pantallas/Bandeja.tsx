@@ -1,114 +1,65 @@
-import { NOMBRES_ROL, type EventoResumen } from '@convoca/compartido';
-import { BadgeCheck, CheckCircle2, ChevronRight, Clock3, X } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useBandeja, useVerificarEvento } from '../api/consultas';
+import { ROLES_VERIFICADORES, type SolicitudEnBandeja } from '@convoca/compartido';
+import { CheckCircle2, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useBandeja } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
 import { Boton, BotonEnlace } from '../ui/Boton';
-import { AreaTexto } from '../ui/Campos';
+import { EntradaTexto, Selector } from '../ui/Campos';
 import { Cascada, ElementoCascada } from '../ui/Cascada';
 import { cx } from '../ui/cx';
 import { Encabezado } from '../ui/Encabezado';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
-import { EstadoChip } from '../ui/EstadoChip';
-import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
-import { TarjetaEvento } from '../ui/TarjetaEvento';
+import { FilaBandeja } from '../ui/FilaBandeja';
+import { MensajeError } from '../ui/MensajeError';
 import { Vacio } from '../ui/Vacio';
-import { fechaHora, haceCuanto, nombre, plural } from '../utils/formato';
+import { nombre, plural } from '../utils/formato';
+import { VerificarEvento } from './bandeja/VerificarEvento';
 
-/** Un evento por verificar: la tarjeta y las dos decisiones de dirección. */
-function EventoPorVerificar({ evento }: { evento: EventoResumen }) {
-  const verificar = useVerificarEvento();
-  const [rechazando, setRechazando] = useState(false);
-  const [motivo, setMotivo] = useState('');
-  const [falta, setFalta] = useState(false);
-  return (
-    <div className="flex flex-col gap-2">
-      <TarjetaEvento evento={evento} />
-      {rechazando ? (
-        <div className="flex flex-col gap-2 rounded-control border border-borde bg-superficie p-3">
-          <label htmlFor={`motivo-${evento.id}`} className="text-[14px] font-medium">
-            ¿Por qué no se publica?
-          </label>
-          <AreaTexto
-            id={`motivo-${evento.id}`}
-            rows={2}
-            value={motivo}
-            invalido={falta}
-            onChange={(e) => {
-              setMotivo(e.target.value);
-              setFalta(false);
-            }}
-          />
-          {falta && (
-            <p className="text-[13px] text-rechazado">
-              Escribe el motivo: quien lo publicó lo verá.
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Boton
-              variante="rechazar"
-              icono={X}
-              disabled={verificar.isPending}
-              onClick={() => {
-                if (!motivo.trim()) setFalta(true);
-                else verificar.mutate({ id: evento.id, motivo: motivo.trim() });
-              }}
-            >
-              No publicar
-            </Boton>
-            <Boton
-              variante="fantasma"
-              onClick={() => {
-                setRechazando(false);
-              }}
-            >
-              Volver
-            </Boton>
-          </div>
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <Boton
-            variante="aprobar"
-            icono={BadgeCheck}
-            disabled={verificar.isPending}
-            onClick={() => {
-              verificar.mutate({ id: evento.id });
-            }}
-            className="flex-1 sm:flex-none"
-          >
-            {verificar.isPending ? 'Verificando…' : 'Verificar y publicar'}
-          </Boton>
-          <Boton
-            variante="rechazar"
-            icono={X}
-            onClick={() => {
-              setRechazando(true);
-            }}
-          >
-            No publicar
-          </Boton>
-        </div>
-      )}
-      <ErrorEnLinea error={verificar.error} />
-    </div>
+/** Minusculas y sin tildes, para buscar "Nuñez" con "nunez". */
+const normal = (texto: string): string => texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+function coincide(s: SolicitudEnBandeja, busqueda: string): boolean {
+  if (!busqueda) return true;
+  return normal(`${nombre(s.solicitante)} ${s.codigoAlumno ?? ''} ${s.codigo}`).includes(
+    normal(busqueda),
   );
 }
 
-/** Lo que me toca firmar y, para dirección, los eventos por verificar (en otra pestaña). */
+/** Lo que espera mi firma, lo que mas espera primero; y para quien verifica, los eventos. */
 export function Bandeja() {
   const consulta = useBandeja();
   const { tieneRol } = useSesion();
-  const esDirector = tieneRol('DIRECTOR');
+  const verifica = tieneRol(...ROLES_VERIFICADORES);
   const [parametros, setParametros] = useSearchParams();
-  const pestana = esDirector && parametros.get('ver') === 'eventos' ? 'eventos' : 'solicitudes';
+  const pestana = verifica && parametros.get('ver') === 'eventos' ? 'eventos' : 'solicitudes';
   const { state } = useLocation() as { state: { mensaje?: string } | null };
   const navegar = useNavigate();
+  const [tipo, setTipo] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+
+  const solicitudes = useMemo(
+    () =>
+      [...(consulta.data?.solicitudes ?? [])].sort(
+        (a, b) => new Date(a.esperaDesde).getTime() - new Date(b.esperaDesde).getTime(),
+      ),
+    [consulta.data],
+  );
+  const tipos = useMemo(
+    () =>
+      [...new Map(solicitudes.map((s) => [s.tipo.codigo, s.tipo.nombre]))].sort((a, b) =>
+        a[1].localeCompare(b[1], 'es'),
+      ),
+    [solicitudes],
+  );
+  const visibles = solicitudes.filter(
+    (s) => (!tipo || s.tipo.codigo === tipo) && coincide(s, busqueda.trim()),
+  );
+  const filtrando = tipo !== '' || busqueda.trim() !== '';
 
   const pestanas = [
     { clave: 'solicitudes', texto: 'Por firmar', cuenta: consulta.data?.solicitudes.length },
-    ...(esDirector
+    ...(verifica
       ? [
           {
             clave: 'eventos',
@@ -121,7 +72,7 @@ export function Bandeja() {
 
   return (
     <>
-      <Encabezado titulo="Bandeja" bajada="Lo que espera tu firma, lo más antiguo primero." />
+      <Encabezado titulo="Bandeja" bajada="Lo que espera tu firma, lo que más espera primero." />
 
       {state?.mensaje && (
         <p
@@ -133,7 +84,7 @@ export function Bandeja() {
           <button
             type="button"
             aria-label="Cerrar el aviso"
-            className="inline-flex size-9 items-center justify-center rounded-control hover:bg-texto/5"
+            className="inline-flex size-11 items-center justify-center rounded-control hover:bg-texto/5"
             onClick={() => {
               void navegar('.', { replace: true, state: null });
             }}
@@ -157,13 +108,13 @@ export function Bandeja() {
               className={cx(
                 '-mb-px min-h-11 border-b-2 px-3 text-[14px] font-medium',
                 pestana === p.clave
-                  ? 'border-texto text-texto'
+                  ? 'border-acento text-texto'
                   : 'border-transparent text-texto-2 hover:text-texto',
               )}
             >
               {p.texto}
               {p.cuenta !== undefined && (
-                <span className="ml-2 rounded-full bg-texto/8 px-2 py-0.5 text-[12px] tabular-nums">
+                <span className="ml-2 rounded-full bg-texto/8 px-2 py-0.5 font-cifra text-[12px] tabular-nums">
                   {p.cuenta}
                 </span>
               )}
@@ -189,83 +140,100 @@ export function Bandeja() {
       ) : pestana === 'eventos' ? (
         consulta.data.eventos.length === 0 ? (
           <Vacio
-            ilustracion="sello"
+            ilustracion="aldia"
             titulo="No hay eventos por verificar"
             accion={<BotonEnlace to="/cartelera">Ver la cartelera</BotonEnlace>}
           >
-            Cuando un estudiante publique un evento, lo verás aquí.
+            Cuando alguien publique un evento, lo verás aquí antes que nadie.
           </Vacio>
         ) : (
-          <Cascada className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Cascada className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {consulta.data.eventos.map((e) => (
               <ElementoCascada key={e.id}>
-                <EventoPorVerificar evento={e} />
+                <VerificarEvento evento={e} />
               </ElementoCascada>
             ))}
           </Cascada>
         )
-      ) : consulta.data.solicitudes.length === 0 ? (
+      ) : solicitudes.length === 0 ? (
         <Vacio
-          ilustracion="bandeja"
-          titulo="Nada por firmar"
-          accion={<BotonEnlace to="/cartelera">Ver la cartelera</BotonEnlace>}
+          ilustracion="aldia"
+          titulo="Estás al día"
+          accion={<BotonEnlace to="/">Volver al inicio</BotonEnlace>}
         >
-          Te avisaremos cuando una solicitud llegue a tu paso.
+          No hay nada esperando tu firma. Te avisaremos cuando llegue una solicitud a tu paso.
         </Vacio>
       ) : (
-        <Cascada className="flex flex-col gap-3">
-          {consulta.data.solicitudes.map((s) => {
-            const vencida = s.venceEn !== null && new Date(s.venceEn) < new Date();
-            return (
-              <ElementoCascada key={s.id}>
-                <Link
-                  to={`/bandeja/${s.id}`}
-                  className="group flex items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-3 transition-[border-color] duration-150 hover:border-borde-fuerte sm:p-4"
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="relative flex-1">
+              <span className="sr-only">Buscar por estudiante o código</span>
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-texto-3"
+              />
+              <EntradaTexto
+                type="search"
+                value={busqueda}
+                placeholder="Estudiante, código de alumno o de solicitud"
+                className="pl-9"
+                onChange={(e) => {
+                  setBusqueda(e.target.value);
+                }}
+              />
+            </label>
+            {tipos.length > 1 && (
+              <label className="sm:w-64">
+                <span className="sr-only">Tipo de trámite</span>
+                <Selector
+                  value={tipo}
+                  onChange={(e) => {
+                    setTipo(e.target.value);
+                  }}
                 >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="text-[12px] font-semibold tracking-wide text-texto-2 tabular-nums">
-                      {s.codigo} · firmas como {NOMBRES_ROL[s.paso.rolAprobador]}
-                      {!s.paso.obligatorio && ' (opcional)'}
-                    </p>
-                    <h2 className="text-[17px]">
-                      {s.tipo.nombre} de {nombre(s.solicitante)}
-                      {s.participantes > 1 && (
-                        <span className="font-normal text-texto-2">
-                          {' '}
-                          y {plural(s.participantes - 1, 'compañero', 'compañeros')}
-                        </span>
-                      )}
-                    </h2>
-                    {s.evento && (
-                      <p className="truncate text-[14px] text-texto-2">{s.evento.titulo}</p>
-                    )}
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <EstadoChip estado={s.estado} />
-                      <span className="inline-flex items-center gap-1.5 text-[13px] text-texto-2">
-                        <Clock3 aria-hidden className="size-4" />
-                        Espera {haceCuanto(s.esperaDesde)}
-                      </span>
-                      {s.venceEn && (
-                        <span
-                          className={cx(
-                            'text-[13px] tabular-nums',
-                            vencida ? 'font-medium text-rechazado' : 'text-texto-2',
-                          )}
-                        >
-                          {vencida ? 'Plazo vencido' : `Plazo: ${fechaHora(s.venceEn)}`}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronRight
-                    aria-hidden
-                    className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
-                  />
-                </Link>
-              </ElementoCascada>
-            );
-          })}
-        </Cascada>
+                  <option value="">Todos los tipos</option>
+                  {tipos.map(([codigo, texto]) => (
+                    <option key={codigo} value={codigo}>
+                      {texto}
+                    </option>
+                  ))}
+                </Selector>
+              </label>
+            )}
+          </div>
+          <p className="text-[13px] text-texto-2" aria-live="polite">
+            {filtrando
+              ? `${plural(visibles.length, 'coincide', 'coinciden')} de ${solicitudes.length}`
+              : `${plural(solicitudes.length, 'solicitud espera', 'solicitudes esperan')} tu firma`}
+          </p>
+          {visibles.length === 0 ? (
+            <Vacio
+              ilustracion="lupa"
+              titulo="Nada coincide"
+              accion={
+                <Boton
+                  variante="secundario"
+                  onClick={() => {
+                    setTipo('');
+                    setBusqueda('');
+                  }}
+                >
+                  Quitar los filtros
+                </Boton>
+              }
+            >
+              Prueba con otro nombre, código o tipo.
+            </Vacio>
+          ) : (
+            <Cascada className="flex flex-col gap-3">
+              {visibles.map((s) => (
+                <ElementoCascada key={s.id}>
+                  <FilaBandeja solicitud={s} />
+                </ElementoCascada>
+              ))}
+            </Cascada>
+          )}
+        </div>
       )}
     </>
   );

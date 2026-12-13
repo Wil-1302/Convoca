@@ -8,18 +8,25 @@ import { cx } from './cx';
  * formulario. Va en un portal: dentro de la pantalla, el transform de su entrada haria que
  * `fixed` se midiera desde ella y no desde la ventana. Deja su hueco para no tapar nada.
  *
- * `fija={false}` la muestra en su lugar tambien en el movil (la galeria).
+ * `fija={false}` la muestra en su lugar tambien en el movil (la galeria). `soloMovil`, solo
+ * la barra del movil.
  */
 export function BarraAccion({
   children,
   detalle,
   fija = true,
+  soloMovil = false,
+  extendida = false,
 }: {
   /** Los botones: el principal a la derecha. */
   children: ReactNode;
   /** Una linea de estado a la izquierda (el guardado, un resumen). */
   detalle?: ReactNode;
   fija?: boolean;
+  /** En escritorio la accion ya esta en otro lugar (p. ej. un panel lateral): solo la barra. */
+  soloMovil?: boolean;
+  /** Los botones ocupan todo el ancho, repartidos (varias acciones del mismo peso). */
+  extendida?: boolean;
 }) {
   const contenido = (movil: boolean) => (
     <div
@@ -29,14 +36,22 @@ export function BarraAccion({
       )}
     >
       {detalle && <div className="min-w-0 flex-1">{detalle}</div>}
-      <div className={cx('flex shrink-0 gap-2', !detalle && 'ml-auto')}>{children}</div>
+      <div
+        className={cx(
+          'flex gap-2',
+          extendida ? 'min-w-0 flex-1' : 'shrink-0',
+          !detalle && !extendida && 'ml-auto',
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 
   if (!fija) return contenido(false);
   return (
     <>
-      <div className="hidden md:block">{contenido(false)}</div>
+      {!soloMovil && <div className="hidden md:block">{contenido(false)}</div>}
       {/* El hueco que ocupa la barra fija en el movil. */}
       <div aria-hidden className="h-16 md:hidden" />
       {createPortal(

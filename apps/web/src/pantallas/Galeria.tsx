@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Fondo } from '../layout/Fondo';
 import { Marca } from '../layout/Marca';
 import { variantesPagina } from '../ui/movimiento';
+import { Bandeja } from './galeria/Bandeja';
 import { Cartelera } from './galeria/Cartelera';
 import { Componentes, Estructura } from './galeria/Componentes';
 import { Cuentas } from './galeria/Cuentas';
@@ -19,6 +20,7 @@ const INDICE = [
   ['componentes', 'Componentes'],
   ['cartelera', 'Cartelera'],
   ['tramites', 'Trámites'],
+  ['bandeja', 'Bandeja'],
   ['mando', 'Mando'],
   ['tableros', 'Tableros'],
   ['cuentas', 'Cuentas'],
@@ -74,6 +76,7 @@ export function Galeria() {
         <Componentes />
         <Cartelera />
         <Tramites />
+        <Bandeja />
         <PiezasMando />
         <Tableros />
         <Cuentas />
