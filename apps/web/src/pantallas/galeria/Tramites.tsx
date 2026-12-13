@@ -42,7 +42,7 @@ const TIPO: TipoTramiteCatalogo = {
     { orden: 1, rolAprobador: 'TUTOR', obligatorio: true, diasLimite: 3 },
     { orden: 2, rolAprobador: 'DIRECTOR', obligatorio: true, diasLimite: 5 },
   ],
-  promedioHoras: 62,
+  medianaHoras: 62,
 };
 
 const TIPO_SIN_DATOS: TipoTramiteCatalogo = {
@@ -55,7 +55,7 @@ const TIPO_SIN_DATOS: TipoTramiteCatalogo = {
   esGrupal: false,
   tiposEvento: [],
   pasos: [{ orden: 1, rolAprobador: 'DIRECTOR', obligatorio: true, diasLimite: 5 }],
-  promedioHoras: null,
+  medianaHoras: null,
 };
 
 const resumen = (
@@ -144,7 +144,7 @@ export function Tramites() {
       <Rejilla>
         <Muestra
           nombre="TarjetaTipoTramite"
-          nota="Para qué sirve, qué documentos pide, quién firma y cuánto suele tardar (promedio real; sin datos, no se dice)."
+          nota="Para qué sirve, qué documentos pide, quién firma y cuánto suele tardar (mediana real; sin datos, no se dice)."
         >
           <TarjetaTipoTramite tipo={TIPO} onElegir={() => undefined} />
           <Rotulo>Sin aprobados todavía</Rotulo>

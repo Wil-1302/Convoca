@@ -5,7 +5,7 @@ import { cx } from './cx';
 
 /**
  * Un tipo de tramite para elegir: para que sirve, que documentos pide, quien firma (en
- * orden) y cuanto suele tardar de verdad (promedio de los aprobados; sin datos, no se dice).
+ * orden) y cuanto suele tardar de verdad (mediana de los aprobados; sin datos, no se dice).
  */
 export function TarjetaTipoTramite({
   tipo,
@@ -55,12 +55,12 @@ export function TarjetaTipoTramite({
             {firmantes.map((p) => NOMBRES_ROL[p.rolAprobador]).join(' → ')}
           </span>
         </span>
-        {tipo.promedioHoras !== null && (
+        {tipo.medianaHoras !== null && (
           <span className="flex items-center gap-2">
             <Clock3 aria-hidden className="size-4 shrink-0 text-texto-2" />
             <span>
               <span className="text-texto-2">Suele tardar </span>
-              <span className="font-cifra">{tiempoTipico(tipo.promedioHoras)}</span>
+              <span className="font-cifra">{tiempoTipico(tipo.medianaHoras)}</span>
             </span>
           </span>
         )}

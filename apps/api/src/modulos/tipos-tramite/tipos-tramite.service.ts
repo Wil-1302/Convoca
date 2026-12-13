@@ -41,15 +41,16 @@ export function aTipoPublico({
 }
 
 /**
- * Cuanto tarda de verdad cada tipo: promedio, en horas, desde el primer envio hasta la ultima
+ * Cuanto tarda de verdad cada tipo: la mediana, en horas, desde el primer envio hasta la ultima
  * firma de los tramites aprobados (APROBADA y los que siguieron: EN_CURSO, CERRADA). Incluye
  * el tiempo que el estudiante tardo en corregir si lo observaron: es lo que se espera de
- * verdad. Un tipo sin tramites aprobados no aparece.
+ * verdad. Mediana y no promedio: un tramite que se quedo trabado semanas no infla la cifra.
+ * Un tipo sin tramites aprobados no aparece.
  */
-async function promediosPorTipo(): Promise<Map<number, number>> {
+async function medianasPorTipo(): Promise<Map<number, number>> {
   const filas = await prisma.$queryRaw<{ tipoId: number; horas: number }[]>`
     SELECT s.tipo_tramite_id AS "tipoId",
-           (avg(extract(epoch FROM f.ultima - s.enviada_en)) / 3600)::float8 AS horas
+           (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM f.ultima - s.enviada_en)) / 3600)::float8 AS horas
       FROM solicitudes s
       JOIN LATERAL (
         SELECT max(a.firmada_en) AS ultima FROM aprobaciones a WHERE a.solicitud_id = s.id
@@ -61,17 +62,17 @@ async function promediosPorTipo(): Promise<Map<number, number>> {
 }
 
 export async function listarTiposTramite(): Promise<TipoTramiteCatalogo[]> {
-  const [filas, promedios] = await Promise.all([
+  const [filas, medianas] = await Promise.all([
     prisma.tipoTramite.findMany({
       where: { activo: true },
       orderBy: { nombre: 'asc' },
       select: selectTipoTramite,
     }),
-    promediosPorTipo(),
+    medianasPorTipo(),
   ]);
   return filas.map((fila) => ({
     ...aTipoPublico(fila),
-    promedioHoras: promedios.get(fila.id) ?? null,
+    medianaHoras: medianas.get(fila.id) ?? null,
   }));
 }
 

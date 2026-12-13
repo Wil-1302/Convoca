@@ -650,9 +650,10 @@ describe('GET /api/solicitudes/mias', () => {
 // ===========================================================================
 
 describe('GET /api/tipos-tramite: cuanto suele tardar cada tipo', () => {
-  it('promedia el envio -> ultima firma de los aprobados; sin aprobados, null', async () => {
+  it('da la mediana del envio -> ultima firma de los aprobados; sin aprobados, null', async () => {
     const enviada = new Date('2026-05-04T14:00:00Z');
-    for (const horas of [24, 72]) {
+    // Uno trabado (400 h) no infla la cifra: la mediana de 24, 36 y 400 es 36.
+    for (const horas of [24, 36, 400]) {
       const { id } = await crear('MOVILIDAD');
       await prisma.solicitud.update({
         where: { id },
@@ -677,9 +678,9 @@ describe('GET /api/tipos-tramite: cuanto suele tardar cada tipo', () => {
     });
 
     const res = await pedir('get', '/api/tipos-tramite', 'estudiante');
-    const tipos = res.body.data as { codigo: string; promedioHoras: number | null }[];
-    expect(tipos.find((t) => t.codigo === 'MOVILIDAD')?.promedioHoras).toBe(48);
-    expect(tipos.find((t) => t.codigo === 'PRACTICAS')?.promedioHoras).toBeNull();
+    const tipos = res.body.data as { codigo: string; medianaHoras: number | null }[];
+    expect(tipos.find((t) => t.codigo === 'MOVILIDAD')?.medianaHoras).toBe(36);
+    expect(tipos.find((t) => t.codigo === 'PRACTICAS')?.medianaHoras).toBeNull();
   });
 });
 

@@ -112,10 +112,10 @@ export interface TipoTramitePublico {
 /** Un tipo en el catalogo para elegir el tramite. */
 export interface TipoTramiteCatalogo extends TipoTramitePublico {
   /**
-   * Cuanto suelen tardar, en horas: promedio real, desde el envio hasta la ultima firma, de
+   * Cuanto suelen tardar, en horas: la mediana real (un tramite trabado no la infla), desde el envio hasta la ultima firma, de
    * los tramites aprobados de este tipo. null si todavia no hay ninguno.
    */
-  promedioHoras: number | null;
+  medianaHoras: number | null;
 }
 
 export interface SolicitudResumen<TFecha = string> {
