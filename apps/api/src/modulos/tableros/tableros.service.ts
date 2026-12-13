@@ -4,15 +4,15 @@
  *
  * Participacion: un estudiante "participa" en un evento cuando figura en participantes de
  * una solicitud APROBADA, EN_CURSO o CERRADA ligada a ese evento. Se cuenta una vez por
- * estudiante y evento (aunque haya pedido dos tramites para el mismo), en el semestre en
- * que empieza el evento.
+ * estudiante y evento (aunque haya pedido dos tramites para el mismo), en el periodo
+ * academico en que empieza el evento. Los periodos son datos (periodos_academicos): si hoy
+ * no cae en ninguno, los tableros lo dicen (semestre null) y las cifras del periodo van en 0.
  */
 import {
   calcularInsignias,
   mesesDe,
   promocionDe,
   semaforoDeEspera,
-  semestreDe,
   type CierreProximo,
   miniPasos,
   type Ranking,
@@ -28,23 +28,26 @@ import { diaSiguiente, fechaLima, instanteLima } from '../../dominio/tiempo-lima
 import { prisma } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
 import { obtenerBandeja } from '../aprobaciones/aprobaciones.service.js';
+import { listarPeriodos, periodoDelDia } from '../periodos/periodos.service.js';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const ESTADOS_PARTICIPACION = ['APROBADA', 'EN_CURSO', 'CERRADA'] as const;
 
 interface Rango {
-  semestre: Semestre;
+  /** null: no hay periodo cargado para hoy (desde = hasta: el rango no contiene nada). */
+  semestre: Semestre | null;
   desde: Date;
   /** Exclusivo: medianoche de Lima del dia siguiente al ultimo. */
   hasta: Date;
 }
 
-function semestreActual(ahora: Date): Rango {
-  const semestre = semestreDe(fechaLima(ahora));
+async function semestreActual(ahora: Date): Promise<Rango> {
+  const periodo = await periodoDelDia(fechaLima(ahora));
+  if (!periodo) return { semestre: null, desde: ahora, hasta: ahora };
   return {
-    semestre,
-    desde: instanteLima(semestre.desde),
-    hasta: instanteLima(diaSiguiente(semestre.hasta)),
+    semestre: { codigo: periodo.nombre, desde: periodo.inicio, hasta: periodo.fin },
+    desde: instanteLima(periodo.inicio),
+    hasta: instanteLima(diaSiguiente(periodo.fin)),
   };
 }
 
@@ -97,7 +100,11 @@ async function ranking(
   const yo = usuario.roles.includes('ESTUDIANTE')
     ? await prisma.usuario.findUnique({ where: { id: usuario.id }, select: { codigoAlumno: true } })
     : null;
-  return { semestre: semestre.codigo, filas, miPromocion: promocionDe(yo?.codigoAlumno ?? null) };
+  return {
+    semestre: semestre?.codigo ?? null,
+    filas: semestre ? filas : [],
+    miPromocion: promocionDe(yo?.codigoAlumno ?? null),
+  };
 }
 
 async function cierresProximos(ahora: Date): Promise<CierreProximo<Date>[]> {
@@ -123,6 +130,7 @@ async function cierresProximos(ahora: Date): Promise<CierreProximo<Date>[]> {
 }
 
 async function eventosPorMes({ semestre, desde, hasta }: Rango) {
+  if (!semestre) return [];
   const filas = await prisma.$queryRaw<{ mes: string; eventos: number }[]>`
     SELECT to_char(e.fecha_inicio - interval '5 hours', 'YYYY-MM') AS mes,
            count(*)::int AS eventos
@@ -141,7 +149,12 @@ export async function tableroEstudiante(
   usuario: UsuarioAutenticado,
   ahora = new Date(),
 ): Promise<TableroEstudiante<Date>> {
-  const rango = semestreActual(ahora);
+  const rango = await semestreActual(ahora);
+  const periodos = await listarPeriodos();
+  const periodoDe = (fecha: Date): string | null => {
+    const dia = fechaLima(fecha);
+    return periodos.find((p) => p.inicio <= dia && dia <= p.fin)?.nombre ?? null;
+  };
 
   const participaciones = await prisma.$queryRaw<
     { eventoId: number; tipo: TipoEvento; fecha: Date }[]
@@ -204,7 +217,7 @@ export async function tableroEstudiante(
       participaciones.map((p) => ({
         tipo: p.tipo,
         fecha: p.fecha,
-        semestre: semestreDe(fechaLima(p.fecha)).codigo,
+        semestre: periodoDe(p.fecha),
       })),
     ),
     ranking: rank,
@@ -227,9 +240,10 @@ export async function tableroFirmante(
 
   const [bandeja, respuestas, semana, rank] = await Promise.all([
     obtenerBandeja(usuario),
-    // Desde que la solicitud llego a mi paso (la firma anterior o el envio) hasta mi
-    // decision. Si la anterior fue una observacion, el paso se reinicio cuando el
-    // estudiante la reenvio, y ese momento no queda en aprobaciones: se deja fuera.
+    // Desde que la solicitud llego a mi paso hasta mi decision. Llego con lo ultimo que
+    // paso antes: el envio, la firma anterior o, si la habian observado, su reenvio
+    // (tabla reenvios). Una observacion vieja sin reenvio registrado (anterior a esa
+    // tabla) no tiene ese momento: se deja fuera.
     prisma.$queryRaw<{ horas: number | null; decisiones: number }[]>`
       WITH mias AS (
         SELECT a.firmada_en,
@@ -239,16 +253,25 @@ export async function tableroFirmante(
                  ORDER BY b.id DESC LIMIT 1) AS anterior,
                (SELECT b.decision FROM aprobaciones b
                  WHERE b.solicitud_id = a.solicitud_id AND b.id < a.id
-                 ORDER BY b.id DESC LIMIT 1) AS decision_anterior
+                 ORDER BY b.id DESC LIMIT 1) AS decision_anterior,
+               (SELECT max(r.reenviada_en) FROM reenvios r
+                 WHERE r.solicitud_id = a.solicitud_id AND r.reenviada_en <= a.firmada_en)
+                 AS reenvio
         FROM aprobaciones a
         JOIN solicitudes s ON s.id = a.solicitud_id
         WHERE a.aprobador_id = ${usuario.id} AND a.firmada_en >= ${desde90}
+      ),
+      tramos AS (
+        SELECT firmada_en,
+               greatest(enviada_en, anterior, reenvio) AS llego,
+               decision_anterior IS DISTINCT FROM 'OBSERVADA'
+                 OR (reenvio IS NOT NULL AND reenvio >= anterior) AS medible
+        FROM mias
       )
-      SELECT avg(extract(epoch FROM firmada_en - coalesce(anterior, enviada_en)) / 3600)
-               FILTER (WHERE decision_anterior IS DISTINCT FROM 'OBSERVADA'
-                       AND coalesce(anterior, enviada_en) IS NOT NULL)::float8 AS horas,
+      SELECT avg(extract(epoch FROM firmada_en - llego) / 3600)
+               FILTER (WHERE medible AND llego IS NOT NULL)::float8 AS horas,
              count(*)::int AS decisiones
-      FROM mias`,
+      FROM tramos`,
     prisma.$queryRaw<{ dia: string; decision: string; total: number }[]>`
       SELECT to_char(a.firmada_en - interval '5 hours', 'YYYY-MM-DD') AS dia,
              a.decision::text AS decision,
@@ -256,7 +279,7 @@ export async function tableroFirmante(
       FROM aprobaciones a
       WHERE a.aprobador_id = ${usuario.id} AND a.firmada_en >= ${desde7}
       GROUP BY 1, 2`,
-    ranking(semestreActual(ahora), usuario, ahora),
+    ranking(await semestreActual(ahora), usuario, ahora),
   ]);
 
   const cuenta = (dia: string, decision: string) =>
@@ -270,7 +293,7 @@ export async function tableroFirmante(
       solicitante: `${s.solicitante.nombres} ${s.solicitante.apellidos}`,
       esperaDesde: s.esperaDesde,
       venceEn: s.venceEn,
-      semaforo: semaforoDeEspera(s.esperaDesde, s.venceEn, ahora),
+      semaforo: semaforoDeEspera(s.esperaDesde, ahora),
     })),
     respuestaHoras: respuestas[0]?.horas ?? null,
     decisiones90: respuestas[0]?.decisiones ?? 0,
@@ -292,7 +315,7 @@ export async function tableroDireccion(
   usuario: UsuarioAutenticado,
   ahora = new Date(),
 ): Promise<TableroDireccion> {
-  const rango = semestreActual(ahora);
+  const rango = await semestreActual(ahora);
   const { desde, hasta } = rango;
   const hoy = fechaLima(ahora);
 
@@ -337,19 +360,23 @@ export async function tableroDireccion(
       WHERE s.estado IN ('ENVIADA', 'EN_REVISION', 'OBSERVADA')
       GROUP BY 1
       ORDER BY 2 DESC, 1`,
-    // Lo aprobado: el monto aprobado si se fijo uno; si no, el solicitado.
+    // Lo aprobado: el monto que fijo la ultima aprobacion. Nunca el solicitado: una
+    // solicitud sin monto aprobado no suma.
     prisma.$queryRaw<{ aprobado: string | null; solicitudes: number }[]>`
-      SELECT sum(coalesce(s.monto_aprobado, s.monto_solicitado))::text AS aprobado,
+      SELECT sum(s.monto_aprobado)::text AS aprobado,
              count(*)::int AS solicitudes
       FROM solicitudes s
       JOIN tipos_tramite t ON t.id = s.tipo_tramite_id
       WHERE t.permite_monto
         AND s.estado::text = ANY(${ESTADOS_PARTICIPACION}::text[])
+        AND s.monto_aprobado IS NOT NULL
         AND s.enviada_en >= ${desde} AND s.enviada_en < ${hasta}`,
-    prisma.presupuesto.findUnique({
-      where: { periodo: rango.semestre.codigo },
-      select: { montoTotal: true },
-    }),
+    rango.semestre
+      ? prisma.presupuesto.findUnique({
+          where: { periodo: rango.semestre.codigo },
+          select: { montoTotal: true },
+        })
+      : null,
     ranking(rango, usuario, ahora),
   ]);
 
@@ -387,7 +414,7 @@ export async function tableroComunidad(
   usuario: UsuarioAutenticado,
   ahora = new Date(),
 ): Promise<TableroComunidad<Date>> {
-  const rango = semestreActual(ahora);
+  const rango = await semestreActual(ahora);
   const [cierres, meses, rank] = await Promise.all([
     cierresProximos(ahora),
     eventosPorMes(rango),

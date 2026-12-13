@@ -4,7 +4,6 @@ import {
   mesesDe,
   promocionDe,
   semaforoDeEspera,
-  semestreDe,
   tableroDe,
   type Participacion,
 } from '../src/index.js';
@@ -22,24 +21,22 @@ describe('tableroDe', () => {
   });
 });
 
-describe('semestreDe', () => {
-  it('enero a julio es el I y agosto a diciembre el II', () => {
-    expect(semestreDe('2026-07-31')).toEqual({
-      codigo: '2026-I',
-      desde: '2026-01-01',
-      hasta: '2026-07-31',
-    });
-    expect(semestreDe('2026-08-01').codigo).toBe('2026-II');
-    expect(semestreDe('2026-12-31').hasta).toBe('2026-12-31');
-  });
-
-  it('lista los meses del semestre', () => {
-    expect(mesesDe(semestreDe('2026-10-10'))).toEqual([
+describe('mesesDe', () => {
+  it('lista los meses que toca el periodo', () => {
+    expect(mesesDe({ codigo: '2026-II', desde: '2026-08-17', hasta: '2026-12-18' })).toEqual([
       '2026-08',
       '2026-09',
       '2026-10',
       '2026-11',
       '2026-12',
+    ]);
+  });
+
+  it('un periodo puede cruzar de anio', () => {
+    expect(mesesDe({ codigo: 'V', desde: '2026-12-20', hasta: '2027-02-10' })).toEqual([
+      '2026-12',
+      '2027-01',
+      '2027-02',
     ]);
   });
 });
@@ -54,19 +51,14 @@ describe('promocionDe', () => {
 
 describe('semaforoDeEspera', () => {
   const desde = new Date('2026-12-01T10:00:00Z');
-  const vence = new Date('2026-12-05T10:00:00Z');
   const a = (iso: string) => new Date(iso);
 
-  it('con plazo: verde, ambar desde la mitad, rojo al vencer', () => {
-    expect(semaforoDeEspera(desde, vence, a('2026-12-02T10:00:00Z'))).toBe('verde');
-    expect(semaforoDeEspera(desde, vence, a('2026-12-03T10:00:00Z'))).toBe('ambar');
-    expect(semaforoDeEspera(desde, vence, a('2026-12-05T10:00:00Z'))).toBe('rojo');
-  });
-
-  it('sin plazo: ambar a los 2 dias y rojo a los 5', () => {
-    expect(semaforoDeEspera(desde, null, a('2026-12-02T09:00:00Z'))).toBe('verde');
-    expect(semaforoDeEspera(desde, null, a('2026-12-03T10:00:00Z'))).toBe('ambar');
-    expect(semaforoDeEspera(desde, null, a('2026-12-06T10:00:00Z'))).toBe('rojo');
+  it('por dias completos: verde hasta 2, ambar de 3 a 5, rojo desde 6', () => {
+    expect(semaforoDeEspera(desde, a('2026-12-01T10:00:00Z'))).toBe('verde');
+    expect(semaforoDeEspera(desde, a('2026-12-04T09:59:00Z'))).toBe('verde'); // 2 dias y algo
+    expect(semaforoDeEspera(desde, a('2026-12-04T10:00:00Z'))).toBe('ambar'); // 3
+    expect(semaforoDeEspera(desde, a('2026-12-07T09:59:00Z'))).toBe('ambar'); // 5 y algo
+    expect(semaforoDeEspera(desde, a('2026-12-07T10:00:00Z'))).toBe('rojo'); // 6
   });
 });
 
@@ -74,7 +66,7 @@ describe('calcularInsignias', () => {
   const p = (tipo: Participacion['tipo'], fecha: string): Participacion => ({
     tipo,
     fecha,
-    semestre: semestreDe(fecha.slice(0, 10)).codigo,
+    semestre: fecha < '2026-08-01' ? '2026-I' : '2026-II',
   });
 
   it('sin participaciones no hay ninguna', () => {

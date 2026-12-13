@@ -1,6 +1,6 @@
 /**
  * Tableros del Inicio (el "centro de mando" de cada rol): que tablero ve cada quien, los
- * contratos de respuesta y las reglas puras que api y web comparten (semestre, semaforo
+ * contratos de respuesta y las reglas puras que api y web comparten (meses del periodo, semaforo
  * de espera, insignias). Sin reloj propio: toda fecha entra por parametro.
  */
 import type { EstadoSolicitud, ModalidadEvento, RolUsuario, TipoEvento } from './enums.js';
@@ -33,37 +33,33 @@ export function tableroDe(roles: readonly RolUsuario[]): Tablero {
 }
 
 // ---------------------------------------------------------------------------
-// Semestre academico
+// Periodo academico (sale de la tabla periodos_academicos, ver periodos.ts)
 // ---------------------------------------------------------------------------
 
+/** El periodo vigente tal como lo ven los tableros. */
 export interface Semestre {
-  /** "2026-I" o "2026-II". */
+  /** El nombre del periodo: "2026-I", "2026-II". */
   codigo: string;
   /** Primer y ultimo dia, "AAAA-MM-DD" (dias de Lima). */
   desde: string;
   hasta: string;
 }
 
-/**
- * Semestre al que pertenece un dia de Lima ("AAAA-MM-DD"): enero a julio es el I (incluye
- * la nivelacion de verano), agosto a diciembre el II. Asi todo dia cae en un semestre.
- */
-export function semestreDe(dia: string): Semestre {
-  const anio = dia.slice(0, 4);
-  const mes = Number(dia.slice(5, 7));
-  return mes <= 7
-    ? { codigo: `${anio}-I`, desde: `${anio}-01-01`, hasta: `${anio}-07-31` }
-    : { codigo: `${anio}-II`, desde: `${anio}-08-01`, hasta: `${anio}-12-31` };
-}
-
-/** "AAAA-MM" de cada mes del semestre, en orden. */
+/** "AAAA-MM" de cada mes que toca el periodo, en orden (puede cruzar de anio). */
 export function mesesDe(semestre: Semestre): string[] {
-  const anio = semestre.desde.slice(0, 4);
-  const primero = Number(semestre.desde.slice(5, 7));
-  const ultimo = Number(semestre.hasta.slice(5, 7));
+  let anio = Number(semestre.desde.slice(0, 4));
+  let mes = Number(semestre.desde.slice(5, 7));
+  const fin = semestre.hasta.slice(0, 7);
   const meses: string[] = [];
-  for (let mes = primero; mes <= ultimo; mes += 1) {
-    meses.push(`${anio}-${String(mes).padStart(2, '0')}`);
+  for (;;) {
+    const actual = `${anio}-${String(mes).padStart(2, '0')}`;
+    meses.push(actual);
+    if (actual >= fin || meses.length > 36) break;
+    mes += 1;
+    if (mes > 12) {
+      mes = 1;
+      anio += 1;
+    }
   }
   return meses;
 }
@@ -80,21 +76,14 @@ export function promocionDe(codigoAlumno: string | null): string | null {
 
 export type Semaforo = 'verde' | 'ambar' | 'rojo';
 
-const HORA_MS = 60 * 60 * 1000;
-
 /**
- * Con plazo: rojo si ya vencio, ambar si se consumio la mitad o mas, verde si no. Sin plazo
- * (paso sin dias limite): ambar desde 2 dias de espera y rojo desde 5.
+ * Por dias completos de espera: verde hasta 2, ambar de 3 a 5 y rojo desde 6. Lo usan la
+ * bandeja y el tablero de quien firma, asi que los dos dicen lo mismo.
  */
-export function semaforoDeEspera(esperaDesde: Date, venceEn: Date | null, ahora: Date): Semaforo {
-  const transcurrido = ahora.getTime() - esperaDesde.getTime();
-  if (venceEn) {
-    const plazo = venceEn.getTime() - esperaDesde.getTime();
-    if (ahora.getTime() >= venceEn.getTime()) return 'rojo';
-    return plazo > 0 && transcurrido / plazo >= 0.5 ? 'ambar' : 'verde';
-  }
-  if (transcurrido >= 5 * 24 * HORA_MS) return 'rojo';
-  return transcurrido >= 2 * 24 * HORA_MS ? 'ambar' : 'verde';
+export function semaforoDeEspera(esperaDesde: Date, ahora: Date): Semaforo {
+  const dias = Math.max(0, Math.floor((ahora.getTime() - esperaDesde.getTime()) / 86_400_000));
+  if (dias >= 6) return 'rojo';
+  return dias >= 3 ? 'ambar' : 'verde';
 }
 
 // ---------------------------------------------------------------------------
@@ -130,8 +119,8 @@ export const TIPOS_INSIGNIA: Record<'PRIMER_HACKATON' | 'PRIMER_CONGRESO', TipoE
 export interface Participacion<TFecha = string> {
   tipo: TipoEvento;
   fecha: TFecha;
-  /** Codigo del semestre en que cayo el evento. */
-  semestre: string;
+  /** Periodo en que cayo el evento (null si esa fecha no cae en ningun periodo cargado). */
+  semestre: string | null;
 }
 
 export interface Insignia<TFecha = string> {
@@ -152,8 +141,10 @@ export function calcularInsignias<TFecha extends string | Date>(
   const primera = (tipos: TipoEvento[]) => ordenadas.find((p) => tipos.includes(p.tipo));
 
   const porSemestre = new Map<string, Participacion<TFecha>[]>();
-  for (const p of ordenadas)
+  for (const p of ordenadas) {
+    if (p.semestre === null) continue;
     porSemestre.set(p.semestre, [...(porSemestre.get(p.semestre) ?? []), p]);
+  }
   let mejor = 0;
   let tercera: TFecha | null = null;
   for (const lista of porSemestre.values()) {
@@ -190,7 +181,8 @@ export interface FilaRanking {
 }
 
 export interface Ranking {
-  semestre: string;
+  /** null: no hay un periodo academico cargado para hoy (el ranking llega vacio). */
+  semestre: string | null;
   filas: FilaRanking[];
   /** Promocion de quien pregunta, para resaltarla (null si no es estudiante). */
   miPromocion: string | null;
@@ -255,7 +247,8 @@ export interface EventoSemestre<TFecha = string> {
 }
 
 export interface TableroEstudiante<TFecha = string> {
-  semestre: Semestre;
+  /** null: no hay un periodo academico cargado para hoy; las cifras del periodo van en 0. */
+  semestre: Semestre | null;
   /** Dato principal: eventos de este semestre con permiso aprobado. */
   participaciones: number;
   cierres: CierreProximo<TFecha>[];
@@ -290,7 +283,8 @@ export interface TableroFirmante<TFecha = string> {
 }
 
 export interface TableroDireccion {
-  semestre: Semestre;
+  /** null: no hay un periodo academico cargado para hoy; las cifras del periodo van en 0. */
+  semestre: Semestre | null;
   /** Dato principal: estudiantes con al menos un evento este semestre. */
   participantes: number;
   estudiantes: number;
@@ -303,7 +297,10 @@ export interface TableroDireccion {
    */
   atascos: { rol: RolUsuario; pendientes: number; diasPromedio: number }[];
   apoyo: {
-    /** Soles aprobados este semestre, como texto decimal ("1250.00"). */
+    /**
+     * Soles aprobados este periodo: el monto que fijo la ultima aprobacion de cada solicitud
+     * (nunca el solicitado), como texto decimal ("1250.00").
+     */
     aprobado: string;
     solicitudes: number;
     /** Presupuesto del semestre, si esta cargado. */
@@ -313,7 +310,8 @@ export interface TableroDireccion {
 }
 
 export interface TableroComunidad<TFecha = string> {
-  semestre: Semestre;
+  /** null: no hay un periodo academico cargado para hoy; las cifras del periodo van en 0. */
+  semestre: Semestre | null;
   /** Dato principal: eventos verificados que empiezan este semestre. */
   eventosSemestre: number;
   cierres: CierreProximo<TFecha>[];

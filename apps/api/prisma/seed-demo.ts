@@ -6,7 +6,7 @@
  *     el anio de ingreso), dos tutores y un docente mas
  *   - 15 eventos verificados, pasados y futuros, con fechas relativas a HOY
  *   - 40 solicitudes en todos los estados, con sus firmas y adjuntos
- *   - el presupuesto del semestre
+ *   - los periodos academicos del anio pasado y este, y el presupuesto del periodo vigente
  *
  * Cada solicitud se lleva a su estado con la maquina de estados real (transicion): la que
  * no pase la validacion del envio o pida una transicion invalida hace fallar la semilla.
@@ -25,7 +25,6 @@ import { pathToFileURL } from 'node:url';
 import {
   DOMINIO_INSTITUCIONAL,
   esquemaCamposSchema,
-  semestreDe,
   type Campo,
   type RolUsuario as Rol,
 } from '@convoca/compartido';
@@ -174,7 +173,7 @@ const PROMOCIONES: [number, number][] = [
 /** Ciclo segun el anio de ingreso: dos por anio, hasta el decimo. */
 function cicloDe(promocion: number): number {
   const anio = AHORA.getUTCFullYear();
-  const segundo = semestreDe(fechaLima(AHORA)).codigo.endsWith('-II');
+  const segundo = Number(fechaLima(AHORA).slice(5, 7)) >= 8;
   return Math.min(10, Math.max(1, (anio - promocion) * 2 + (segundo ? 2 : 1)));
 }
 
@@ -766,6 +765,10 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
     let hashAnterior: string | null = null;
     let ultimaFirma: Date | null = null;
     let indiceHueco = 0;
+    let reenviada = false;
+    // Al aprobar un tramite con monto, cada paso fija lo que aprueba: el primero lo solicitado
+    // o un poco menos; los siguientes, lo mismo o menos. El final es el del ultimo.
+    let montoVigente: number | null = null;
     for (const letra of guion) {
       if (letra === 'I') {
         const fechaInicio = evento?.inicio ?? enviadaEn;
@@ -786,7 +789,10 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
         });
         continue;
       }
-      if (s.estado === 'OBSERVADA') s = transicion(s, 'reenviar', {});
+      if (s.estado === 'OBSERVADA') {
+        s = transicion(s, 'reenviar', {});
+        reenviada = true;
+      }
       const paso = s.pasoActual;
       const rol = pasos.find((p) => p.orden === paso)?.rolAprobador;
       if (paso === null || !rol) throw new Error(`${codigo}: sin paso pendiente para "${letra}"`);
@@ -802,6 +808,17 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
       momento += huecos[indiceHueco] ?? HORA_MS;
       indiceHueco += 1;
       const firmadaEn = new Date(Math.min(momento, AHORA.getTime() - HORA_MS));
+      if (reenviada && ultimaFirma && s.pasoActual !== null) {
+        // El estudiante corrigio y reenvio entre la observacion y esta firma.
+        await prisma.reenvio.create({
+          data: {
+            solicitudId: id,
+            paso: s.pasoActual,
+            reenviadaEn: new Date((ultimaFirma.getTime() + firmadaEn.getTime()) / 2),
+          },
+        });
+        reenviada = false;
+      }
       const comentario =
         letra === 'O'
           ? 'Adjunta la constancia firmada por el organizador.'
@@ -816,6 +833,17 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
             ? transicion(s, 'observar', { comentario: comentario ?? '' })
             : transicion(s, 'rechazar', { comentario: comentario ?? '' });
 
+      let montoAprobado: string | null = null;
+      if (letra === 'A' && montoSolicitado !== null) {
+        const tope: number = montoVigente ?? montoSolicitado;
+        const fijado = azar() < 0.5 ? tope : Math.round(tope * 0.8);
+        montoVigente = fijado;
+        montoAprobado = fijado.toFixed(2);
+      }
+      // Lo que se observa: la constancia (el archivo del tramite, si pide uno).
+      const archivo = tramite.campos.find((c) => c.tipo === 'archivo')?.clave;
+      const camposObservados = letra === 'O' && archivo ? [archivo] : [];
+
       const contenido = {
         solicitudId: id,
         paso,
@@ -823,9 +851,13 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
         decision,
         comentario,
         firmadaEn,
+        camposObservados,
+        montoAprobado,
       } as const;
       const hashFirma = calcularHashFirma(hashAnterior, contenido);
-      await prisma.aprobacion.create({ data: { ...contenido, hashFirma } });
+      await prisma.aprobacion.create({
+        data: { ...contenido, camposObservados: [...camposObservados], hashFirma },
+      });
       hashAnterior = hashFirma;
       ultimaFirma = firmadaEn;
     }
@@ -833,7 +865,6 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
     // Como la deja la API: el paso pendiente corre desde la ultima firma (o el envio); en
     // OBSERVADA y despues de aprobada no hay paso corriendo.
     const abierta = s.estado === 'ENVIADA' || s.estado === 'EN_REVISION';
-    const aprobada = ['APROBADA', 'EN_CURSO', 'CERRADA'].includes(s.estado);
     await prisma.solicitud.update({
       where: { id },
       data: {
@@ -843,10 +874,8 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
         pasoIniciadoEn: abierta ? (ultimaFirma ?? enviadaEn) : null,
         cerradaEn:
           s.estado === 'CERRADA' || s.estado === 'RECHAZADA' ? (ultimaFirma ?? AHORA) : null,
-        montoAprobado:
-          aprobada && montoSolicitado !== null && azar() < 0.5
-            ? Math.round(montoSolicitado * 0.8)
-            : null,
+        // Como la API: el monto de la ultima aprobacion.
+        montoAprobado: montoVigente,
       },
     });
   }
@@ -879,6 +908,33 @@ async function exigirBaseSinPadronReal(): Promise<void> {
   }
 }
 
+/**
+ * Los periodos del anio pasado y de este: el I de marzo a julio y el II de agosto a fin de
+ * anio (la demo no conoce el calendario real; en produccion los carga la direccion). Devuelve
+ * el nombre del vigente.
+ */
+async function sembrarPeriodos(): Promise<string> {
+  const anio = Number(fechaLima(AHORA).slice(0, 4));
+  for (const a of [anio - 1, anio]) {
+    for (const [nombre, inicio, fin] of [
+      [`${a}-I`, `${a}-03-16`, `${a}-07-31`],
+      [`${a}-II`, `${a}-08-01`, `${a}-12-31`],
+    ] as const) {
+      await prisma.periodoAcademico.upsert({
+        where: { nombre },
+        create: {
+          nombre,
+          inicio: new Date(`${inicio}T00:00:00Z`),
+          fin: new Date(`${fin}T00:00:00Z`),
+        },
+        update: {},
+      });
+    }
+  }
+  console.log(`  periodos academicos ${anio - 1} y ${anio}`);
+  return Number(fechaLima(AHORA).slice(5, 7)) >= 8 ? `${anio}-II` : `${anio}-I`;
+}
+
 async function main(): Promise<void> {
   await exigirBaseSinPadronReal();
   console.log('Sembrando la demo...');
@@ -908,7 +964,7 @@ async function main(): Promise<void> {
     `  solicitudes demo: ${creadas} nuevas de ${PLANES.length} (las existentes no se tocan)`,
   );
 
-  const semestre = semestreDe(fechaLima(AHORA)).codigo;
+  const semestre = await sembrarPeriodos();
   await prisma.presupuesto.upsert({
     where: { periodo: semestre },
     create: { periodo: semestre, montoTotal: 15000 },
