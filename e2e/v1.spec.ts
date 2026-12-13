@@ -88,7 +88,7 @@ test('guion de la v1', async ({ browser }) => {
 
   await test.step('2. llena por pasos, sale, vuelve: el borrador sigue ahí; adjunta y envía', async () => {
     // Paso 01, Datos: el evento ya viene puesto desde la ficha.
-    await expect(estudiante.getByText(/Paso 01 de 04/)).toBeVisible();
+    await expect(estudiante.getByText(/Paso 1 de 4/)).toBeVisible();
     await expect(estudiante.getByText('Hackaton Andina', { exact: false }).first()).toBeVisible();
     await estudiante.getByLabel('Nombre del equipo').fill('Los Cóndores');
     await estudiante.getByLabel('Nombre del equipo').blur();
@@ -125,7 +125,7 @@ test('guion de la v1', async ({ browser }) => {
     await siguiente.click();
 
     // Paso 02, Participantes: el estudiante va como quien la pide.
-    await expect(estudiante.getByText(/Paso 02 de 04/)).toBeVisible();
+    await expect(estudiante.getByText(/Paso 2 de 4/)).toBeVisible();
     await expect(estudiante.getByRole('list', { name: 'Quiénes van' })).toContainText(
       'Quien la pide',
     );
@@ -133,7 +133,7 @@ test('guion de la v1', async ({ browser }) => {
     await siguiente.click();
 
     // Paso 03, Documentos: se sube con su avance y queda su vista previa.
-    await expect(estudiante.getByText(/Paso 03 de 04/)).toBeVisible();
+    await expect(estudiante.getByText(/Paso 3 de 4/)).toBeVisible();
     await estudiante.getByLabel('Constancia de inscripcion en el evento').setInputFiles({
       name: 'constancia-los-condores.pdf',
       mimeType: 'application/pdf',
@@ -196,15 +196,15 @@ test('guion de la v1', async ({ browser }) => {
     // «Corregir» lleva al paso del campo que nombra la observacion (el reto, en Datos).
     await estudiante.getByRole('button', { name: /Corregir/ }).click();
     await expect(estudiante).toHaveURL(/corregir=datos/);
-    await expect(estudiante.getByText(/Paso 01 de 04/)).toBeVisible();
+    await expect(estudiante.getByText(/Paso 1 de 4/)).toBeVisible();
     await expect(estudiante.getByLabel('Docente responsable')).toHaveValue(/\d+/);
     await estudiante
       .getByLabel('Reto o categoria en la que compiten')
       .fill('Trazabilidad del mineral');
     const siguiente = estudiante.getByRole('button', { name: 'Siguiente' });
-    for (const paso of ['02', '03', '04']) {
+    for (const paso of ['2', '3', '4']) {
       await siguiente.click();
-      await expect(estudiante.getByText(new RegExp(`Paso ${paso} de 04`))).toBeVisible();
+      await expect(estudiante.getByText(new RegExp(`Paso ${paso} de 4`))).toBeVisible();
     }
     await expect(estudiante.getByText('Trazabilidad del mineral')).toBeVisible();
     await estudiante.getByRole('button', { name: 'Reenviar', exact: true }).click();

@@ -148,7 +148,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   await page.getByRole('option', { name: /Hackaton Andina/ }).click();
   await sacar('elegir-evento');
   await page.getByRole('button', { name: 'Empezar' }).click();
-  await expect(page.getByText(/Paso 01 de 04/)).toBeVisible();
+  await expect(page.getByText(/Paso 1 de 4/)).toBeVisible();
   const id = /\/tramites\/(\d+)/.exec(page.url())?.[1] ?? '';
 
   await page.getByLabel('Nombre del equipo').fill('Los Cóndores');
@@ -162,7 +162,7 @@ async function etapa3(page: Page, sacar: Sacar) {
 
   const siguiente = page.getByRole('button', { name: 'Siguiente' });
   await siguiente.click();
-  await expect(page.getByText(/Paso 02 de 04/)).toBeVisible();
+  await expect(page.getByText(/Paso 2 de 4/)).toBeVisible();
   // Agrega a alguien del padron (si hay, a quien todavia no tiene cuenta) y deja otra
   // busqueda abierta.
   const buscar = page.getByLabel('Agregar a un compañero');
@@ -180,7 +180,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   await page.getByLabel('Agregar a un compañero').fill('');
 
   await siguiente.click();
-  await expect(page.getByText(/Paso 03 de 04/)).toBeVisible();
+  await expect(page.getByText(/Paso 3 de 4/)).toBeVisible();
   await page
     .getByLabel('Constancia de inscripcion en el evento')
     .setInputFiles(fileURLToPath(new URL('../apps/web/public/og-convoca.png', import.meta.url)));
@@ -214,7 +214,7 @@ async function etapa3(page: Page, sacar: Sacar) {
 
   await page.goto(`/tramites/${id}`);
   await page.getByRole('button', { name: /Corregir/ }).click();
-  await expect(page.getByText(/Paso 03 de 04/)).toBeVisible();
+  await expect(page.getByText(/Paso 3 de 4/)).toBeVisible();
   await sacar('corregir');
   await siguiente.click();
   await page.getByRole('button', { name: 'Reenviar', exact: true }).click();

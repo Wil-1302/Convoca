@@ -745,10 +745,6 @@ export function FormularioDinamico({
     >
       <div ref={arriba} className="flex scroll-mt-28 flex-col gap-3">
         <Pasos pasos={pasos.map((p) => NOMBRE_PASO[p])} actual={indice} />
-        <p className="font-cifra text-[12px] tracking-[0.08em] text-texto-2 uppercase">
-          Paso {String(indice + 1).padStart(2, '0')} de {String(pasos.length).padStart(2, '0')} ·{' '}
-          {NOMBRE_PASO[paso]}
-        </p>
       </div>
 
       {paso === 'datos' && pasoDatos}

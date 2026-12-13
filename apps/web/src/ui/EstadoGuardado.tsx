@@ -65,7 +65,7 @@ export function EstadoGuardado({
               : 'Tu borrador se guarda solo.'}
       </span>
       {fase === 'guardado' && guardadoEn !== null && (
-        <span aria-hidden className="font-cifra tabular-nums">
+        <span aria-hidden className="font-cifra whitespace-nowrap tabular-nums">
           {cuanto(guardadoEn, ahora)}
         </span>
       )}
