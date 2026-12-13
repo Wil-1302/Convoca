@@ -1,4 +1,12 @@
-import { AlertCircle, Check, ChevronDown, Paperclip, ScanSearch, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  MessageSquareWarning,
+  Paperclip,
+  ScanSearch,
+  X,
+} from 'lucide-react';
 import {
   forwardRef,
   useId,
@@ -16,6 +24,16 @@ import { cx } from './cx';
  * reenvian la ref para react-hook-form.
  */
 
+/** La marca de un campo que hay que corregir: icono + texto, en el color de lo observado. */
+export function MarcaPorCorregir() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-chip border border-observado/40 bg-observado/10 px-1.5 py-0.5 text-[12px] font-medium text-observado">
+      <MessageSquareWarning aria-hidden className="size-3.5" />
+      Por corregir
+    </span>
+  );
+}
+
 interface PropsCampo {
   etiqueta: string;
   obligatorio?: boolean;
@@ -27,6 +45,11 @@ interface PropsCampo {
    * persona tiene que mirarlo: muestra la marca «Revisar» hasta que se toca el campo.
    */
   revisar?: boolean;
+  /**
+   * Quien reviso la solicitud marco este campo para corregir: va resaltado (borde y marca
+   * «Por corregir», no solo el color).
+   */
+  observado?: boolean;
   /** Para enlazar etiqueta y control; si falta se genera uno. */
   htmlFor?: string;
   children: (ids: { id: string; describedBy: string | undefined; invalido: boolean }) => ReactNode;
@@ -39,6 +62,7 @@ export function Campo({
   error,
   guardado = false,
   revisar = false,
+  observado = false,
   htmlFor,
   children,
 }: PropsCampo) {
@@ -48,12 +72,19 @@ export function Campo({
   const idError = `${id}-error`;
   const describedBy = [ayuda ? idAyuda : null, error ? idError : null].filter(Boolean).join(' ');
   return (
-    <div className="flex flex-col gap-1.5">
+    <div
+      data-observado={observado || undefined}
+      className={cx(
+        'flex flex-col gap-1.5',
+        observado && 'rounded-control border border-observado/45 bg-observado/6 p-3',
+      )}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-[14px] font-medium">
           {etiqueta}
           {!obligatorio && <span className="font-normal text-texto-2"> (opcional)</span>}
         </label>
+        {observado && <MarcaPorCorregir />}
         {revisar && (
           <span
             className="inline-flex items-center gap-1 rounded-chip border border-observado/40 bg-observado/10 px-1.5 py-0.5 text-[12px] font-medium text-observado"

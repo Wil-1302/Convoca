@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { fechaHora, nombre } from '../utils/formato';
+import { fechaHora, nombre, precio } from '../utils/formato';
 import { cx } from './cx';
 import { variantesElemento, variantesLista } from './movimiento';
 
@@ -59,6 +59,8 @@ interface Props {
   enviadaEn: string | null;
   /** Quien mira no es quien la pidio (bandeja): se habla en tercera persona. */
   solicitante?: string;
+  /** Etiqueta de cada campo observable (de camposObservables), para nombrar los marcados. */
+  etiquetas?: Record<string, string>;
 }
 
 /**
@@ -66,7 +68,15 @@ interface Props {
  * cuando y su comentario). El paso que espera decision late suave; los que faltan van
  * atenuados, con el rol que firma; un paso OMITIDO va tachado, con su motivo. Un paso puede tener varias firmas (observo y despues aprobo).
  */
-export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, solicitante }: Props) {
+export function LineaTramite({
+  pasos,
+  firmas,
+  estado,
+  pasoActual,
+  enviadaEn,
+  solicitante,
+  etiquetas = {},
+}: Props) {
   const ordenados = [...pasos].sort((a, b) => a.orden - b.orden);
   const terminada = estado === 'RECHAZADA';
 
@@ -151,7 +161,7 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
             ultimo={i === ordenados.length - 1}
           >
             {propias.map((firma, j) => (
-              <FirmaItem key={`${firma.paso}-${j}`} firma={firma} />
+              <FirmaItem key={`${firma.paso}-${j}`} firma={firma} etiquetas={etiquetas} />
             ))}
           </Nodo>
         );
@@ -160,7 +170,13 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
   );
 }
 
-function FirmaItem({ firma }: { firma: FirmaSolicitud }) {
+function FirmaItem({
+  firma,
+  etiquetas,
+}: {
+  firma: FirmaSolicitud;
+  etiquetas: Record<string, string>;
+}) {
   const d = DECISIONES[firma.decision];
   const omitida = firma.decision === 'OMITIDA';
   return (
@@ -184,6 +200,22 @@ function FirmaItem({ firma }: { firma: FirmaSolicitud }) {
       {firma.comentario && (
         <p className={cx('mt-1 text-[14px]', omitida ? 'text-texto-2' : 'text-texto')}>
           {omitida ? `Motivo: ${firma.comentario}` : `«${firma.comentario}»`}
+        </p>
+      )}
+      {firma.montoAprobado && (
+        <p className="mt-1 text-[14px] text-texto-2">
+          Monto aprobado:{' '}
+          <span className="font-cifra font-semibold text-texto tabular-nums">
+            {precio(firma.montoAprobado, 'PEN')}
+          </span>
+        </p>
+      )}
+      {firma.camposObservados.length > 0 && (
+        <p className="mt-1 text-[13px] text-texto-2">
+          Marcó para corregir:{' '}
+          <span className="text-texto">
+            {firma.camposObservados.map((c) => etiquetas[c] ?? c).join(', ')}
+          </span>
         </p>
       )}
     </div>

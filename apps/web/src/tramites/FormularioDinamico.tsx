@@ -18,7 +18,15 @@ import type { VistaPrevia } from '../ui/AdjuntoDocumento';
 import { AdjuntoDocumento } from '../ui/AdjuntoDocumento';
 import { BarraAccion } from '../ui/BarraAccion';
 import { Boton } from '../ui/Boton';
-import { AreaTexto, Campo, Casilla, EntradaFecha, EntradaTexto, Selector } from '../ui/Campos';
+import {
+  AreaTexto,
+  Campo,
+  Casilla,
+  EntradaFecha,
+  EntradaTexto,
+  MarcaPorCorregir,
+  Selector,
+} from '../ui/Campos';
 import { EstadoGuardado } from '../ui/EstadoGuardado';
 import { ErrorEnLinea } from '../ui/MensajeError';
 import { Pasos } from '../ui/Pasos';
@@ -93,6 +101,7 @@ function CampoDocumento({
   progreso,
   error,
   guardado,
+  observado,
   onElegir,
   onQuitar,
 }: {
@@ -102,6 +111,7 @@ function CampoDocumento({
   progreso: number | null;
   error: string | undefined;
   guardado: boolean;
+  observado: boolean;
   onElegir: (archivo: File) => void;
   onQuitar: (() => void) | undefined;
 }) {
@@ -117,6 +127,7 @@ function CampoDocumento({
       obligatorio={campo.obligatorio}
       error={error}
       guardado={guardado && !error}
+      observado={observado}
     >
       {({ id, describedBy, invalido }) => (
         <AdjuntoDocumento
@@ -182,6 +193,12 @@ export function FormularioDinamico({
   onListo?: () => void;
 }) {
   const campos = detalle.tipo.esquemaCampos;
+  // Lo que marco quien observo: resaltado mientras se corrige.
+  const marcados = new Set(
+    detalle.estado === 'OBSERVADA'
+      ? (detalle.firmas.filter((f) => f.decision === 'OBSERVADA').at(-1)?.camposObservados ?? [])
+      : [],
+  );
   const reenviar = detalle.estado === 'OBSERVADA';
   const pasos = pasosDelFormulario(detalle.tipo);
   const [indice, setIndice] = useState(() =>
@@ -493,6 +510,7 @@ export function FormularioDinamico({
               ayuda="Busca entre todos los eventos que siguen en pie."
               error={errorDe('eventoId')}
               guardado={guardados.has('eventoId')}
+              observado={marcados.has('eventoId')}
             >
               {({ id, describedBy, invalido }) => (
                 <BuscarEvento
@@ -514,6 +532,7 @@ export function FormularioDinamico({
               ayuda="Firma el primer paso de tu solicitud."
               error={errorDe('docenteResponsableId')}
               guardado={guardados.has('docenteResponsableId')}
+              observado={marcados.has('docenteResponsableId')}
             >
               {({ id, describedBy, invalido }) => (
                 <Selector
@@ -549,6 +568,7 @@ export function FormularioDinamico({
                 ayuda="Primer día que no asistes a clases."
                 error={errorDe('fechaSalida')}
                 guardado={guardados.has('fechaSalida')}
+                observado={marcados.has('fechaSalida')}
               >
                 {({ id, describedBy, invalido }) => (
                   <EntradaFecha
@@ -565,6 +585,7 @@ export function FormularioDinamico({
                 ayuda="Último día que no asistes."
                 error={errorDe('fechaRetorno')}
                 guardado={guardados.has('fechaRetorno')}
+                observado={marcados.has('fechaRetorno')}
               >
                 {({ id, describedBy, invalido }) => (
                   <EntradaFecha
@@ -583,6 +604,7 @@ export function FormularioDinamico({
               obligatorio
               error={errorDe('montoSolicitado')}
               guardado={guardados.has('montoSolicitado')}
+              observado={marcados.has('montoSolicitado')}
             >
               {({ id, describedBy, invalido }) => (
                 <EntradaTexto
@@ -626,6 +648,7 @@ export function FormularioDinamico({
                   obligatorio={campo.obligatorio}
                   error={errorDe(ruta)}
                   guardado={guardados.has(ruta)}
+                  observado={marcados.has(campo.clave)}
                 >
                   {({ id, describedBy, invalido }) => {
                     const comunes = { id, 'aria-describedby': describedBy, invalido };
@@ -680,6 +703,7 @@ export function FormularioDinamico({
           progreso={progreso[campo.clave] ?? null}
           error={erroresArchivo[campo.clave]}
           guardado={guardados.has(`datos.${campo.clave}`)}
+          observado={marcados.has(campo.clave)}
           onElegir={(archivo) => {
             elegirArchivo(campo, archivo);
           }}
@@ -750,7 +774,10 @@ export function FormularioDinamico({
       {paso === 'datos' && pasoDatos}
       {paso === 'participantes' && (
         <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-3 font-titulo text-[18px] font-semibold">Quiénes van</legend>
+          <legend className="mb-3 flex items-center gap-3 font-titulo text-[18px] font-semibold">
+            Quiénes van
+            {marcados.has('participantes') && <MarcaPorCorregir />}
+          </legend>
           <Participantes detalle={detalle} editable />
         </fieldset>
       )}

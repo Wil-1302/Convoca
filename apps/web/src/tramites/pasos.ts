@@ -3,7 +3,13 @@
  * tramite (datos, no codigo): si un tipo no es grupal no hay paso de participantes; si no
  * pide archivos, no hay paso de documentos. La revision siempre esta.
  */
-import type { Campo, TipoTramitePublico } from '@convoca/compartido';
+import {
+  camposObservables,
+  type Campo,
+  type CampoObservable,
+  type FirmaSolicitud,
+  type TipoTramitePublico,
+} from '@convoca/compartido';
 
 export type PasoFormulario = 'datos' | 'participantes' | 'documentos' | 'revision';
 
@@ -51,8 +57,38 @@ const PISTAS: Record<Exclude<PasoFormulario, 'revision'>, string[]> = {
   documentos: ['adjunto', 'adjunta', 'documento', 'archivo', 'escaneo', 'imagen', 'foto', 'firma'],
 };
 
+/** Etiqueta de cada campo que se puede marcar, por su clave. */
+export const etiquetasDe = (tipo: TipoTramitePublico): Record<string, string> =>
+  Object.fromEntries(camposObservables(tipo).map((c) => [c.clave, c.etiqueta]));
+
+/** Los campos que marco quien observo, con su etiqueta y su paso, en el orden del formulario. */
+export function camposMarcados(
+  firma: Pick<FirmaSolicitud, 'camposObservados'> | undefined,
+  tipo: TipoTramitePublico,
+): CampoObservable[] {
+  const marcados = new Set(firma?.camposObservados ?? []);
+  return camposObservables(tipo).filter((c) => marcados.has(c.clave));
+}
+
 /**
- * A que paso lleva «Corregir» en una solicitud OBSERVADA: el que mas se parece a la
+ * A que paso lleva «Corregir»: al del primer campo marcado. Una observacion sin campos
+ * (anterior a poder marcarlos) cae en las palabras de su comentario (pasoParaCorregir).
+ */
+export function pasoDeLaObservacion(
+  firma: Pick<FirmaSolicitud, 'camposObservados' | 'comentario'> | undefined,
+  tipo: TipoTramitePublico,
+): PasoFormulario {
+  const pasos = pasosDelFormulario(tipo);
+  const marcado = camposMarcados(firma, tipo)
+    .map((c) => c.paso)
+    .sort((a, b) => pasos.indexOf(a) - pasos.indexOf(b))[0];
+  return marcado && pasos.includes(marcado)
+    ? marcado
+    : pasoParaCorregir(firma?.comentario ?? null, tipo);
+}
+
+/**
+ * Respaldo para observaciones viejas, sin campos marcados: el paso que mas se parece a la
  * observacion. Se comparan sus palabras con las pistas de cada paso y con las etiquetas de
  * sus campos («Indiquen el reto…» lleva al campo «Reto o categoría…», en Datos). Si nada
  * coincide, al primer paso.

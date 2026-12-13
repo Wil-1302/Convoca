@@ -7,11 +7,18 @@ import { useSolicitud } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
 import { ClasesAfectadas } from '../tramites/ClasesAfectadas';
 import { FormularioDinamico } from '../tramites/FormularioDinamico';
-import { NOMBRE_PASO, pasoParaCorregir, pasosDelFormulario } from '../tramites/pasos';
+import {
+  NOMBRE_PASO,
+  camposMarcados,
+  etiquetasDe,
+  pasoDeLaObservacion,
+  pasosDelFormulario,
+} from '../tramites/pasos';
 import { Participantes } from '../tramites/Participantes';
 import { Respuestas } from '../tramites/Respuestas';
 import { AvisoObservacion } from '../ui/AvisoObservacion';
 import { Boton } from '../ui/Boton';
+import { MarcaPorCorregir } from '../ui/Campos';
 import { Encabezado } from '../ui/Encabezado';
 import { Cargando, EsqueletoDetalle } from '../ui/Esqueleto';
 import { EstadoChip } from '../ui/EstadoChip';
@@ -114,7 +121,8 @@ export function Tramite() {
     detalle.estado === 'OBSERVADA'
       ? detalle.firmas.filter((f) => f.decision === 'OBSERVADA').at(-1)
       : undefined;
-  const pasoCorregir = pasoParaCorregir(observacion?.comentario ?? null, detalle.tipo);
+  const pasoCorregir = pasoDeLaObservacion(observacion, detalle.tipo);
+  const marcados = camposMarcados(observacion, detalle.tipo);
   const pedido = pasosDelFormulario(detalle.tipo).find((p) => p === parametros.get('corregir'));
   const corrigiendo = esMia && detalle.estado === 'OBSERVADA' && pedido !== undefined;
   const llenando = esMia && detalle.estado === 'BORRADOR';
@@ -166,6 +174,7 @@ export function Tramite() {
             comentario={observacion.comentario}
             cuando={observacion.firmadaEn}
             paso={NOMBRE_PASO[pasoCorregir]}
+            campos={marcados.map((c) => c.etiqueta)}
             {...(esMia && !corrigiendo ? { onCorregir: corregir } : {})}
           />
         )}
@@ -195,10 +204,17 @@ export function Tramite() {
             ) : (
               <>
                 <Panel titulo="Lo que pediste">
-                  <Respuestas detalle={detalle} />
+                  <Respuestas detalle={detalle} observados={observacion?.camposObservados} />
                 </Panel>
                 {detalle.tipo.esGrupal && (
-                  <Panel titulo="Quiénes van">
+                  <Panel
+                    titulo="Quiénes van"
+                    accion={
+                      observacion?.camposObservados.includes('participantes') && (
+                        <MarcaPorCorregir />
+                      )
+                    }
+                  >
                     <Participantes detalle={detalle} editable={false} />
                   </Panel>
                 )}
@@ -214,6 +230,7 @@ export function Tramite() {
                 estado={detalle.estado}
                 pasoActual={detalle.pasoActual}
                 enviadaEn={detalle.enviadaEn}
+                etiquetas={etiquetasDe(detalle.tipo)}
               />
             </Panel>
             {!llenando && (

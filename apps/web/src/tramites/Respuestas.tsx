@@ -1,90 +1,194 @@
 import type { DetalleSolicitud } from '@convoca/compartido';
-import { FileText } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ExternalLink, FileText } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { solicitudes } from '../api/endpoints';
+import { MarcaPorCorregir } from '../ui/Campos';
+import { cx } from '../ui/cx';
+import { Dialogo } from '../ui/Dialogo';
+import { Bloque, Cargando } from '../ui/Esqueleto';
 import { mensajeDeError } from '../utils/errores';
 import { fechaCorta, nombre, precio } from '../utils/formato';
 
-function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+function Fila({
+  etiqueta,
+  observado = false,
+  children,
+}: {
+  etiqueta: string;
+  observado?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:gap-4">
-      <dt className="text-[14px] text-texto-2 sm:w-56 sm:shrink-0">{etiqueta}</dt>
+    <div
+      data-observado={observado || undefined}
+      className={cx(
+        'flex flex-col gap-0.5 py-2.5 sm:flex-row sm:gap-4',
+        observado && '-mx-2 rounded-control border border-observado/45 bg-observado/6 px-2',
+      )}
+    >
+      <dt className="flex flex-col items-start gap-1 text-[14px] text-texto-2 sm:w-56 sm:shrink-0">
+        {etiqueta}
+        {observado && <MarcaPorCorregir />}
+      </dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
 }
 
-/** Un adjunto: se baja con la sesion (fetch con token) y se abre en otra pestana. */
+/**
+ * Un adjunto: se baja con la sesion (fetch con token) y se ve en una ventana sin salir de la
+ * solicitud (imagen o PDF), con la opcion de abrirlo en otra pestana.
+ */
 function Adjunto({
   solicitudId,
   documentoId,
   nombreArchivo,
+  tipoMime,
 }: {
   solicitudId: number;
   documentoId: number;
   nombreArchivo: string;
+  tipoMime: string | null;
 }) {
+  const [abierto, setAbierto] = useState(false);
+  const [vista, setVista] = useState<{ url: string; pdf: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [abriendo, setAbriendo] = useState(false);
+
+  useEffect(() => {
+    if (!abierto || vista) return;
+    let vigente = true;
+    solicitudes
+      .descargarAdjunto(solicitudId, documentoId)
+      .then((blob) => {
+        if (!vigente) return;
+        const pdf = (tipoMime ?? blob.type) === 'application/pdf';
+        setVista({ url: URL.createObjectURL(blob), pdf });
+      })
+      .catch((e: unknown) => {
+        if (vigente) setError(mensajeDeError(e));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, vista, solicitudId, documentoId, tipoMime]);
+
+  // La URL del archivo vive mientras la pantalla este abierta.
+  useEffect(
+    () => () => {
+      if (vista) URL.revokeObjectURL(vista.url);
+    },
+    [vista],
+  );
+
   return (
-    <span className="flex flex-col">
+    <>
       <button
         type="button"
-        disabled={abriendo}
         onClick={() => {
-          setAbriendo(true);
           setError(null);
-          // La pestana se abre en el clic (si no, el navegador la bloquea) y luego se llena.
-          const ventana = window.open('', '_blank');
-          solicitudes
-            .descargarAdjunto(solicitudId, documentoId)
-            .then((blob) => {
-              const url = URL.createObjectURL(blob);
-              if (ventana) ventana.location.href = url;
-              else window.location.href = url;
-              setTimeout(() => {
-                URL.revokeObjectURL(url);
-              }, 60_000);
-            })
-            .catch((e: unknown) => {
-              ventana?.close();
-              setError(mensajeDeError(e));
-            })
-            .finally(() => {
-              setAbriendo(false);
-            });
+          setAbierto(true);
         }}
         className="inline-flex min-h-11 w-fit items-center gap-2 font-medium text-apoyo underline-offset-4 hover:underline"
       >
         <FileText aria-hidden className="size-4" />
-        {abriendo ? 'Abriendo…' : nombreArchivo}
+        {nombreArchivo}
       </button>
-      {error && <span className="text-[13px] text-rechazado">{error}</span>}
-    </span>
+      <Dialogo
+        abierto={abierto}
+        titulo={nombreArchivo}
+        ancho="xl"
+        onCerrar={() => {
+          setAbierto(false);
+        }}
+      >
+        {error ? (
+          <p className="text-[14px] text-rechazado">{error}</p>
+        ) : !vista ? (
+          <Cargando etiqueta="Cargando el archivo">
+            <Bloque className="h-[60dvh] w-full" />
+          </Cargando>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {vista.pdf ? (
+              <iframe
+                src={vista.url}
+                title={nombreArchivo}
+                className="h-[65dvh] w-full rounded-control border border-borde bg-white"
+              />
+            ) : (
+              <img
+                src={vista.url}
+                alt={nombreArchivo}
+                className="max-h-[65dvh] w-full rounded-control border border-borde object-contain"
+              />
+            )}
+            <a
+              href={vista.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 w-fit items-center gap-2 text-[14px] font-medium text-apoyo underline-offset-4 hover:underline"
+            >
+              <ExternalLink aria-hidden className="size-4" />
+              Abrir en otra pestaña
+            </a>
+          </div>
+        )}
+      </Dialogo>
+    </>
   );
 }
 
-/** Las respuestas de una solicitud, para leer (bandeja, o la solicitud ya enviada). */
-export function Respuestas({ detalle }: { detalle: DetalleSolicitud }) {
+/**
+ * Las respuestas de una solicitud, para leer (bandeja, o la solicitud ya enviada).
+ * - `observados`: claves que marco quien observo; esas filas van resaltadas.
+ * - `paso`: solo las de ese paso del formulario (datos o documentos); sin el, todas.
+ */
+export function Respuestas({
+  detalle,
+  observados = [],
+  paso,
+}: {
+  detalle: DetalleSolicitud;
+  observados?: string[];
+  paso?: 'datos' | 'documentos';
+}) {
+  const marcado = (clave: string) => observados.includes(clave);
+  const datos = paso !== 'documentos';
+  const campos = detalle.tipo.esquemaCampos.filter((c) =>
+    paso === undefined ? true : (c.tipo === 'archivo') === (paso === 'documentos'),
+  );
   return (
     <dl className="flex flex-col divide-y divide-borde">
-      {detalle.evento && <Fila etiqueta="Evento">{detalle.evento.titulo}</Fila>}
-      {detalle.docenteResponsable && (
-        <Fila etiqueta="Docente responsable">{nombre(detalle.docenteResponsable)}</Fila>
+      {datos && detalle.evento && (
+        <Fila etiqueta="Evento" observado={marcado('eventoId')}>
+          {detalle.evento.titulo}
+        </Fila>
       )}
-      {detalle.fechaSalida && detalle.fechaRetorno && (
-        <Fila etiqueta="No asiste">
+      {datos && detalle.docenteResponsable && (
+        <Fila etiqueta="Docente responsable" observado={marcado('docenteResponsableId')}>
+          {nombre(detalle.docenteResponsable)}
+        </Fila>
+      )}
+      {datos && detalle.fechaSalida && detalle.fechaRetorno && (
+        <Fila etiqueta="No asiste" observado={marcado('fechaSalida') || marcado('fechaRetorno')}>
           <span className="tabular-nums">
             del {fechaCorta(detalle.fechaSalida)} al {fechaCorta(detalle.fechaRetorno)}
           </span>
         </Fila>
       )}
-      {detalle.montoSolicitado && (
-        <Fila etiqueta="Monto solicitado">
+      {datos && detalle.montoSolicitado && (
+        <Fila etiqueta="Monto solicitado" observado={marcado('montoSolicitado')}>
           <span className="tabular-nums">{precio(detalle.montoSolicitado, 'PEN')}</span>
         </Fila>
       )}
-      {detalle.tipo.esquemaCampos.map((campo) => {
+      {datos && detalle.montoAprobado && (
+        <Fila etiqueta="Monto aprobado">
+          <span className="font-cifra font-semibold text-aprobado tabular-nums">
+            {precio(detalle.montoAprobado, 'PEN')}
+          </span>
+        </Fila>
+      )}
+      {campos.map((campo) => {
         const valor = detalle.datos[campo.clave];
         let texto: ReactNode = <span className="text-texto-2">Sin responder</span>;
         if (campo.tipo === 'archivo' && typeof valor === 'number') {
@@ -94,6 +198,7 @@ export function Respuestas({ detalle }: { detalle: DetalleSolicitud }) {
               solicitudId={detalle.id}
               documentoId={valor}
               nombreArchivo={documento?.nombreArchivo ?? 'Ver archivo'}
+              tipoMime={documento?.tipoMime ?? null}
             />
           );
         } else if (campo.tipo === 'booleano' && typeof valor === 'boolean') {
@@ -104,11 +209,11 @@ export function Respuestas({ detalle }: { detalle: DetalleSolicitud }) {
           texto = <span className="tabular-nums">{fechaCorta(valor)}</span>;
         } else if (typeof valor === 'string' || typeof valor === 'number') {
           texto = <span className="whitespace-pre-line">{String(valor)}</span>;
-        } else if (!campo.obligatorio) {
+        } else if (!campo.obligatorio && !marcado(campo.clave)) {
           return null;
         }
         return (
-          <Fila key={campo.clave} etiqueta={campo.etiqueta}>
+          <Fila key={campo.clave} etiqueta={campo.etiqueta} observado={marcado(campo.clave)}>
             {texto}
           </Fila>
         );
