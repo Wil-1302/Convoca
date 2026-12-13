@@ -582,6 +582,7 @@ model Solicitud {
   docenteResponsable Usuario?        @relation("SolicitudDocenteResponsable", fields: [docenteResponsableId], references: [id], onDelete: Restrict)
   participantes      Participante[]
   aprobaciones       Aprobacion[]
+  reenvios           Reenvio[]
   clasesAfectadas    ClaseAfectada[]
   documentos         Documento[]
   reporte            Reporte?
@@ -651,6 +652,12 @@ model Aprobacion {
   // sha256(hash de la fila anterior de la misma solicitud + contenido canonico de esta);
   // ver dominio/solicitudes/firma.ts. Encadena las decisiones: alterar una rompe las siguientes.
   hashFirma   String   @map("hash_firma") @db.VarChar(128)
+  // Al observar: las claves de los campos a corregir (de esquemaCampos o columnas del
+  // formulario). Vacio en las demas decisiones. Entran en el hash de la firma.
+  camposObservados String[] @default([]) @map("campos_observados")
+  // Al aprobar un tramite con monto: lo que aprueba este paso (<= lo anterior). Entra en
+  // el hash. El monto final de la solicitud es el de la ultima aprobacion.
+  montoAprobado    Decimal? @map("monto_aprobado") @db.Decimal(10, 2)
 
   solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
   aprobador Usuario?  @relation(fields: [aprobadorId], references: [id], onDelete: Restrict)
@@ -658,6 +665,34 @@ model Aprobacion {
   @@index([solicitudId, paso])
   @@index([aprobadorId])
   @@map("aprobaciones")
+}
+
+/// Cada vez que el estudiante reenvia una solicitud OBSERVADA: desde ahi vuelve a correr el
+/// tiempo de quien firma (los tiempos de respuesta salen exactos). Solo insercion.
+model Reenvio {
+  id          Int      @id @default(autoincrement())
+  solicitudId Int      @map("solicitud_id")
+  /// Paso al que volvio (el que la habia observado).
+  paso        Int      @db.SmallInt
+  reenviadaEn DateTime @default(now()) @map("reenviada_en")
+
+  solicitud Solicitud @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+
+  @@index([solicitudId])
+  @@map("reenvios")
+}
+
+/// Periodos academicos (2026-I, 2026-II...) como datos: los tableros cuentan por periodo.
+/// No se solapan (restriccion EXCLUDE en la migracion).
+model PeriodoAcademico {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique @db.VarChar(20)
+  inicio        DateTime @db.Date
+  fin           DateTime @db.Date
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  @@map("periodos_academicos")
 }
 
 model ClaseAfectada {
