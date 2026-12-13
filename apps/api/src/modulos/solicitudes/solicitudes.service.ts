@@ -275,8 +275,17 @@ const selectDetalle = {
   participantes: { orderBy: [{ rol: 'asc' }, { id: 'asc' }], select: selectParticipante },
   aprobaciones: {
     orderBy: { id: 'asc' },
-    select: { paso: true, decision: true, comentario: true, firmadaEn: true, aprobador: persona },
+    select: {
+      paso: true,
+      decision: true,
+      comentario: true,
+      firmadaEn: true,
+      aprobador: persona,
+      camposObservados: true,
+      montoAprobado: true,
+    },
   },
+  reenvios: { orderBy: { id: 'asc' }, select: { paso: true, reenviadaEn: true } },
   documentos: {
     orderBy: { id: 'asc' },
     select: {
@@ -306,7 +315,11 @@ function aDetalle(fila: FilaDetalle): DetalleSolicitud {
     montoSolicitado: decimal(fila.montoSolicitado),
     montoAprobado: decimal(fila.montoAprobado),
     tipo: aTipoPublico(tipoTramite),
-    firmas: aprobaciones,
+    firmas: aprobaciones.map((a) => ({
+      ...a,
+      camposObservados: a.camposObservados,
+      montoAprobado: decimal(a.montoAprobado),
+    })),
   };
 }
 
@@ -592,6 +605,7 @@ const yaParticipa = (): AppError =>
 
 /** Rol vigente que pide cada rol de participante. */
 async function exigirRolCompatible(
+  tx: ClienteTransaccion,
   usuarioId: number,
   rol: AgregarParticipante['rol'],
 ): Promise<void> {
@@ -605,7 +619,6 @@ async function exigirRolCompatible(
       400,
       'ROL_INCOMPATIBLE',
       rol === 'INTEGRANTE'
-  tx: ClienteTransaccion,
         ? 'Un integrante debe ser estudiante'
         : 'Un docente acompanante debe tener rol DOCENTE o TUTOR',
     );

@@ -157,6 +157,26 @@ describe('firma encadenada', () => {
     expect(calcularHashFirma('a'.repeat(64), base)).not.toBe(calcularHashFirma(null, base));
   });
 
+  it('los campos observados y el monto entran al hash solo si los hay', () => {
+    // Una firma sin ellos firma igual que antes de que existieran.
+    const sinNada = calcularHashFirma(null, base);
+    expect(calcularHashFirma(null, { ...base, camposObservados: [], montoAprobado: null })).toBe(
+      sinNada,
+    );
+    const observada = { ...base, decision: 'OBSERVADA' as const, comentario: 'Falta la carta' };
+    const conCampos = calcularHashFirma(null, { ...observada, camposObservados: ['carta'] });
+    expect(conCampos).not.toBe(calcularHashFirma(null, observada));
+    expect(calcularHashFirma(null, { ...observada, camposObservados: ['otra'] })).not.toBe(
+      conCampos,
+    );
+    // El monto se firma con dos decimales: "800" y el Decimal 800.00 firman igual.
+    const conMonto = calcularHashFirma(null, { ...base, montoAprobado: '800' });
+    expect(calcularHashFirma(null, { ...base, montoAprobado: { toFixed: () => '800.00' } })).toBe(
+      conMonto,
+    );
+    expect(calcularHashFirma(null, { ...base, montoAprobado: '799.99' })).not.toBe(conMonto);
+  });
+
   it('verificarCadena detecta una fila alterada y todo lo que sigue queda roto', () => {
     const filas = cadena([
       base,

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { autenticar } from '../../middleware/auth.js';
 import { validar } from '../../middleware/validacion.js';
-import { getBandeja, postDecision, postEnviar } from './aprobaciones.controller.js';
+import { getBandeja, getPendientes, postDecision, postEnviar } from './aprobaciones.controller.js';
 import { decisionSchema, idSolicitudParamsSchema } from './aprobaciones.schema.js';
 
 /**
@@ -12,6 +12,8 @@ export const aprobacionesRouter: Router = Router();
 const params = idSolicitudParamsSchema;
 
 aprobacionesRouter.get('/bandeja', autenticar, getBandeja);
+// El contador de la navegacion: cuantas solicitudes (y eventos) esperan mi firma.
+aprobacionesRouter.get('/bandeja/pendientes', autenticar, getPendientes);
 aprobacionesRouter.post('/solicitudes/:id/enviar', autenticar, validar({ params }), postEnviar);
 aprobacionesRouter.post(
   '/solicitudes/:id/decisiones',

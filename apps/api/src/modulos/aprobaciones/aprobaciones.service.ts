@@ -1,10 +1,14 @@
 import {
   NOMBRES_ROL,
+  ROLES_VERIFICADORES,
+  camposObservables,
   type AccionDecision,
   type Decision,
   type EstadoSolicitud,
+  type PendientesBandeja,
   type RolUsuario,
 } from '@convoca/compartido';
+import { Prisma } from '../../generated/prisma/client.js';
 import { calcularHashFirma } from '../../dominio/solicitudes/firma.js';
 import {
   transicion,
@@ -12,13 +16,14 @@ import {
   type PasoCadena,
   type Situacion,
 } from '../../dominio/solicitudes/maquina-estados.js';
-import { sumarDiasHabiles } from '../../dominio/tiempo-lima.js';
+import { fechaLima, sumarDiasHabiles } from '../../dominio/tiempo-lima.js';
 import { AppError } from '../../lib/app-error.js';
 import { prisma, transaccion, type ClienteTransaccion } from '../../lib/prisma.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
 import { firmaElPaso, firmantesDePaso } from '../auth/auth.service.js';
 import { crearAvisos } from '../avisos/avisos.service.js';
-import { listarPorVerificar } from '../eventos/eventos.service.js';
+import { aTipoPublico, selectTipoTramite } from '../tipos-tramite/tipos-tramite.service.js';
+import { contarPorVerificar, listarPorVerificar } from '../eventos/eventos.service.js';
 import {
   cargarParaEditar,
   contextoDeEnvio,
@@ -33,7 +38,9 @@ import type { Bandeja, DecisionSolicitud } from './aprobaciones.schema.js';
  * de quien firma y el vencimiento de los pasos opcionales. La maquina de estados
  * (dominio/solicitudes/maquina-estados.ts) decide si cada accion procede; aqui se persiste
  * el resultado, todo en una sola transaccion:
- *   - una fila nueva en aprobaciones (solo insercion), con su hash encadenado;
+ *   - una fila nueva en aprobaciones (solo insercion), con su hash encadenado (y, al
+ *     observar, los campos marcados; al aprobar con monto, el monto aprobado);
+ *   - al reenviar, una fila en reenvios (desde ahi corre de nuevo el tiempo de quien firma);
  *   - estado, paso actual y desde cuando espera ese paso;
  *   - avisos APP para los participantes y para quien firma el paso siguiente.
  */
@@ -59,16 +66,9 @@ const selectCadena = {
   pasoIniciadoEn: true,
   solicitanteId: true,
   docenteResponsableId: true,
+  montoSolicitado: true,
   solicitante: { select: { nombres: true, apellidos: true } },
-  tipoTramite: {
-    select: {
-      nombre: true,
-      pasos: {
-        orderBy: { orden: 'asc' },
-        select: { orden: true, rolAprobador: true, obligatorio: true, diasLimite: true },
-      },
-    },
-  },
+  tipoTramite: { select: selectTipoTramite },
   participantes: { select: { usuarioId: true } },
 } as const;
 
@@ -108,6 +108,8 @@ async function registrarFirma(
     decision: Decision;
     comentario: string | null;
     firmadaEn: Date;
+    camposObservados?: string[];
+    montoAprobado?: Prisma.Decimal | null;
   },
 ): Promise<void> {
   const anterior = await tx.aprobacion.findFirst({
@@ -116,7 +118,12 @@ async function registrarFirma(
     select: { hashFirma: true },
   });
   await tx.aprobacion.create({
-    data: { ...firma, hashFirma: calcularHashFirma(anterior?.hashFirma ?? null, firma) },
+    data: {
+      ...firma,
+      camposObservados: firma.camposObservados ?? [],
+      montoAprobado: firma.montoAprobado ?? null,
+      hashFirma: calcularHashFirma(anterior?.hashFirma ?? null, firma),
+    },
   });
 }
 
@@ -214,6 +221,11 @@ export async function enviar(id: number, usuario: UsuarioAutenticado): Promise<D
       validarEnvio(contexto);
       nueva = transicion(await situacionDe(tx, fila), 'reenviar', {});
       await guardarSituacion(tx, id, nueva, ahora);
+      if (nueva.pasoActual !== null) {
+        await tx.reenvio.create({
+          data: { solicitudId: id, paso: nueva.pasoActual, reenviadaEn: ahora },
+        });
+      }
       await avisar(
         tx,
         fila,
@@ -271,9 +283,67 @@ function mensajeDecision(
  *   403 no le toca firmar el paso actual;
  *   400/409 de la maquina (comentario vacio, transicion invalida).
  */
+/** Los campos marcados tienen que ser del formulario de ese tipo (camposObservables). */
+function validarCampos(fila: FilaCadena, campos: string[]): void {
+  const validos = new Set(camposObservables(aTipoPublico(fila.tipoTramite)).map((c) => c.clave));
+  const ajenos = campos.filter((c) => !validos.has(c));
+  if (ajenos.length > 0) {
+    throw new AppError(
+      400,
+      'CAMPO_DESCONOCIDO',
+      `Este tramite no tiene ${ajenos.length === 1 ? 'el campo' : 'los campos'} ${ajenos.join(', ')}`,
+    );
+  }
+}
+
+/**
+ * El monto que aprueba este paso: obligatorio si el tramite lleva monto (y prohibido si
+ * no). No pasa de lo solicitado ni de lo que aprobo el paso anterior: los pasos
+ * siguientes pueden bajarlo, nunca subirlo.
+ */
+async function montoDeLaAprobacion(
+  tx: ClienteTransaccion,
+  fila: FilaCadena,
+  monto: number | null | undefined,
+): Promise<Prisma.Decimal | null> {
+  if (!fila.tipoTramite.permiteMonto) {
+    if (monto != null) {
+      throw new AppError(400, 'MONTO_NO_PERMITIDO', 'Este tramite no lleva monto');
+    }
+    return null;
+  }
+  if (monto == null) {
+    throw new AppError(400, 'MONTO_APROBADO_REQUERIDO', 'Fija el monto que apruebas', [
+      { campo: 'montoAprobado', mensaje: 'Fija el monto que apruebas' },
+    ]);
+  }
+  const anterior = await tx.aprobacion.findFirst({
+    where: { solicitudId: fila.id, decision: 'APROBADA', montoAprobado: { not: null } },
+    orderBy: { id: 'desc' },
+    select: { montoAprobado: true },
+  });
+  const topes = [fila.montoSolicitado, anterior?.montoAprobado ?? null].filter(
+    (t): t is Prisma.Decimal => t !== null,
+  );
+  const tope = topes.reduce<Prisma.Decimal | null>(
+    (menor, t) => (menor === null || t.lessThan(menor) ? t : menor),
+    null,
+  );
+  const aprobado = new Prisma.Decimal(monto.toFixed(2));
+  if (tope !== null && aprobado.greaterThan(tope)) {
+    const mensaje = `No puede pasar de S/ ${tope.toFixed(2)}${
+      anterior?.montoAprobado
+        ? ' (lo que aprobó el paso anterior o lo solicitado)'
+        : ' (lo solicitado)'
+    }`;
+    throw new AppError(400, 'MONTO_EXCEDE', mensaje, [{ campo: 'montoAprobado', mensaje }]);
+  }
+  return aprobado;
+}
+
 export async function decidir(
   id: number,
-  { accion, comentario }: DecisionSolicitud,
+  { accion, comentario, camposObservados, montoAprobado }: DecisionSolicitud,
   usuario: UsuarioAutenticado,
 ): Promise<DetalleSolicitud> {
   if (!(await puedeVerSolicitud(id, usuario))) {
@@ -300,6 +370,8 @@ export async function decidir(
     }
 
     const decision = DECISION[accion];
+    if (accion === 'OBSERVAR') validarCampos(fila, camposObservados);
+    const monto = accion === 'APROBAR' ? await montoDeLaAprobacion(tx, fila, montoAprobado) : null;
     const situacion = await situacionDe(tx, fila);
     const nueva =
       accion === 'APROBAR'
@@ -313,8 +385,14 @@ export async function decidir(
       decision,
       comentario: comentario === '' ? null : comentario,
       firmadaEn: ahora,
+      camposObservados: accion === 'OBSERVAR' ? camposObservados : [],
+      montoAprobado: monto,
     });
     await guardarSituacion(tx, id, nueva, ahora);
+    // El monto final es el de la ultima aprobacion.
+    if (monto !== null) {
+      await tx.solicitud.update({ where: { id }, data: { montoAprobado: monto } });
+    }
 
     const firmante = await tx.usuario.findUniqueOrThrow({
       where: { id: usuario.id },
@@ -448,8 +526,10 @@ export async function obtenerBandeja(usuario: UsuarioAutenticado): Promise<Bande
       pasoIniciadoEn: true,
       enviadaEn: true,
       creadaEn: true,
-      solicitante: { select: { id: true, nombres: true, apellidos: true } },
-      evento: { select: { id: true, titulo: true } },
+      fechaSalida: true,
+      montoSolicitado: true,
+      solicitante: { select: { id: true, nombres: true, apellidos: true, codigoAlumno: true } },
+      evento: { select: { id: true, titulo: true, fechaInicio: true } },
       tipoTramite: {
         select: {
           codigo: true,
@@ -483,13 +563,48 @@ export async function obtenerBandeja(usuario: UsuarioAutenticado): Promise<Bande
         esperaDesde,
         venceEn: vencimiento(esperaDesde, paso.diasLimite),
         tipo: { codigo: f.tipoTramite.codigo, nombre: f.tipoTramite.nombre },
-        solicitante: f.solicitante,
-        evento: f.evento,
+        solicitante: {
+          id: f.solicitante.id,
+          nombres: f.solicitante.nombres,
+          apellidos: f.solicitante.apellidos,
+        },
+        codigoAlumno: f.solicitante.codigoAlumno,
+        evento: f.evento && { id: f.evento.id, titulo: f.evento.titulo },
         participantes: f._count.participantes,
+        paraCuando: f.fechaSalida
+          ? f.fechaSalida.toISOString().slice(0, 10)
+          : f.evento
+            ? fechaLima(f.evento.fechaInicio)
+            : null,
+        montoSolicitado: f.montoSolicitado?.toFixed(2) ?? null,
       },
     ];
   });
 
-  const eventos = usuario.roles.includes('DIRECTOR') ? await listarPorVerificar() : [];
+  const eventos = verificaEventos(usuario) ? await listarPorVerificar() : [];
   return { solicitudes, eventos };
+}
+
+const verificaEventos = (usuario: UsuarioAutenticado): boolean =>
+  usuario.roles.some((r) => (ROLES_VERIFICADORES as readonly RolUsuario[]).includes(r));
+
+/** Cuantas cosas esperan mi firma: el contador de la navegacion (sin cargar la bandeja). */
+export async function contarPendientes(usuario: UsuarioAutenticado): Promise<PendientesBandeja> {
+  const esDocente = usuario.roles.some((r) => ROLES_DOCENTE.includes(r));
+  const otrosRoles = usuario.roles.filter((r) => !ROLES_DOCENTE.includes(r));
+  const [fila] = await prisma.$queryRaw<{ cuenta: number }[]>`
+    SELECT count(*)::int AS cuenta
+    FROM solicitudes s
+    JOIN pasos_aprobacion p
+      ON p.tipo_tramite_id = s.tipo_tramite_id AND p.orden = s.paso_actual
+    WHERE s.estado IN ('ENVIADA', 'EN_REVISION')
+      AND (
+        (p.rol_aprobador IN ('TUTOR', 'DOCENTE')
+          AND ${esDocente} AND s.docente_responsable_id = ${usuario.id})
+        OR p.rol_aprobador::text = ANY(${otrosRoles}::text[])
+      )`;
+  return {
+    solicitudes: fila?.cuenta ?? 0,
+    eventos: verificaEventos(usuario) ? await contarPorVerificar() : 0,
+  };
 }

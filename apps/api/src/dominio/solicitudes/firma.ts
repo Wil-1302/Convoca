@@ -20,18 +20,36 @@ export interface ContenidoFirma {
   decision: Decision;
   comentario: string | null;
   firmadaEn: Date;
+  /** Al observar: las claves de los campos a corregir. Vacio (o ausente) si no hay. */
+  camposObservados?: readonly string[];
+  /**
+   * Al aprobar con monto: "1234.50" o el Decimal de Prisma (se firma con dos decimales).
+   * null o ausente si no hay.
+   */
+  montoAprobado?: string | { toFixed(digitos: number): string } | null;
 }
 
-/** Serializacion canonica: mismas claves, mismo orden, siempre. */
+/**
+ * Serializacion canonica: mismas claves, mismo orden, siempre. Los campos observados y el
+ * monto se agregan al final solo si los hay: asi las firmas anteriores a ellos (y las que
+ * no los llevan) conservan exactamente su contenido y su hash.
+ */
 export function contenidoCanonico(c: ContenidoFirma): string {
-  return JSON.stringify([
+  const base: unknown[] = [
     c.solicitudId,
     c.paso,
     c.aprobadorId,
     c.decision,
     c.comentario,
     c.firmadaEn.toISOString(),
-  ]);
+  ];
+  const campos = c.camposObservados ?? [];
+  if (campos.length > 0) base.push({ campos: [...campos] });
+  if (c.montoAprobado != null) {
+    const monto = c.montoAprobado;
+    base.push({ monto: typeof monto === 'string' ? Number(monto).toFixed(2) : monto.toFixed(2) });
+  }
+  return JSON.stringify(base);
 }
 
 export function calcularHashFirma(hashAnterior: string | null, contenido: ContenidoFirma): string {

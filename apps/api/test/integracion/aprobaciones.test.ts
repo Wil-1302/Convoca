@@ -17,7 +17,7 @@ import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.
 const app = appDePruebas();
 
 type Persona =
-  'estudiante' | 'companero' | 'ajeno' | 'tutor' | 'tutor2' | 'director' | 'secretaria';
+  'estudiante' | 'companero' | 'ajeno' | 'tutor' | 'tutor2' | 'director' | 'decano' | 'secretaria';
 const personas = {} as Record<Persona, { id: number }>;
 const tokens = {} as Record<Persona, string>;
 const tipos = new Map<string, TipoTramitePublico>();
@@ -73,6 +73,7 @@ beforeAll(async () => {
     tutor: 'TUTOR',
     tutor2: 'TUTOR',
     director: 'DIRECTOR',
+    decano: 'DECANO',
     secretaria: 'SECRETARIA',
   } as const;
   for (const [nombre, rol] of Object.entries(roles) as [Persona, (typeof roles)[Persona]][]) {
@@ -489,5 +490,174 @@ describe('GET /api/solicitudes/:id/clases-afectadas', () => {
     expect((await pedir('get', `/api/solicitudes/${id}/clases-afectadas`, 'director')).status).toBe(
       403,
     );
+  });
+});
+
+// ===========================================================================
+
+const decidirCon = (id: number, persona: Persona, cuerpo: Record<string, unknown>) =>
+  pedir('post', `/api/solicitudes/${id}/decisiones`, persona).send(cuerpo);
+
+describe('observar marcando campos', () => {
+  it('guarda los campos con la firma, en el hash, y el estudiante los ve', async () => {
+    const id = await hackatonLista();
+    await enviar(id);
+    const res = await decidirCon(id, 'tutor', {
+      accion: 'OBSERVAR',
+      comentario: 'Indiquen el reto y adjunten la constancia firmada.',
+      camposObservados: ['retoElegido', 'constanciaInscripcion'],
+    });
+    expect(res.status).toBe(201);
+    const detalle = (await pedir('get', `/api/solicitudes/${id}`, 'estudiante')).body
+      .data as DetalleSolicitud;
+    expect(detalle.firmas.at(-1)?.camposObservados).toEqual([
+      'retoElegido',
+      'constanciaInscripcion',
+    ]);
+
+    const filas = await prisma.aprobacion.findMany({
+      where: { solicitudId: id },
+      orderBy: { id: 'asc' },
+    });
+    expect(verificarCadena(filas)).toBeNull();
+    // Cambiar los campos marcados rompe la firma.
+    expect(verificarCadena(filas.map((f) => ({ ...f, camposObservados: ['otro'] })))).toBe(0);
+  });
+
+  it('solo campos del formulario de ese tramite, y solo al observar', async () => {
+    const id = await hackatonLista();
+    await enviar(id);
+    const ajeno = await decidirCon(id, 'tutor', {
+      accion: 'OBSERVAR',
+      comentario: 'Revisen',
+      camposObservados: ['cotizacion'],
+    });
+    expect(ajeno.status).toBe(400);
+    expect(ajeno.body.error.codigo).toBe('CAMPO_DESCONOCIDO');
+    const alAprobar = await decidirCon(id, 'tutor', {
+      accion: 'APROBAR',
+      camposObservados: ['retoElegido'],
+    });
+    expect(alAprobar.status).toBe(400);
+    // Columnas y participantes tambien se pueden marcar.
+    const ok = await decidirCon(id, 'tutor', {
+      accion: 'OBSERVAR',
+      comentario: 'Revisen fechas y equipo',
+      camposObservados: ['fechaSalida', 'participantes', 'eventoId'],
+    });
+    expect(ok.status).toBe(201);
+  });
+
+  it('cada reenvio queda registrado con su momento y el paso al que vuelve', async () => {
+    const id = await hackatonLista();
+    await enviar(id);
+    await decidir(id, 'tutor', 'OBSERVAR', 'Falta el reto');
+    const antes = Date.now();
+    expect((await enviar(id)).status).toBe(200);
+    const detalle = (await pedir('get', `/api/solicitudes/${id}`, 'estudiante')).body
+      .data as DetalleSolicitud;
+    expect(detalle.reenvios).toHaveLength(1);
+    expect(detalle.reenvios[0]?.paso).toBe(1);
+    expect(new Date(detalle.reenvios[0]?.reenviadaEn ?? 0).getTime()).toBeGreaterThanOrEqual(
+      antes - 1000,
+    );
+    await expect(
+      prisma.$executeRaw`DELETE FROM reenvios WHERE solicitud_id = ${id}`,
+    ).rejects.toThrow(/solo insercion/);
+  });
+});
+
+describe('monto aprobado del apoyo economico', () => {
+  async function apoyoEnviado(monto = 800): Promise<number> {
+    const res = await pedir('post', '/api/solicitudes', 'estudiante').send({
+      tipo: 'APOYO_ECONOMICO',
+      montoSolicitado: monto,
+      datos: { concepto: 'PASAJES', justificacion: 'Pasajes a Lima para la final' },
+    });
+    if (res.status !== 201) throw new Error(JSON.stringify(res.body));
+    const id = (res.body.data as DetalleSolicitud).id;
+    const documento = await prisma.documento.create({
+      data: { solicitudId: id, tipo: 'ADJUNTO', archivoUrl: `pruebas/${id}.pdf`, hash: 'x' },
+    });
+    await pedir('patch', `/api/solicitudes/${id}`, 'estudiante').send({
+      datos: { cotizacion: documento.id },
+    });
+    const envio = await enviar(id);
+    if (envio.status !== 200) throw new Error(JSON.stringify(envio.body));
+    return id;
+  }
+
+  it('cada paso fija su monto: no pasa de lo solicitado y los siguientes solo lo bajan', async () => {
+    const id = await apoyoEnviado(800);
+    const sinMonto = await decidirCon(id, 'director', { accion: 'APROBAR' });
+    expect(sinMonto.status).toBe(400);
+    expect(sinMonto.body.error.codigo).toBe('MONTO_APROBADO_REQUERIDO');
+    const demasiado = await decidirCon(id, 'director', { accion: 'APROBAR', montoAprobado: 900 });
+    expect(demasiado.body.error.codigo).toBe('MONTO_EXCEDE');
+
+    expect(
+      (await decidirCon(id, 'director', { accion: 'APROBAR', montoAprobado: 700 })).status,
+    ).toBe(201);
+    let detalle = (await pedir('get', `/api/solicitudes/${id}`, 'estudiante')).body
+      .data as DetalleSolicitud;
+    expect([detalle.estado, detalle.montoAprobado]).toEqual(['EN_REVISION', '700.00']);
+
+    const sube = await decidirCon(id, 'decano', { accion: 'APROBAR', montoAprobado: 750 });
+    expect(sube.status).toBe(400);
+    expect(sube.body.error.codigo).toBe('MONTO_EXCEDE');
+    expect(
+      (await decidirCon(id, 'decano', { accion: 'APROBAR', montoAprobado: 650.5 })).status,
+    ).toBe(201);
+    detalle = (await pedir('get', `/api/solicitudes/${id}`, 'estudiante')).body
+      .data as DetalleSolicitud;
+    // El monto final es el de la ultima aprobacion.
+    expect([detalle.estado, detalle.montoAprobado]).toEqual(['APROBADA', '650.50']);
+    expect(detalle.firmas.map((f) => f.montoAprobado)).toEqual(['700.00', '650.50']);
+
+    const filas = await prisma.aprobacion.findMany({
+      where: { solicitudId: id },
+      orderBy: { id: 'asc' },
+    });
+    expect(verificarCadena(filas)).toBeNull();
+    expect(
+      verificarCadena(filas.map((f, i) => (i === 1 ? { ...f, montoAprobado: '900' } : f))),
+    ).toBe(1);
+  });
+
+  it('sin monto en un tramite que no lo lleva, y nunca al observar', async () => {
+    const hack = await hackatonLista();
+    await enviar(hack);
+    const res = await decidirCon(hack, 'tutor', { accion: 'APROBAR', montoAprobado: 100 });
+    expect(res.body.error.codigo).toBe('MONTO_NO_PERMITIDO');
+    const apoyo = await apoyoEnviado();
+    const observar = await decidirCon(apoyo, 'director', {
+      accion: 'OBSERVAR',
+      comentario: 'Falta la proforma',
+      montoAprobado: 100,
+    });
+    expect(observar.status).toBe(400);
+  });
+});
+
+describe('bandeja: contador y datos para filtrar', () => {
+  it('cuenta lo que espera mi firma y los eventos por verificar', async () => {
+    const id = await hackatonLista();
+    await enviar(id);
+    const tutor = (await pedir('get', '/api/bandeja/pendientes', 'tutor')).body.data as {
+      solicitudes: number;
+      eventos: number;
+    };
+    const bandeja = await bandejaDe('tutor');
+    expect(tutor.solicitudes).toBe(bandeja.solicitudes.length);
+    // El tutor no verifica eventos; dirección sí.
+    expect(tutor.eventos).toBe(0);
+    const director = (await pedir('get', '/api/bandeja/pendientes', 'director')).body.data as {
+      eventos: number;
+    };
+    expect(director.eventos).toBeGreaterThan(0);
+
+    const fila = bandeja.solicitudes.find((s) => s.id === id);
+    expect(fila?.paraCuando).toBe('2026-12-14');
+    expect(fila).toHaveProperty('codigoAlumno');
   });
 });

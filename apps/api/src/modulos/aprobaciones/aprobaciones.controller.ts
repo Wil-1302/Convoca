@@ -3,7 +3,7 @@ import { AppError } from '../../lib/app-error.js';
 import { responder } from '../../lib/respuesta.js';
 import type { UsuarioAutenticado } from '../auth/auth.schema.js';
 import type { DecisionSolicitud } from './aprobaciones.schema.js';
-import { decidir, enviar, obtenerBandeja } from './aprobaciones.service.js';
+import { contarPendientes, decidir, enviar, obtenerBandeja } from './aprobaciones.service.js';
 
 /** params ya validados con zod en la ruta. */
 const idDe = (req: Request): number => Number(req.params.id);
@@ -15,6 +15,10 @@ function usuarioDe(req: Request): UsuarioAutenticado {
 
 export async function getBandeja(req: Request, res: Response): Promise<void> {
   responder(res, await obtenerBandeja(usuarioDe(req)));
+}
+
+export async function getPendientes(req: Request, res: Response): Promise<void> {
+  responder(res, await contarPendientes(usuarioDe(req)));
 }
 
 export async function postEnviar(req: Request, res: Response): Promise<void> {

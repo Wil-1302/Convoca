@@ -193,6 +193,16 @@ export interface FirmaSolicitud<TFecha = string> {
   firmadaEn: TFecha;
   /** null: la firmo el sistema (decision OMITIDA, paso opcional vencido). */
   aprobador: PersonaBreve | null;
+  /** Al observar: las claves de los campos a corregir (vacio en observaciones antiguas). */
+  camposObservados: string[];
+  /** Al aprobar con monto: lo que aprobo este paso ("800.00"). */
+  montoAprobado: string | null;
+}
+
+/** Cuando el estudiante reenvio una solicitud observada, y a que paso volvio. */
+export interface ReenvioSolicitud<TFecha = string> {
+  paso: number;
+  reenviadaEn: TFecha;
 }
 
 export interface DocumentoSolicitud<TFecha = string> {
@@ -230,5 +240,7 @@ export interface DetalleSolicitud<TFecha = string> {
   participantes: ParticipanteSolicitud[];
   /** Decisiones de los aprobadores en orden (aprobaciones, solo insercion). */
   firmas: FirmaSolicitud<TFecha>[];
+  /** Cada reenvio despues de una observacion, en orden. */
+  reenvios: ReenvioSolicitud<TFecha>[];
   documentos: DocumentoSolicitud<TFecha>[];
 }
