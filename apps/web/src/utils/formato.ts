@@ -126,3 +126,18 @@ export function duracionHoras(horas: number): string {
 /** Porcentaje entero, "38 %". */
 export const porcentaje = (parte: number, total: number): string =>
   `${total === 0 ? 0 : Math.round((parte / total) * 100)} %`;
+
+/** "menos de un día", "unos 3 días", "unas 2 semanas". */
+export function tiempoTipico(horas: number): string {
+  if (horas < 24) return 'menos de un día';
+  const dias = Math.round(horas / 24);
+  if (dias === 1) return 'un día';
+  if (dias < 14) return `unos ${dias} días`;
+  return `unas ${Math.round(dias / 7)} semanas`;
+}
+
+const fAgenda = formateador({ weekday: 'short', day: 'numeric', month: 'short' });
+
+/** Encabezado de un dia en la agenda de clases: "lun 14 dic". */
+export const diaDeAgenda = (dia: string): string =>
+  fAgenda.format(desdeDia(dia)).replace(/[.,]/g, '');

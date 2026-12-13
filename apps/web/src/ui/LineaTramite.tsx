@@ -63,8 +63,8 @@ interface Props {
 
 /**
  * La cadena de una solicitud, en vertical: el envio y cada paso con sus firmas (quien,
- * cuando y su comentario). El paso que espera decision late suave; un paso OMITIDO va en
- * gris con su motivo. Un paso puede tener varias firmas (observo y despues aprobo).
+ * cuando y su comentario). El paso que espera decision late suave; los que faltan van
+ * atenuados, con el rol que firma; un paso OMITIDO va tachado, con su motivo. Un paso puede tener varias firmas (observo y despues aprobo).
  */
 export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, solicitante }: Props) {
   const ordenados = [...pasos].sort((a, b) => a.orden - b.orden);
@@ -104,6 +104,7 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
         const ultima = propias.at(-1);
         const decision = ultima ? DECISIONES[ultima.decision] : null;
         const rol = NOMBRES_ROL[paso.rolAprobador];
+        const omitido = ultima?.decision === 'OMITIDA';
 
         return (
           <Nodo
@@ -118,7 +119,14 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
             }
             titulo={
               <>
-                {rol}
+                {omitido ? (
+                  <s className="decoration-texto-2">
+                    {rol}
+                    <span className="sr-only"> (omitido)</span>
+                  </s>
+                ) : (
+                  rol
+                )}
                 {!paso.obligatorio && (
                   <span className="ml-2 rounded-chip border border-borde px-1.5 py-0.5 text-[12px] font-normal text-texto-2">
                     opcional
@@ -132,7 +140,7 @@ export function LineaTramite({ pasos, firmas, estado, pasoActual, enviadaEn, sol
                 : esperaCorreccion
                   ? 'Espera que corrijas y reenvíes.'
                   : !decision && !terminada
-                    ? 'Pendiente'
+                    ? `Falta: firma ${rol.toLowerCase()}`
                     : !decision
                       ? 'No llegó a este paso'
                       : null
@@ -175,7 +183,7 @@ function FirmaItem({ firma }: { firma: FirmaSolicitud }) {
       </p>
       {firma.comentario && (
         <p className={cx('mt-1 text-[14px]', omitida ? 'text-texto-2' : 'text-texto')}>
-          {omitida ? firma.comentario : `«${firma.comentario}»`}
+          {omitida ? `Motivo: ${firma.comentario}` : `«${firma.comentario}»`}
         </p>
       )}
     </div>

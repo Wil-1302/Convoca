@@ -131,6 +131,57 @@ export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<
   return cuerpo.data;
 }
 
+/** Un envio que fallo antes de llegar a la API (sin conexion, red caida). */
+export const esFallaDeRed = (error: unknown): boolean =>
+  error instanceof TypeError || (error instanceof ErrorApi && error.status === 0);
+
+/**
+ * Sube un archivo como cuerpo y avisa el avance (0 a 1): fetch no sabe contar lo que sube,
+ * XMLHttpRequest si. Misma sesion y mismos errores que `api` (un 401 renueva una vez).
+ */
+export async function subirConProgreso<T>(
+  ruta: string,
+  archivo: Blob,
+  alAvanzar: (fraccion: number) => void,
+): Promise<T> {
+  const enviar = () =>
+    new Promise<{ status: number; texto: string }>((resolver, rechazar) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api${ruta}`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Content-Type', archivo.type || 'application/octet-stream');
+      if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) alAvanzar(e.loaded / e.total);
+      };
+      xhr.onload = () => {
+        resolver({ status: xhr.status, texto: xhr.responseText });
+      };
+      xhr.onerror = () => {
+        rechazar(new ErrorApi(0, 'SIN_CONEXION', 'No hay conexión. Inténtalo de nuevo.'));
+      };
+      xhr.send(archivo);
+    });
+
+  let respuesta = await enviar();
+  if (respuesta.status === 401 && (await renovarAccessToken())) respuesta = await enviar();
+  const leida = new Response(respuesta.texto, { status: respuesta.status });
+  if (respuesta.status === 401) {
+    accessToken = null;
+    alExpirar?.();
+  }
+  if (!leida.ok) throw await decodificarError(leida);
+  alAvanzar(1);
+  const cuerpo = (await leida.json()) as Respuesta<T>;
+  if (!('data' in cuerpo))
+    throw new ErrorApi(
+      respuesta.status,
+      'RESPUESTA_INVALIDA',
+      'Recibimos una respuesta que no esperábamos.',
+    );
+  return cuerpo.data;
+}
+
 /** Un archivo (no JSON), con la misma sesion: para descargar adjuntos. */
 export async function apiArchivo(ruta: string): Promise<Blob> {
   return (await pedir(ruta, {})).blob();

@@ -157,13 +157,16 @@ export function useEnviarSolicitud(id: number) {
   });
 }
 
+export type CambioParticipantes =
+  { quitar: number } | { agregar: { usuarioId: number } | { padronId: number } };
+
 export function useParticipantes(id: number) {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({ usuarioId, quitar }: { usuarioId: number; quitar?: boolean }) =>
-      quitar
-        ? solicitudes.quitarParticipante(id, usuarioId)
-        : solicitudes.agregarParticipante(id, usuarioId),
+    mutationFn: (cambio: CambioParticipantes) =>
+      'quitar' in cambio
+        ? solicitudes.quitarParticipante(id, cambio.quitar)
+        : solicitudes.agregarParticipante(id, cambio.agregar),
     onSuccess: async () => {
       await Promise.all([
         cliente.invalidateQueries({ queryKey: claves.solicitud(id) }),
@@ -224,22 +227,45 @@ export function useDocentes(habilitada = true) {
   });
 }
 
-/** Busca companeros desde 2 letras. */
+/** Busca companeros desde 2 letras: en el padron (tengan cuenta o no) y entre las cuentas. */
 export function useBuscarEstudiantes(q: string) {
   const texto = q.trim();
   return useQuery({
     queryKey: claves.estudiantes(texto),
-    queryFn: () => usuarios.buscar('ESTUDIANTE', texto),
+    queryFn: () => solicitudes.buscarEstudiantes(texto),
     enabled: texto.length >= 2,
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Eventos para un tramite: busca en todos (no solo en la primera pagina de la cartelera),
+ * los de los tipos desde los que se pide ese tramite y que no terminaron.
+ */
+export function useEventosParaTramite(q: string, tipos: readonly string[], desde: string) {
+  const texto = q.trim();
+  return useQuery({
+    queryKey: ['eventos', 'para-tramite', texto, tipos.join(','), desde] as const,
+    queryFn: () =>
+      eventos.listar({ q: texto || undefined, tipos: tipos.join(','), desde, limite: 20 }),
+    enabled: tipos.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }
 
 export function useSubirAdjunto(id: number) {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({ campo, archivo }: { campo: string; archivo: File }) =>
-      solicitudes.subirAdjunto(id, campo, archivo),
+    mutationFn: ({
+      campo,
+      archivo,
+      alAvanzar,
+    }: {
+      campo: string;
+      archivo: File;
+      alAvanzar?: (fraccion: number) => void;
+    }) => solicitudes.subirAdjunto(id, campo, archivo, alAvanzar),
     onSuccess: (detalle) => {
       cliente.setQueryData(claves.solicitud(id), detalle);
     },

@@ -17,7 +17,9 @@ import type {
   PaginaEventos,
   PaginaSolicitudes,
   PerfilUsuario,
-  TipoTramitePublico,
+  TipoTramiteCatalogo,
+  ParticipanteSolicitud,
+  EstudianteBuscado,
   PersonaBuscada,
   AvisoApp,
   EventoResumen,
@@ -44,7 +46,7 @@ import type {
   PersonalCreado,
   PortadaSubida,
 } from '@convoca/compartido';
-import { api, apiArchivo, json } from './cliente';
+import { api, apiArchivo, json, subirConProgreso } from './cliente';
 
 /** Lo que el formulario de evento manda: las fechas como texto ISO, igual que por JSON. */
 export type NuevoEvento = Omit<CrearEvento, 'fechaInicio' | 'fechaFin' | 'inscripcionCierra'> & {
@@ -56,6 +58,8 @@ export type NuevoEvento = Omit<CrearEvento, 'fechaInicio' | 'fechaFin' | 'inscri
 export interface FiltrosCartelera {
   q?: string;
   tipo?: string;
+  /** Varios tipos, separados por coma. */
+  tipos?: string;
   modalidad?: string;
   etiqueta?: string;
   desde?: string;
@@ -170,7 +174,7 @@ export const eventos = {
 };
 
 export const tiposTramite = {
-  listar: () => api<TipoTramitePublico[]>('/tipos-tramite'),
+  listar: () => api<TipoTramiteCatalogo[]>('/tipos-tramite'),
 };
 
 export const solicitudes = {
@@ -186,17 +190,29 @@ export const solicitudes = {
   decidir: (id: number, decision: DecisionEntrada) =>
     api<DetalleSolicitud>(`/solicitudes/${id}/decisiones`, json('POST', decision)),
   clasesAfectadas: (id: number) => api<ClasesAfectadas>(`/solicitudes/${id}/clases-afectadas`),
-  agregarParticipante: (id: number, usuarioId: number) =>
-    api<DetalleSolicitud>(`/solicitudes/${id}/participantes`, json('POST', { usuarioId })),
-  subirAdjunto: (id: number, campo: string, archivo: File) =>
-    api<DetalleSolicitud>(
+  /** A una cuenta (usuarioId) o a alguien del padron que quiza no la tiene (padronId). */
+  agregarParticipante: (id: number, quien: { usuarioId: number } | { padronId: number }) =>
+    api<ParticipanteSolicitud[]>(`/solicitudes/${id}/participantes`, json('POST', quien)),
+  buscarEstudiantes: (q: string) =>
+    api<EstudianteBuscado[]>(`/solicitudes/estudiantes${consulta({ q })}`),
+  subirAdjunto: (
+    id: number,
+    campo: string,
+    archivo: File,
+    alAvanzar: (fraccion: number) => void = () => undefined,
+  ) =>
+    subirConProgreso<DetalleSolicitud>(
       `/solicitudes/${id}/adjuntos${consulta({ campo, nombre: archivo.name })}`,
-      { method: 'POST', body: archivo, headers: { 'Content-Type': archivo.type } },
+      archivo,
+      alAvanzar,
     ),
   descargarAdjunto: (id: number, documentoId: number) =>
     apiArchivo(`/solicitudes/${id}/adjuntos/${documentoId}`),
-  quitarParticipante: (id: number, usuarioId: number) =>
-    api<DetalleSolicitud>(`/solicitudes/${id}/participantes/${usuarioId}`, json('DELETE')),
+  quitarParticipante: (id: number, participanteId: number) =>
+    api<ParticipanteSolicitud[]>(
+      `/solicitudes/${id}/participantes/${participanteId}`,
+      json('DELETE'),
+    ),
 };
 
 export const usuarios = {
