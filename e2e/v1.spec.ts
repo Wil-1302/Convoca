@@ -7,11 +7,12 @@ import { CONTRASENA } from './entorno';
  * Guion de la v1, de punta a punta y a 375 px (sirve tambien como demo):
  *   1. El estudiante entra y llega a su tablero ("Tu temporada"); va a la cartelera, la
  *      filtra, abre una hackaton, pulsa "Hacer un trámite" y elige el permiso.
- *   2. Llena la mitad del formulario, sale, vuelve y el borrador sigue ahi. Adjunta la
- *      constancia y envia.
+ *   2. Llena el formulario por pasos (datos, participantes, documentos y revision): sale a la
+ *      mitad, vuelve y el borrador sigue ahi. Adjunta la constancia, revisa y envia.
  *   3. En /tramites/:id ve el paso actual y sus clases afectadas.
  *   4. La tutora (primer paso) la ve en su bandeja y la observa con un comentario.
- *   5. El estudiante ve el aviso, corrige y reenvia.
+ *   5. El estudiante ve el aviso y la observacion arriba; «Corregir» abre el paso que toca;
+ *      corrige y reenvia.
  *   6. La cadena aprueba hasta dirección; queda APROBADA y la linea muestra cada firma.
  *   7. Un estudiante publica un evento, dirección lo verifica y aparece en la cartelera.
  * Las capturas de cada paso quedan en e2e/capturas/.
@@ -85,7 +86,10 @@ test('guion de la v1', async ({ browser }) => {
     urlTramite = estudiante.url();
   });
 
-  await test.step('2. llena la mitad, sale, vuelve: el borrador sigue ahí; adjunta y envía', async () => {
+  await test.step('2. llena por pasos, sale, vuelve: el borrador sigue ahí; adjunta y envía', async () => {
+    // Paso 01, Datos: el evento ya viene puesto desde la ficha.
+    await expect(estudiante.getByText(/Paso 01 de 04/)).toBeVisible();
+    await expect(estudiante.getByText('Hackaton Andina', { exact: false }).first()).toBeVisible();
     await estudiante.getByLabel('Nombre del equipo').fill('Los Cóndores');
     await estudiante.getByLabel('Nombre del equipo').blur();
     await estudiante
@@ -94,7 +98,13 @@ test('guion de la v1', async ({ browser }) => {
     const { desde, hasta } = diasDeLaHackaton();
     await estudiante.getByLabel('Desde (salida)').fill(desde);
     await estudiante.getByLabel('Hasta (retorno)').fill(hasta);
-    await expect(estudiante.getByText('Guardado')).toHaveCount(4);
+    // Cuatro campos guardados y el guardado automatico a la vista.
+    await expect(
+      estudiante.getByText('Guardado', { exact: true }).filter({ visible: true }),
+    ).toHaveCount(5);
+    await expect(
+      estudiante.getByText(/^(recién|hace \d+ s)$/).filter({ visible: true }),
+    ).toBeVisible();
     await sacar(estudiante, '02a-borrador-a-medias');
 
     await menu(estudiante, 'Mis trámites').click();
@@ -105,17 +115,40 @@ test('guion de la v1', async ({ browser }) => {
     codigo = (await estudiante.locator('main header p').first().textContent()) ?? '';
     expect(codigo).toMatch(/^HACKATON-/);
 
+    // Siguiente valida el paso: falta un campo obligatorio.
+    const siguiente = estudiante.getByRole('button', { name: 'Siguiente' });
+    await siguiente.click();
+    await expect(estudiante.getByText('Te falta completar un campo')).toBeVisible();
     await estudiante
       .getByLabel('Necesitan justificacion de inasistencias')
       .selectOption({ label: 'Si' });
+    await siguiente.click();
+
+    // Paso 02, Participantes: el estudiante va como quien la pide.
+    await expect(estudiante.getByText(/Paso 02 de 04/)).toBeVisible();
+    await expect(estudiante.getByRole('list', { name: 'Quiénes van' })).toContainText(
+      'Quien la pide',
+    );
+    await sacar(estudiante, '02b-participantes');
+    await siguiente.click();
+
+    // Paso 03, Documentos: se sube con su avance y queda su vista previa.
+    await expect(estudiante.getByText(/Paso 03 de 04/)).toBeVisible();
     await estudiante.getByLabel('Constancia de inscripcion en el evento').setInputFiles({
       name: 'constancia-los-condores.pdf',
       mimeType: 'application/pdf',
       buffer: PDF,
     });
     await expect(estudiante.getByText('constancia-los-condores.pdf')).toBeVisible();
-    await sacar(estudiante, '02b-borrador-completo');
-    await estudiante.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(estudiante.getByRole('progressbar')).toHaveCount(0);
+    await sacar(estudiante, '02c-documentos');
+    await siguiente.click();
+
+    // Paso 04, Revision: todo junto, con las clases que se pierden, y Enviar.
+    await expect(estudiante.getByRole('heading', { name: 'Revisa antes de enviar' })).toBeVisible();
+    await expect(estudiante.getByText(/Se pierden \d+ clases? de \d+ cursos?/)).toBeVisible();
+    await sacar(estudiante, '02d-revision');
+    await estudiante.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(estudiante.getByText('Enviada', { exact: true }).first()).toBeVisible();
   });
 
@@ -139,24 +172,44 @@ test('guion de la v1', async ({ browser }) => {
     await expect(tutora.getByRole('status')).toContainText(`Observaste la solicitud ${codigo}`);
   });
 
-  await test.step('5. el estudiante ve el aviso, corrige y reenvía', async () => {
+  await test.step('5. el estudiante ve el aviso, corrige en el paso que toca y reenvía', async () => {
     await estudiante.reload();
     const campana = estudiante.getByRole('button', { name: /Avisos: 1 sin leer/ });
     await expect(campana).toBeVisible();
     await campana.click();
     await sacar(estudiante, '05a-aviso');
     await estudiante.getByRole('button', { name: /tiene observaciones/ }).click();
+    // La observacion arriba, con «Corregir».
+    await expect(estudiante.getByRole('heading', { name: /pidió correcciones/ })).toBeVisible();
     await expect(
       estudiante.getByText('«Indiquen el reto en el que compiten.»').first(),
     ).toBeVisible();
-    await expect(estudiante.getByLabel('Docente responsable')).toHaveValue(/\d+/);
-    await expect(estudiante.getByLabel('Evento', { exact: true })).not.toHaveValue('');
     await sacar(estudiante, '05b-observada');
+
+    // En Mis tramites sale primero y resaltada: es lo unico que depende del estudiante.
+    await menu(estudiante, 'Mis trámites').click();
+    await expect(estudiante.getByRole('region', { name: 'Te toca corregir' })).toContainText(
+      codigo,
+    );
+    await estudiante.getByRole('link', { name: new RegExp(codigo) }).click();
+
+    // «Corregir» lleva al paso del campo que nombra la observacion (el reto, en Datos).
+    await estudiante.getByRole('button', { name: /Corregir/ }).click();
+    await expect(estudiante).toHaveURL(/corregir=datos/);
+    await expect(estudiante.getByText(/Paso 01 de 04/)).toBeVisible();
+    await expect(estudiante.getByLabel('Docente responsable')).toHaveValue(/\d+/);
     await estudiante
       .getByLabel('Reto o categoria en la que compiten')
       .fill('Trazabilidad del mineral');
-    await estudiante.getByRole('button', { name: 'Reenviar con las correcciones' }).click();
+    const siguiente = estudiante.getByRole('button', { name: 'Siguiente' });
+    for (const paso of ['02', '03', '04']) {
+      await siguiente.click();
+      await expect(estudiante.getByText(new RegExp(`Paso ${paso} de 04`))).toBeVisible();
+    }
+    await expect(estudiante.getByText('Trazabilidad del mineral')).toBeVisible();
+    await estudiante.getByRole('button', { name: 'Reenviar', exact: true }).click();
     await expect(estudiante.getByText('Le toca revisarla ahora.')).toBeVisible();
+    await expect(estudiante).not.toHaveURL(/corregir=/);
   });
 
   await test.step('6. la cadena aprueba hasta dirección', async () => {
