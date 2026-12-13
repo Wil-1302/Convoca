@@ -10,6 +10,7 @@ import { compartirRouter } from './modulos/compartir/compartir.routes.js';
 import { cuentasRouter } from './modulos/cuentas/cuentas.routes.js';
 import { documentosRouter } from './modulos/documentos/documentos.routes.js';
 import { eventosRouter } from './modulos/eventos/eventos.routes.js';
+import { periodosRouter } from './modulos/periodos/periodos.routes.js';
 import { padronRouter } from './modulos/padron/padron.routes.js';
 import { saludRouter } from './modulos/salud/salud.routes.js';
 import { tablerosRouter } from './modulos/tableros/tableros.routes.js';
@@ -78,6 +79,7 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
   app.use('/api/tableros', tablerosRouter);
   app.use('/api/usuarios', crearUsuariosRouter(limiteBusqueda));
   app.use('/api/padron', padronRouter);
+  app.use('/api/periodos', periodosRouter);
   // /api/bandeja, /api/solicitudes/:id/enviar y /api/solicitudes/:id/decisiones
   app.use('/api', aprobacionesRouter);
 

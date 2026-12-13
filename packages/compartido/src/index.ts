@@ -13,6 +13,7 @@ export * from './solicitudes.js';
 export * from './aprobaciones.js';
 export * from './clases.js';
 export * from './tableros.js';
+export * from './periodos.js';
 export * from './escuela.js';
 export * from './padron.js';
 export * from './registro.js';
