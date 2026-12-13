@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, request, test, type Page } from '@playwright/test';
-import { diasDeLaHackaton, entrar, recorrer } from './apoyo';
+import { apoyoEnviado, diasDeLaHackaton, entrar, recorrer } from './apoyo';
 import { CONTRASENA } from './entorno';
 
 /**
@@ -227,10 +227,87 @@ async function etapa3(page: Page, sacar: Sacar) {
   await sacar('detalle-aprobada');
 }
 
+const PDF = Buffer.from(
+  '%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type /Pages /Kids [] /Count 0>> endobj\ntrailer <</Root 1 0 R>>\n%%EOF\n',
+);
+
+/** Cambia de cuenta en la misma pagina. */
+async function como(page: Page, rol: string) {
+  await page.context().clearCookies();
+  await entrar(page, rol);
+}
+
+/**
+ * r4: bandeja y verificacion. La bandeja con pendientes (la semilla demo deja esperas de
+ * todos los colores) y vacia, el detalle, observar marcando campos, aprobar un apoyo con
+ * monto, los eventos por verificar, /admin/periodos y, del lado del estudiante, la
+ * observada con sus campos resaltados. Cada ancho crea sus propias solicitudes.
+ */
+async function etapa4(page: Page, sacar: Sacar) {
+  await como(page, 'director');
+  const base = new URL(page.url()).origin;
+  const observar = await apoyoEnviado(base, 800, PDF);
+  const aprobar = await apoyoEnviado(base, 1200, PDF);
+
+  await page.goto('/bandeja');
+  await expect(page.getByRole('link', { name: new RegExp(aprobar.codigo) })).toBeVisible();
+  await sacar('bandeja-pendientes');
+
+  await page.getByRole('link', { name: new RegExp(observar.codigo) }).click();
+  await expect(page.getByText('Quién pide')).toBeVisible();
+  await expect(page.getByText('Clases que pierde')).toBeVisible();
+  await sacar('detalle');
+
+  await page.getByRole('button', { name: 'Observar' }).click();
+  const dialogoObservar = page.getByRole('dialog', { name: /Observar/ });
+  await dialogoObservar.getByLabel('Justificacion del apoyo solicitado').check();
+  await dialogoObservar.getByLabel('Cotizacion o proforma').check();
+  await dialogoObservar
+    .getByLabel('Comentario')
+    .fill('La cotización debe estar firmada y la justificación decir para qué fecha es.');
+  await sacar('observar-campos');
+  await dialogoObservar.getByRole('button', { name: 'Enviar observación' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    `Observaste la solicitud ${observar.codigo}`,
+  );
+
+  await page.getByRole('link', { name: new RegExp(aprobar.codigo) }).click();
+  await page.getByRole('button', { name: 'Aprobar' }).click();
+  const dialogoAprobar = page.getByRole('dialog', { name: /Apruebas/ });
+  await dialogoAprobar.getByLabel('Monto que apruebas (S/)').fill('950');
+  await dialogoAprobar.getByLabel('Comentario').fill('Se cubren los pasajes; el hospedaje no.');
+  await sacar('aprobar-con-monto');
+  await dialogoAprobar.getByRole('button', { name: 'Sí, aprobar' }).click();
+  await expect(page.getByRole('status')).toContainText(`Aprobaste la solicitud ${aprobar.codigo}`);
+
+  await page.getByRole('tab', { name: /Eventos por verificar/ }).click();
+  await expect(page.getByText('Así se verá en la cartelera').first()).toBeVisible();
+  await sacar('eventos-por-verificar');
+
+  await page.goto('/admin/periodos');
+  await expect(page.getByRole('heading', { name: 'Periodos académicos' })).toBeVisible();
+  await sacar('periodos');
+
+  await como(page, 'secretaria');
+  await page.goto('/bandeja');
+  await expect(page.getByRole('heading', { name: 'Estás al día' })).toBeVisible();
+  await sacar('bandeja-vacia');
+
+  await como(page, 'estudiante');
+  await page.goto(`/tramites/${observar.id}`);
+  await expect(page.getByRole('heading', { name: /pidió correcciones/ })).toBeVisible();
+  await expect(page.locator('[data-observado]')).toHaveCount(2);
+  await sacar('estudiante-observada');
+  await page.getByRole('button', { name: /Corregir/ }).click();
+  await expect(page.locator('[data-observado]').first()).toBeVisible();
+  await sacar('estudiante-corregir');
+}
+
 const ETAPAS: Record<string, (page: Page, sacar: Sacar) => Promise<void>> = {
   r1: etapa1,
   r2: etapa2,
   r3: etapa3,
+  r4: etapa4,
 };
 
 function capturas(ancho: number) {

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { diasDeLaHackaton } from './apoyo';
+import { apoyoEnviado, apiComo, diasDeLaHackaton } from './apoyo';
 import { CONTRASENA } from './entorno';
 
 /**
@@ -10,10 +10,13 @@ import { CONTRASENA } from './entorno';
  *   2. Llena el formulario por pasos (datos, participantes, documentos y revision): sale a la
  *      mitad, vuelve y el borrador sigue ahi. Adjunta la constancia, revisa y envia.
  *   3. En /tramites/:id ve el paso actual y sus clases afectadas.
- *   4. La tutora (primer paso) la ve en su bandeja y la observa con un comentario.
- *   5. El estudiante ve el aviso y la observacion arriba; «Corregir» abre el paso que toca;
- *      corrige y reenvia.
- *   6. La cadena aprueba hasta dirección; queda APROBADA y la linea muestra cada firma.
+ *   4. La tutora (primer paso) la ve en su bandeja y la observa marcando el campo a corregir.
+ *   5. El estudiante ve el aviso, la observacion arriba con el campo marcado; «Corregir» abre
+ *      el paso de ese campo, que va resaltado; corrige y reenvia.
+ *   6. La cadena aprueba hasta dirección (cada decision se confirma); queda APROBADA y la
+ *      linea muestra cada firma.
+ *   6b. Dirección aprueba un apoyo económico fijando el monto (no puede pasar de lo pedido);
+ *      decanato lo baja y el estudiante ve el monto final.
  *   7. Un estudiante publica un evento, dirección lo verifica y aparece en la cartelera.
  * Las capturas de cada paso quedan en e2e/capturas/.
  */
@@ -159,16 +162,24 @@ test('guion de la v1', async ({ browser }) => {
   });
 
   const tutora = await entrarComo(browser, 'tutor');
-  await test.step('4. la tutora la observa con un comentario', async () => {
+  await test.step('4. la tutora la observa marcando el campo a corregir', async () => {
+    // El contador de la navegacion dice cuanto espera su firma.
+    await expect(menu(tutora, 'Bandeja')).toContainText(/\d+ por firmar/);
     await menu(tutora, 'Bandeja').click();
     await sacar(tutora, '04a-bandeja-tutora');
+    await tutora.getByRole('searchbox').fill(codigo);
     await tutora.getByRole('link', { name: new RegExp(codigo) }).click();
     await expect(tutora.getByText(/Se pierden/)).toBeVisible();
     await sacar(tutora, '04b-decidir');
     await tutora.getByRole('button', { name: 'Observar' }).click();
-    await expect(tutora.getByText('Escribe qué debe corregir')).toBeVisible();
-    await tutora.getByLabel('Comentario').fill('Indiquen el reto en el que compiten.');
-    await tutora.getByRole('button', { name: 'Observar' }).click();
+    const dialogo = tutora.getByRole('dialog', { name: /Observar/ });
+    // Sin marcar ningun campo no se puede observar.
+    await dialogo.getByLabel('Comentario').fill('Indiquen el reto en el que compiten.');
+    await dialogo.getByRole('button', { name: 'Enviar observación' }).click();
+    await expect(dialogo.getByText(/Marca al menos un campo/)).toBeVisible();
+    await dialogo.getByLabel('Reto o categoria en la que compiten').check();
+    await sacar(tutora, '04c-observar-campos');
+    await dialogo.getByRole('button', { name: 'Enviar observación' }).click();
     await expect(tutora.getByRole('status')).toContainText(`Observaste la solicitud ${codigo}`);
   });
 
@@ -184,6 +195,11 @@ test('guion de la v1', async ({ browser }) => {
     await expect(
       estudiante.getByText('«Indiquen el reto en el que compiten.»').first(),
     ).toBeVisible();
+    // El campo marcado, nombrado en el aviso y resaltado en lo que pidio.
+    await expect(
+      estudiante.getByRole('region', { name: /pidió correcciones/ }).getByRole('listitem'),
+    ).toHaveText(['Reto o categoria en la que compiten']);
+    await expect(estudiante.locator('[data-observado]')).toContainText('Por corregir');
     await sacar(estudiante, '05b-observada');
 
     // En Mis tramites sale primero y resaltada: es lo unico que depende del estudiante.
@@ -193,10 +209,14 @@ test('guion de la v1', async ({ browser }) => {
     );
     await estudiante.getByRole('link', { name: new RegExp(codigo) }).click();
 
-    // «Corregir» lleva al paso del campo que nombra la observacion (el reto, en Datos).
+    // «Corregir» lleva al paso del campo marcado (el reto, en Datos), resaltado.
     await estudiante.getByRole('button', { name: /Corregir/ }).click();
     await expect(estudiante).toHaveURL(/corregir=datos/);
     await expect(estudiante.getByText(/Paso 1 de 4/)).toBeVisible();
+    await expect(estudiante.locator('[data-observado]')).toHaveCount(1);
+    await expect(estudiante.locator('[data-observado]')).toContainText(
+      'Reto o categoria en la que compiten',
+    );
     await expect(estudiante.getByLabel('Docente responsable')).toHaveValue(/\d+/);
     await estudiante
       .getByLabel('Reto o categoria en la que compiten')
@@ -215,13 +235,17 @@ test('guion de la v1', async ({ browser }) => {
   await test.step('6. la cadena aprueba hasta dirección', async () => {
     await tutora.reload(); // la bandeja ya estaba abierta: que traiga el reenvio
     await tutora.getByRole('link', { name: new RegExp(codigo) }).click();
+    // Ya fue corregida: el historial muestra la observacion y el reenvio.
+    await expect(tutora.getByText('El estudiante corrigió y la reenvió')).toBeVisible();
     await tutora.getByRole('button', { name: 'Aprobar' }).click();
+    await tutora.getByRole('button', { name: 'Sí, aprobar' }).click();
     await expect(tutora.getByRole('status')).toContainText(`Aprobaste la solicitud ${codigo}`);
 
     const director = await entrarComo(browser, 'director');
     await menu(director, 'Bandeja').click();
     await director.getByRole('link', { name: new RegExp(codigo) }).click();
     await director.getByRole('button', { name: 'Aprobar' }).click();
+    await director.getByRole('button', { name: 'Sí, aprobar' }).click();
     await expect(director.getByRole('status')).toContainText(`Aprobaste la solicitud ${codigo}`);
 
     await estudiante.goto(urlTramite);
@@ -230,6 +254,43 @@ test('guion de la v1', async ({ browser }) => {
     await expect(estudiante.getByText('Aprobó')).toHaveCount(2);
     await sacar(estudiante, '06-aprobada');
     await director.context().close();
+  });
+
+  await test.step('6b. dirección aprueba un apoyo económico fijando el monto', async () => {
+    const origen = new URL(estudiante.url()).origin;
+    const apoyo = await apoyoEnviado(origen, 800, PDF);
+    const director = await entrarComo(browser, 'director');
+    await menu(director, 'Bandeja').click();
+    await director.getByRole('link', { name: new RegExp(apoyo.codigo) }).click();
+    await director.getByRole('button', { name: 'Aprobar' }).click();
+    const dialogo = director.getByRole('dialog', { name: /Apruebas/ });
+    const monto = dialogo.getByLabel('Monto que apruebas (S/)');
+    // Empieza en lo pedido; no puede pasar de ahi.
+    await expect(monto).toHaveValue('800.00');
+    await monto.fill('900');
+    await dialogo.getByRole('button', { name: 'Sí, aprobar' }).click();
+    await expect(dialogo.getByText(/No puede pasar de/)).toBeVisible();
+    await monto.fill('650');
+    await sacar(director, '06b-aprobar-con-monto');
+    await dialogo.getByRole('button', { name: 'Sí, aprobar' }).click();
+    await expect(director.getByRole('status')).toContainText(
+      `Aprobaste la solicitud ${apoyo.codigo}`,
+    );
+    await director.context().close();
+
+    // Decanato (por la API) lo baja: el final es el de la ultima aprobacion.
+    const decano = await apiComo(origen, 'decano');
+    await decano.pedir('post', `/api/solicitudes/${apoyo.id}/decisiones`, {
+      accion: 'APROBAR',
+      montoAprobado: 600,
+    });
+    await decano.cerrar();
+    await estudiante.goto(`/tramites/${apoyo.id}`);
+    await expect(estudiante.getByText('Tu solicitud está aprobada')).toBeVisible();
+    await expect(
+      estudiante.getByRole('definition').filter({ hasText: /S\/\s*600\.00/ }),
+    ).toBeVisible();
+    await sacar(estudiante, '06c-apoyo-aprobado');
   });
 
   await test.step('7. un estudiante publica un evento y dirección lo verifica', async () => {

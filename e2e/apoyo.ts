@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, request, type Page } from '@playwright/test';
 import { CONTRASENA } from './entorno';
 
 /** Entra con la cuenta de prueba de un rol y espera el Inicio. */
@@ -42,4 +42,61 @@ export function diasDeLaHackaton(hoy = new Date()): { desde: string; hasta: stri
   const miercoles = new Date(dia.getTime() + (7 + ((3 - dia.getUTCDay() + 7) % 7)) * DIA);
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   return { desde: iso(miercoles), hasta: iso(new Date(miercoles.getTime() + 2 * DIA)) };
+}
+
+/** Una sesion de la API con la cuenta de prueba de un rol, aparte de la del navegador. */
+export async function apiComo(origen: string, rol: string) {
+  // Un contexto propio: el de la pagina comparte cookies y le cambiaria la sesion.
+  const api = await request.newContext({ baseURL: origen });
+  const login = await api.post('/api/auth/login', {
+    data: { email: `${rol}@convoca.test`, password: CONTRASENA },
+  });
+  const { data } = (await login.json()) as { data: { accessToken: string } };
+  const headers = { Authorization: `Bearer ${data.accessToken}` };
+  return {
+    async pedir(metodo: 'get' | 'post' | 'patch', ruta: string, cuerpo?: unknown) {
+      const res = await api[metodo](ruta, {
+        headers,
+        ...(cuerpo === undefined ? {} : { data: cuerpo }),
+      });
+      expect(res.ok(), await res.text()).toBe(true);
+      return ((await res.json()) as { data: unknown }).data;
+    },
+    async subir(ruta: string, contenido: Buffer, tipo: string) {
+      const res = await api.post(ruta, {
+        headers: { ...headers, 'Content-Type': tipo },
+        data: contenido,
+      });
+      expect(res.ok(), await res.text()).toBe(true);
+    },
+    cerrar: () => api.dispose(),
+  };
+}
+
+/**
+ * Un apoyo economico ENVIADO por el estudiante de prueba (por la API): pide `monto` soles
+ * para pasajes, con su cotizacion. Devuelve id y codigo.
+ */
+export async function apoyoEnviado(
+  origen: string,
+  monto: number,
+  cotizacion: Buffer,
+): Promise<{ id: number; codigo: string }> {
+  const api = await apiComo(origen, 'estudiante');
+  const creada = (await api.pedir('post', '/api/solicitudes', {
+    tipo: 'APOYO_ECONOMICO',
+    montoSolicitado: monto,
+    datos: {
+      concepto: 'PASAJES',
+      justificacion: 'Pasajes a Lima para la final nacional con mi equipo.',
+    },
+  })) as { id: number; codigo: string };
+  await api.subir(
+    `/api/solicitudes/${creada.id}/adjuntos?campo=cotizacion&nombre=cotizacion.pdf`,
+    cotizacion,
+    'application/pdf',
+  );
+  await api.pedir('post', `/api/solicitudes/${creada.id}/enviar`);
+  await api.cerrar();
+  return creada;
 }
