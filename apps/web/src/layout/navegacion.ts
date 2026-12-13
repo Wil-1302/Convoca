@@ -1,5 +1,6 @@
 import type { RolUsuario } from '@convoca/compartido';
 import {
+  CalendarRange,
   CalendarDays,
   FileText,
   Gauge,
@@ -15,6 +16,10 @@ export interface ItemNavegacion {
   icono: LucideIcon;
   /** Solo para quien tiene alguno de estos roles; sin roles, para todos. */
   roles?: RolUsuario[];
+  /** Solo en la barra lateral: la navegacion inferior del movil no pasa de cinco destinos. */
+  soloLateral?: boolean;
+  /** Lo que espera a quien entra (la bandeja: lo que tiene que firmar). */
+  cuenta?: number;
 }
 
 /** Quienes firman pasos de una cadena (y DIRECTOR, que ademas verifica eventos). */
@@ -33,4 +38,11 @@ export const NAVEGACION: ItemNavegacion[] = [
   { a: '/bandeja', texto: 'Bandeja', icono: Inbox, roles: ROLES_FIRMANTES },
   { a: '/admin/padron', texto: 'Padrón', icono: ListChecks, roles: ['ADMIN', 'DIRECTOR'] },
   { a: '/admin/usuarios', texto: 'Usuarios', icono: UsersRound, roles: ['ADMIN'] },
+  {
+    a: '/admin/periodos',
+    texto: 'Periodos',
+    icono: CalendarRange,
+    roles: ['ADMIN', 'DIRECTOR'],
+    soloLateral: true,
+  },
 ];

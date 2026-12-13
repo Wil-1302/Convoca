@@ -10,6 +10,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type {
+  EditarEventoEntrada,
+  PeriodoEntrada,
   CrearPersonal,
   DatosEstudiantePadron,
   DecisionEntrada,
@@ -20,6 +22,7 @@ import {
   administracion,
   avisos,
   padron,
+  periodos,
   bandeja,
   eventos,
   solicitudes,
@@ -40,6 +43,9 @@ export const claves = {
   solicitud: (id: number) => ['solicitudes', id] as const,
   clases: (id: number) => ['solicitudes', id, 'clases'] as const,
   bandeja: ['bandeja'] as const,
+  /** Bajo ['bandeja']: invalidar la bandeja tambien refresca el contador. */
+  pendientes: ['bandeja', 'pendientes'] as const,
+  periodos: ['periodos'] as const,
   avisos: ['avisos'] as const,
   docentes: ['usuarios', 'docentes'] as const,
   estudiantes: (q: string) => ['usuarios', 'estudiantes', q] as const,
@@ -88,6 +94,20 @@ export function useInscripcion(id: number) {
     mutationFn: (inscribir: boolean) =>
       inscribir ? eventos.inscribirse(id) : eventos.cancelarInscripcion(id),
     onSuccess: () => cliente.invalidateQueries({ queryKey: claves.evento(id) }),
+  });
+}
+
+/** Quien verifica corrige el evento antes de verificarlo. */
+export function useEditarEvento(id: number) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (cambios: EditarEventoEntrada) => eventos.editar(id, cambios),
+    onSuccess: async () => {
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.bandeja }),
+        cliente.invalidateQueries({ queryKey: ['eventos'] }),
+      ]);
+    },
   });
 }
 
@@ -181,6 +201,16 @@ export function useParticipantes(id: number) {
 /** Se refresca sola cada minuto: lo que llega a tu paso aparece sin recargar. */
 export function useBandeja() {
   return useQuery({ queryKey: claves.bandeja, queryFn: bandeja.obtener, refetchInterval: 60_000 });
+}
+
+/** El contador de la navegacion: tambien cada minuto. */
+export function usePendientes(habilitada: boolean) {
+  return useQuery({
+    queryKey: claves.pendientes,
+    queryFn: bandeja.pendientes,
+    enabled: habilitada,
+    refetchInterval: 60_000,
+  });
 }
 
 export function useDecidir(id: number) {
@@ -371,5 +401,37 @@ export function useEditarUsuario() {
     mutationFn: ({ id, cambio }: { id: number; cambio: EditarUsuario }) =>
       administracion.editar(id, cambio),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['usuarios', 'admin'] }),
+  });
+}
+
+// --- Periodos academicos ---------------------------------------------------------
+
+export function usePeriodos(habilitada = true) {
+  return useQuery({ queryKey: claves.periodos, queryFn: periodos.listar, enabled: habilitada });
+}
+
+/** Crear (sin id) o editar un periodo. Los tableros cuentan por ellos. */
+export function useGuardarPeriodo() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, periodo }: { id?: number; periodo: PeriodoEntrada }) =>
+      id === undefined ? periodos.crear(periodo) : periodos.editar(id, periodo),
+    onSuccess: async () => {
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.periodos }),
+        cliente.invalidateQueries({ queryKey: ['tableros'] }),
+      ]);
+    },
+  });
+}
+
+export function useBorrarPeriodo() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => periodos.borrar(id),
+    onSuccess: async (lista) => {
+      cliente.setQueryData(claves.periodos, lista);
+      await cliente.invalidateQueries({ queryKey: ['tableros'] });
+    },
   });
 }

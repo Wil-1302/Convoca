@@ -5,6 +5,10 @@
  */
 import type {
   Bandeja,
+  EditarEventoEntrada,
+  PendientesBandeja,
+  PeriodoAcademico,
+  PeriodoEntrada,
   ClasesAfectadas,
   CrearEvento,
   CrearSolicitud,
@@ -166,6 +170,8 @@ export const eventos = {
   urlCalendario: (id: number) => `/api/eventos/${id}/calendario.ics`,
   ficha: (id: number) => api<FichaEvento>(`/eventos/${id}`),
   crear: (evento: NuevoEvento) => api<FichaEvento>('/eventos', json('POST', evento)),
+  editar: (id: number, cambios: EditarEventoEntrada) =>
+    api<FichaEvento>(`/eventos/${id}`, json('PATCH', cambios)),
   verificar: (id: number) => api<FichaEvento>(`/eventos/${id}/verificar`, json('POST')),
   rechazar: (id: number, motivo: string) =>
     api<FichaEvento>(`/eventos/${id}/rechazar`, json('POST', { motivo })),
@@ -222,6 +228,17 @@ export const usuarios = {
 
 export const bandeja = {
   obtener: () => api<Bandeja>('/bandeja'),
+  /** Solo los totales: el contador de la navegacion. */
+  pendientes: () => api<PendientesBandeja>('/bandeja/pendientes'),
+};
+
+export const periodos = {
+  listar: () => api<PeriodoAcademico[]>('/periodos'),
+  crear: (periodo: PeriodoEntrada) => api<PeriodoAcademico>('/periodos', json('POST', periodo)),
+  editar: (id: number, periodo: PeriodoEntrada) =>
+    api<PeriodoAcademico>(`/periodos/${id}`, json('PUT', periodo)),
+  /** Responde con la lista que queda. */
+  borrar: (id: number) => api<PeriodoAcademico[]>(`/periodos/${id}`, json('DELETE')),
 };
 
 export const avisos = {

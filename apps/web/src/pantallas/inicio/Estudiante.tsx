@@ -17,7 +17,7 @@ import { PiezaRanking } from '../../ui/mando/Ranking';
 import { Vacio } from '../../ui/Vacio';
 import { cx } from '../../ui/cx';
 import { fechaCorta, haceCuanto } from '../../utils/formato';
-import { PiezaCierres, Rejilla } from './comunes';
+import { AvisoSinPeriodo, PiezaCierres, Rejilla } from './comunes';
 
 function Tramite({ t }: { t: TramiteTablero }) {
   return (
@@ -113,9 +113,10 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
+      {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Eventos con permiso · ${datos.semestre.codigo}`}
+          etiqueta={`Eventos con permiso · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.participaciones}
           unidad={datos.participaciones === 1 ? 'evento' : 'eventos'}
           frase={
@@ -164,10 +165,14 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
         <Aparece className="md:col-span-2">
           <Pieza
             id="pieza-semestre"
-            etiqueta={`Eventos del semestre ${datos.semestre.codigo}`}
+            etiqueta={
+              datos.semestre
+                ? `Eventos del semestre ${datos.semestre.codigo}`
+                : 'Eventos del semestre'
+            }
             enlace={{ a: '/cartelera', texto: 'Ir a la cartelera' }}
           >
-            {datos.eventos.length === 0 ? (
+            {!datos.semestre || datos.eventos.length === 0 ? (
               <Vacio
                 ilustracion="calendario"
                 titulo="Este semestre aún no tiene eventos"

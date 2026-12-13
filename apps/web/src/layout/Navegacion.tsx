@@ -7,6 +7,25 @@ import { EASE_SALIDA } from '../ui/movimiento';
 import { iniciales, nombre } from '../utils/formato';
 import type { ItemNavegacion } from './navegacion';
 
+/**
+ * Cuantas cosas esperan en un destino (la bandeja). Neutro y quieto: no brilla ni late, y
+ * su texto dice que es ("4 por firmar").
+ */
+export function ContadorNav({ cuenta, className }: { cuenta: number; className?: string }) {
+  if (cuenta <= 0) return null;
+  return (
+    <span
+      className={cx(
+        'inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-texto px-1.5 font-cifra text-[11px] leading-none font-semibold text-fondo tabular-nums',
+        className,
+      )}
+    >
+      {cuenta > 99 ? '99+' : cuenta}
+      <span className="sr-only"> por firmar</span>
+    </span>
+  );
+}
+
 /** El indicador del destino activo se desliza de un destino a otro (layout: solo transform). */
 const deslizar = { type: 'tween', duration: 0.24, ease: EASE_SALIDA } as const;
 
@@ -23,7 +42,7 @@ export function NavLateral({
 }) {
   return (
     <nav aria-label="Principal" className="flex flex-col gap-1">
-      {items.map(({ a, texto, icono: Icono }) => (
+      {items.map(({ a, texto, icono: Icono, cuenta }) => (
         <NavLink
           key={a}
           to={a}
@@ -48,7 +67,8 @@ export function NavLateral({
                 </motion.span>
               )}
               <Icono aria-hidden className="relative size-5" strokeWidth={isActive ? 2.3 : 2} />
-              <span className="relative">{texto}</span>
+              <span className="relative flex-1">{texto}</span>
+              {cuenta !== undefined && <ContadorNav cuenta={cuenta} className="relative" />}
             </>
           )}
         </NavLink>
@@ -79,7 +99,7 @@ export function NavInferior({
       )}
     >
       <ul className="mx-auto flex max-w-md">
-        {items.map(({ a, texto, icono: Icono }) => (
+        {items.map(({ a, texto, icono: Icono, cuenta }) => (
           <li key={a} className="flex-1">
             <NavLink
               to={a}
@@ -103,11 +123,14 @@ export function NavInferior({
                   )}
                   <span
                     className={cx(
-                      'flex h-7 w-12 items-center justify-center rounded-full',
+                      'relative flex h-7 w-12 items-center justify-center rounded-full',
                       isActive && 'bg-acento/15 text-acento',
                     )}
                   >
                     <Icono aria-hidden className="size-5" strokeWidth={isActive ? 2.4 : 2} />
+                    {cuenta !== undefined && (
+                      <ContadorNav cuenta={cuenta} className="absolute -top-1.5 -right-0.5" />
+                    )}
                   </span>
                   {texto}
                 </>

@@ -8,15 +8,16 @@ import { Pieza } from '../../ui/mando/Pieza';
 import { PiezaRanking } from '../../ui/mando/Ranking';
 import { Vacio } from '../../ui/Vacio';
 import { mesCorto } from '../../utils/formato';
-import { PiezaCierres, Rejilla } from './comunes';
+import { AvisoSinPeriodo, PiezaCierres, Rejilla } from './comunes';
 
 /** Para quien no firma ni pide (p. ej. promotoria): la temporada de la escuela. */
 export function TableroComunidad({ datos }: { datos: Datos }) {
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
+      {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Temporada · ${datos.semestre.codigo}`}
+          etiqueta={`Temporada · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.eventosSemestre}
           unidad={datos.eventosSemestre === 1 ? 'evento verificado' : 'eventos verificados'}
           frase="Convocatorias de este semestre que ya están en la cartelera."

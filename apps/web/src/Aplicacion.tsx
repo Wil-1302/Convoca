@@ -14,6 +14,7 @@ import { Tramite } from './pantallas/Tramite';
 import { TramiteNuevo } from './pantallas/TramiteNuevo';
 import { Tramites } from './pantallas/Tramites';
 import { Padron } from './pantallas/Padron';
+import { Periodos } from './pantallas/Periodos';
 import { Recuperar } from './pantallas/Recuperar';
 import { Registro } from './pantallas/Registro';
 import { Usuarios } from './pantallas/Usuarios';
@@ -43,6 +44,7 @@ export function Aplicacion() {
         <Route path="/bandeja/:id" element={<BandejaDetalle />} />
         <Route path="/admin/padron" element={<Padron />} />
         <Route path="/admin/usuarios" element={<Usuarios />} />
+        <Route path="/admin/periodos" element={<Periodos />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
     </Routes>

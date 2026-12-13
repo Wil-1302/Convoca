@@ -10,7 +10,7 @@ import { Pieza } from '../../ui/mando/Pieza';
 import { PiezaRanking } from '../../ui/mando/Ranking';
 import { Vacio } from '../../ui/Vacio';
 import { enSoles, mesCorto, plural, porcentaje } from '../../utils/formato';
-import { Rejilla } from './comunes';
+import { AvisoSinPeriodo, Rejilla } from './comunes';
 
 /** Quien espera en cada atasco: el estudiante cuando la solicitud esta observada. */
 const quien = (rol: keyof typeof NOMBRES_ROL): string =>
@@ -26,9 +26,10 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
+      {!datos.semestre && <AvisoSinPeriodo puedeCargar />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Participación · ${datos.semestre.codigo}`}
+          etiqueta={`Participación · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.participantes}
           unidad={`de ${datos.estudiantes} estudiantes`}
           frase={
@@ -141,8 +142,8 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
             etiqueta="Apoyo económico aprobado"
             frase={
               presupuesto === null
-                ? 'Aún no se carga el presupuesto de este semestre.'
-                : `${porcentaje(aprobado, presupuesto)} del presupuesto de ${enSoles(presupuesto)}.`
+                ? 'Lo que aprobó la última firma de cada apoyo. Aún no se carga el presupuesto de este semestre.'
+                : `Lo que aprobó la última firma de cada apoyo: ${porcentaje(aprobado, presupuesto)} del presupuesto de ${enSoles(presupuesto)}.`
             }
           >
             <div className="flex h-full flex-wrap items-center gap-5">

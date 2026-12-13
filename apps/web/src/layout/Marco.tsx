@@ -8,7 +8,8 @@ import { Campana } from './Campana';
 import { Fondo } from './Fondo';
 import { Marca } from './Marca';
 import { BotonSalir, NavInferior, NavLateral, Persona } from './Navegacion';
-import { NAVEGACION } from './navegacion';
+import { NAVEGACION, ROLES_FIRMANTES } from './navegacion';
+import { usePendientes } from '../api/consultas';
 import { Pie } from './Pie';
 
 /**
@@ -22,7 +23,11 @@ import { Pie } from './Pie';
  */
 export function Marco() {
   const { usuario, cerrar, tieneRol } = useSesion();
-  const items = NAVEGACION.filter((i) => !i.roles || tieneRol(...i.roles));
+  const firma = tieneRol(...ROLES_FIRMANTES);
+  const pendientes = usePendientes(firma);
+  const items = NAVEGACION.filter((i) => !i.roles || tieneRol(...i.roles)).map((i) =>
+    i.a === '/bandeja' && pendientes.data ? { ...i, cuenta: pendientes.data.solicitudes } : i,
+  );
   const { pathname } = useLocation();
   const salir = () => void cerrar();
 
@@ -78,7 +83,10 @@ export function Marco() {
         <Pie className="mx-auto w-full max-w-6xl px-3 pb-28 sm:px-6 md:px-8 md:pb-8" />
       </div>
 
-      <NavInferior items={items} className="fixed inset-x-0 bottom-0 z-30 md:hidden" />
+      <NavInferior
+        items={items.filter((i) => !i.soloLateral)}
+        className="fixed inset-x-0 bottom-0 z-30 md:hidden"
+      />
     </div>
   );
 }

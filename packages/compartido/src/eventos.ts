@@ -215,6 +215,8 @@ export const listarEventosQuerySchema = z
 
 export type CrearEvento = z.infer<typeof crearEventoSchema>;
 export type EditarEvento = z.infer<typeof editarEventoSchema>;
+/** Lo que manda la web para editar (fechas como texto ISO). */
+export type EditarEventoEntrada = z.input<typeof editarEventoSchema>;
 export type RechazarEvento = z.infer<typeof rechazarEventoSchema>;
 export type ListarEventosQuery = z.infer<typeof listarEventosQuerySchema>;
 export type OrdenEventos = (typeof ORDENES_EVENTOS)[number];

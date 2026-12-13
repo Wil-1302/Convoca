@@ -1,5 +1,5 @@
 import type { CierreProximo } from '@convoca/compartido';
-import { Timer } from 'lucide-react';
+import { CalendarX2, Timer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MODALIDADES, TIPOS_EVENTO } from '../../ui/catalogos';
@@ -10,6 +10,30 @@ import { MensajeError } from '../../ui/MensajeError';
 import { Vacio } from '../../ui/Vacio';
 import { cx } from '../../ui/cx';
 import { BotonEnlace } from '../../ui/Boton';
+
+/**
+ * Hoy no cae en ningun periodo academico cargado: las cifras del periodo van en cero y se
+ * dice por que. A quien puede cargarlos (admin y direccion), el enlace para hacerlo.
+ */
+export function AvisoSinPeriodo({ puedeCargar }: { puedeCargar: boolean }) {
+  return (
+    <section
+      aria-labelledby="titulo-sin-periodo"
+      className="flex flex-col gap-3 rounded-tarjeta border border-observado/45 bg-observado/8 p-4 sm:flex-row sm:items-center"
+    >
+      <CalendarX2 aria-hidden className="size-6 shrink-0 text-observado" />
+      <div className="min-w-0 flex-1">
+        <h2 id="titulo-sin-periodo" className="text-[17px]">
+          No hay un periodo académico cargado para hoy
+        </h2>
+        <p className="mt-1 text-[14px] text-texto-2">
+          Las cifras del semestre quedan en cero hasta que dirección cargue sus fechas.
+        </p>
+      </div>
+      {puedeCargar && <BotonEnlace to="/admin/periodos">Cargar periodos</BotonEnlace>}
+    </section>
+  );
+}
 
 /** Rejilla del tablero: una columna en movil, dos desde md. */
 export function Rejilla({ children }: { children: ReactNode }) {
