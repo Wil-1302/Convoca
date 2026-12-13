@@ -1,12 +1,13 @@
-import type { DetalleSolicitud, RolParticipante } from '@convoca/compartido';
+import type { DetalleSolicitud, EstudianteBuscado, RolParticipante } from '@convoca/compartido';
 import { Search, UserMinus, UserPlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBuscarEstudiantes, useParticipantes } from '../api/consultas';
 import { Boton } from '../ui/Boton';
 import { EntradaTexto } from '../ui/Campos';
 import { Bloque } from '../ui/Esqueleto';
+import { FilaPersona } from '../ui/FilaPersona';
 import { ErrorEnLinea } from '../ui/MensajeError';
-import { iniciales, nombre } from '../utils/formato';
+import { nombre, plural } from '../utils/formato';
 
 const ROLES: Record<RolParticipante, string> = {
   LIDER: 'Quien la pide',
@@ -14,7 +15,15 @@ const ROLES: Record<RolParticipante, string> = {
   DOCENTE_ACOMPANANTE: 'Docente acompañante',
 };
 
-/** Quienes van en la solicitud. El solicitante, si es editable, agrega y quita companeros. */
+/** La clave de una persona buscada: su cuenta o su fila del padron. */
+const claveDe = (e: EstudianteBuscado) =>
+  e.usuarioId !== null ? `u${e.usuarioId}` : `p${e.padronId ?? 0}`;
+
+/**
+ * Quienes van en la solicitud. Si es editable, el solicitante busca en el padron (tengan
+ * cuenta o no) y agrega; a quien no tiene cuenta le llega un correo para crearla y, cuando la
+ * crea, ya ve la solicitud en sus tramites.
+ */
 export function Participantes({
   detalle,
   editable,
@@ -22,6 +31,7 @@ export function Participantes({
   detalle: DetalleSolicitud;
   editable: boolean;
 }) {
+  const entrada = useRef<HTMLInputElement>(null);
   const [busqueda, setBusqueda] = useState('');
   // Busca cuando dejas de escribir, no por tecla: la API limita las busquedas por minuto.
   const [buscado, setBuscado] = useState('');
@@ -35,37 +45,49 @@ export function Participantes({
   }, [busqueda]);
   const resultados = useBuscarEstudiantes(editable ? buscado : '');
   const cambio = useParticipantes(detalle.id);
-  const ya = new Set(detalle.participantes.map((p) => p.usuario.id));
+  const cuentas = new Set(detalle.participantes.map((p) => p.usuarioId));
+  const filasPadron = new Set(detalle.participantes.map((p) => p.padronId));
+  const yaEsta = (e: EstudianteBuscado) =>
+    (e.usuarioId !== null && cuentas.has(e.usuarioId)) ||
+    (e.padronId !== null && filasPadron.has(e.padronId));
+  const sinCuenta = detalle.participantes.filter((p) => p.usuarioId === null).length;
 
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col divide-y divide-borde rounded-control border border-borde bg-superficie">
+      <p className="text-[14px] text-texto-2">
+        {plural(detalle.participantes.length, 'persona', 'personas')}
+        {sinCuenta > 0 && ` · ${sinCuenta} sin cuenta todavía`}
+      </p>
+      <ul
+        aria-label="Quiénes van"
+        className="flex flex-col divide-y divide-borde rounded-control border border-borde bg-superficie"
+      >
         {detalle.participantes.map((p) => (
-          <li key={p.usuario.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
-            <span
-              aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-texto/8 text-[12px] font-semibold"
-            >
-              {iniciales(p.usuario)}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{nombre(p.usuario)}</span>
-              <span className="block text-[13px] text-texto-2 tabular-nums">
-                {ROLES[p.rol]}
-                {p.usuario.codigoAlumno && ` · ${p.usuario.codigoAlumno}`}
-              </span>
-            </span>
-            {editable && p.rol !== 'LIDER' && (
-              <Boton
-                variante="fantasma"
-                icono={UserMinus}
-                aria-label={`Quitar a ${nombre(p.usuario)}`}
-                disabled={cambio.isPending}
-                onClick={() => {
-                  cambio.mutate({ usuarioId: p.usuario.id, quitar: true });
-                }}
-              />
-            )}
+          <li key={p.id}>
+            <FilaPersona
+              persona={p}
+              sinCuenta={p.usuarioId === null}
+              detalle={
+                <>
+                  {ROLES[p.rol]}
+                  {p.codigoAlumno && ` · ${p.codigoAlumno}`}
+                </>
+              }
+              accion={
+                editable &&
+                p.rol !== 'LIDER' && (
+                  <Boton
+                    variante="fantasma"
+                    icono={UserMinus}
+                    aria-label={`Quitar a ${nombre(p)}`}
+                    disabled={cambio.isPending}
+                    onClick={() => {
+                      cambio.mutate({ quitar: p.id });
+                    }}
+                  />
+                )
+              }
+            />
           </li>
         ))}
       </ul>
@@ -75,15 +97,20 @@ export function Participantes({
           <label htmlFor="buscar-companero" className="text-[14px] font-medium">
             Agregar a un compañero
           </label>
+          <p id="buscar-companero-ayuda" className="text-[13px] text-texto-2">
+            Búscalo en el padrón de la escuela por nombre o código, aunque todavía no tenga cuenta.
+          </p>
           <div className="relative">
             <Search
               aria-hidden
               className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-texto-2"
             />
             <EntradaTexto
+              ref={entrada}
               id="buscar-companero"
               type="search"
               value={busqueda}
+              aria-describedby="buscar-companero-ayuda"
               onChange={(e) => {
                 setBusqueda(e.target.value);
               }}
@@ -94,44 +121,64 @@ export function Participantes({
           </div>
           {busqueda.trim().length >= 2 &&
             (resultados.isPending || buscado !== busqueda ? (
-              <Bloque className="h-11 w-full" />
+              <Bloque className="h-14 w-full" />
             ) : resultados.isError ? (
               <ErrorEnLinea error={resultados.error} />
             ) : resultados.data.length === 0 ? (
               <p className="text-[14px] text-texto-2">
-                No encontramos a nadie con ese nombre o código.
+                No encontramos a nadie con ese nombre o código en el padrón.
               </p>
             ) : (
-              <ul className="flex flex-col gap-1">
-                {resultados.data
-                  .filter((p) => !ya.has(p.id))
-                  .map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        disabled={cambio.isPending}
-                        onClick={() => {
-                          cambio.mutate(
-                            { usuarioId: p.id },
-                            {
-                              onSuccess: () => {
-                                setBusqueda('');
-                              },
-                            },
-                          );
-                        }}
-                        className="flex min-h-11 w-full items-center gap-3 rounded-control border border-borde bg-superficie px-3 text-left hover:border-borde-fuerte"
-                      >
-                        <UserPlus aria-hidden className="size-4 text-apoyo" />
-                        <span className="flex-1">{nombre(p)}</span>
-                        {p.codigoAlumno && (
-                          <span className="text-[13px] text-texto-2 tabular-nums">
-                            {p.codigoAlumno}
-                          </span>
-                        )}
-                      </button>
+              <ul
+                aria-label="Resultados"
+                className="flex flex-col divide-y divide-borde rounded-control border border-borde bg-elevada"
+              >
+                {resultados.data.map((e) => {
+                  const agregado = yaEsta(e);
+                  return (
+                    <li key={claveDe(e)}>
+                      <FilaPersona
+                        persona={e}
+                        sinCuenta={e.usuarioId === null}
+                        detalle={
+                          [e.codigoAlumno, e.anioIngreso && `Ingresó en ${e.anioIngreso}`]
+                            .filter(Boolean)
+                            .join(' · ') || undefined
+                        }
+                        accion={
+                          agregado ? (
+                            <span className="text-[13px] text-texto-2">Ya va</span>
+                          ) : (
+                            <Boton
+                              icono={UserPlus}
+                              disabled={cambio.isPending}
+                              aria-label={`Agregar a ${nombre(e)}`}
+                              onClick={() => {
+                                cambio.mutate(
+                                  {
+                                    agregar:
+                                      e.padronId !== null
+                                        ? { padronId: e.padronId }
+                                        : { usuarioId: e.usuarioId ?? 0 },
+                                  },
+                                  {
+                                    onSuccess: () => {
+                                      setBusqueda('');
+                                      entrada.current?.focus();
+                                    },
+                                  },
+                                );
+                              }}
+                            >
+                              {/* En el movil, solo el icono: el nombre necesita el ancho. */}
+                              <span className="hidden sm:inline">Agregar</span>
+                            </Boton>
+                          )
+                        }
+                      />
                     </li>
-                  ))}
+                  );
+                })}
               </ul>
             ))}
           <ErrorEnLinea error={cambio.error} />

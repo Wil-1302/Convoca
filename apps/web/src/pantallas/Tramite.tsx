@@ -1,12 +1,17 @@
-import { ArrowLeft, MessageSquareWarning } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { NOMBRES_ROL, type DetalleSolicitud } from '@convoca/compartido';
+import { ArrowLeft, X } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorApi } from '../api/cliente';
 import { useSolicitud } from '../api/consultas';
 import { useSesion } from '../session/useSesion';
 import { ClasesAfectadas } from '../tramites/ClasesAfectadas';
 import { FormularioDinamico } from '../tramites/FormularioDinamico';
+import { NOMBRE_PASO, pasoParaCorregir, pasosDelFormulario } from '../tramites/pasos';
 import { Participantes } from '../tramites/Participantes';
 import { Respuestas } from '../tramites/Respuestas';
+import { AvisoObservacion } from '../ui/AvisoObservacion';
+import { Boton } from '../ui/Boton';
 import { Encabezado } from '../ui/Encabezado';
 import { Cargando, EsqueletoDetalle } from '../ui/Esqueleto';
 import { EstadoChip } from '../ui/EstadoChip';
@@ -17,15 +22,72 @@ import { SelloConstancia } from '../ui/SelloConstancia';
 import { fechaHora, nombre } from '../utils/formato';
 import { NoEncontrada } from './NoEncontrada';
 
+const CLAVE_SELLO = (id: number) => `convoca:sello-visto:${id}`;
+
 /**
- * Una solicitud vista por quien la pide o participa: si es su BORRADOR u OBSERVADA, el
- * formulario para completarla o corregirla; si no, sus respuestas. Siempre la linea con
- * cada firma y las clases que se pierden.
+ * El sello cae la primera vez que se entra a una solicitud aprobada, no cada vez que se abre:
+ * se recuerda en este navegador. Sin almacenamiento (modo privado estricto), cae siempre.
+ */
+function usePrimeraVez(id: number): boolean {
+  const [primera] = useState(() => {
+    try {
+      if (window.localStorage.getItem(CLAVE_SELLO(id))) return false;
+      window.localStorage.setItem(CLAVE_SELLO(id), new Date().toISOString());
+      return true;
+    } catch {
+      return true;
+    }
+  });
+  return primera;
+}
+
+function Aprobada({ detalle }: { detalle: DetalleSolicitud }) {
+  const primeraVez = usePrimeraVez(detalle.id);
+  const ultima = detalle.firmas.at(-1);
+  return (
+    <section
+      aria-labelledby="titulo-aprobada"
+      className="flex flex-col items-center gap-4 rounded-tarjeta border border-aprobado/35 bg-aprobado/6 p-5 text-center sm:flex-row sm:text-left"
+    >
+      <SelloConstancia
+        codigo={detalle.codigo}
+        fecha={ultima?.firmadaEn ?? null}
+        animado={primeraVez}
+        className="size-40 shrink-0 sm:size-44"
+      />
+      <div className="flex min-w-0 flex-col gap-2">
+        <h2 id="titulo-aprobada" className="text-[22px]">
+          Tu solicitud está aprobada
+        </h2>
+        <p className="text-texto-2">
+          Firmaron todos los pasos
+          {ultima ? `, el último el ${fechaHora(ultima.firmadaEn)}` : ''}. Muestra este código si te
+          lo piden:
+        </p>
+        <p
+          className="w-fit rounded-control border border-aprobado/40 bg-elevada px-3 py-2 font-cifra text-[20px] font-medium tracking-[0.04em] text-texto sm:text-[24px]"
+          aria-label={`Código de la solicitud: ${detalle.codigo}`}
+        >
+          {detalle.codigo}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Una solicitud vista por quien la pide o participa.
+ * - BORRADOR propio: el formulario por pasos.
+ * - OBSERVADA propia: la observacion arriba, con «Corregir», que abre el formulario en el paso
+ *   que corresponde (?corregir=<paso>).
+ * - APROBADA: el sello (cae la primera vez) y el codigo bien visible.
+ * Siempre, la linea con cada firma y las clases que se pierden, como agenda por dia.
  */
 export function Tramite() {
   const id = Number(useParams().id);
   const consulta = useSolicitud(id);
   const { usuario } = useSesion();
+  const [parametros, setParametros] = useSearchParams();
 
   if (consulta.isPending) {
     return (
@@ -48,12 +110,26 @@ export function Tramite() {
 
   const detalle = consulta.data;
   const esMia = detalle.solicitante.id === usuario?.id;
-  const editable = esMia && (detalle.estado === 'BORRADOR' || detalle.estado === 'OBSERVADA');
   const observacion =
     detalle.estado === 'OBSERVADA'
       ? detalle.firmas.filter((f) => f.decision === 'OBSERVADA').at(-1)
       : undefined;
-  const ultimaFirma = detalle.firmas.at(-1);
+  const pasoCorregir = pasoParaCorregir(observacion?.comentario ?? null, detalle.tipo);
+  const pedido = pasosDelFormulario(detalle.tipo).find((p) => p === parametros.get('corregir'));
+  const corrigiendo = esMia && detalle.estado === 'OBSERVADA' && pedido !== undefined;
+  const llenando = esMia && detalle.estado === 'BORRADOR';
+  const conFormulario = llenando || corrigiendo;
+  const rolObservo = observacion
+    ? detalle.tipo.pasos.find((p) => p.orden === observacion.paso)
+    : undefined;
+
+  const corregir = () => {
+    setParametros({ corregir: pasoCorregir });
+    window.scrollTo({ top: 0 });
+  };
+  const dejarDeCorregir = () => {
+    setParametros({});
+  };
 
   return (
     <>
@@ -65,7 +141,7 @@ export function Tramite() {
         Mis trámites
       </Link>
       <Encabezado
-        antetitulo={<span className="tabular-nums">{detalle.codigo}</span>}
+        antetitulo={<span className="font-cifra tracking-[0.04em]">{detalle.codigo}</span>}
         titulo={detalle.tipo.nombre}
         bajada={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -82,76 +158,70 @@ export function Tramite() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
-        <div className="flex flex-col gap-4">
-          {observacion && (
-            <div
-              role="status"
-              className="flex gap-3 rounded-tarjeta border border-observado/40 bg-observado/8 p-4"
-            >
-              <MessageSquareWarning aria-hidden className="mt-0.5 size-5 shrink-0 text-observado" />
-              <div>
-                <p className="font-medium">
-                  {observacion.aprobador ? nombre(observacion.aprobador) : 'Quien la revisó'} pidió
-                  correcciones
-                </p>
-                {observacion.comentario && <p className="mt-1">«{observacion.comentario}»</p>}
-                <p className="mt-1 text-[14px] text-texto-2">
-                  Corrige lo que te piden y reenvíala: vuelve al mismo paso.
-                </p>
-              </div>
-            </div>
-          )}
+      <div className="flex flex-col gap-4">
+        {observacion && (
+          <AvisoObservacion
+            quien={observacion.aprobador ? nombre(observacion.aprobador) : 'Quien la revisó'}
+            rol={rolObservo ? NOMBRES_ROL[rolObservo.rolAprobador] : 'revisión'}
+            comentario={observacion.comentario}
+            cuando={observacion.firmadaEn}
+            paso={NOMBRE_PASO[pasoCorregir]}
+            {...(esMia && !corrigiendo ? { onCorregir: corregir } : {})}
+          />
+        )}
 
-          {detalle.estado === 'APROBADA' && (
-            <div className="flex flex-col items-center gap-3 rounded-tarjeta border border-aprobado/30 bg-aprobado/5 p-4 sm:flex-row">
-              <SelloConstancia codigo={detalle.codigo} fecha={ultimaFirma?.firmadaEn ?? null} />
-              <div>
-                <p className="font-titulo text-[20px] font-semibold">Tu solicitud está aprobada</p>
-                <p className="text-texto-2">
-                  Firmaron todos los pasos
-                  {ultimaFirma ? `, el último el ${fechaHora(ultimaFirma.firmadaEn)}` : ''}.
-                </p>
-              </div>
-            </div>
-          )}
+        {detalle.estado === 'APROBADA' && <Aprobada detalle={detalle} />}
 
-          <Panel
-            titulo={
-              editable
-                ? observacion
-                  ? 'Corrige tu solicitud'
-                  : 'Completa tu solicitud'
-                : 'Lo que pediste'
-            }
-          >
-            {editable ? (
-              <FormularioDinamico key={detalle.id} detalle={detalle} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-4">
+            {conFormulario ? (
+              <Panel
+                titulo={corrigiendo ? 'Corrige tu solicitud' : 'Completa tu solicitud'}
+                accion={
+                  corrigiendo && (
+                    <Boton variante="fantasma" icono={X} onClick={dejarDeCorregir}>
+                      Cancelar
+                    </Boton>
+                  )
+                }
+              >
+                <FormularioDinamico
+                  key={`${detalle.id}-${pedido ?? ''}`}
+                  detalle={detalle}
+                  pasoInicial={corrigiendo ? pedido : undefined}
+                  onListo={dejarDeCorregir}
+                />
+              </Panel>
             ) : (
-              <Respuestas detalle={detalle} />
+              <>
+                <Panel titulo="Lo que pediste">
+                  <Respuestas detalle={detalle} />
+                </Panel>
+                {detalle.tipo.esGrupal && (
+                  <Panel titulo="Quiénes van">
+                    <Participantes detalle={detalle} editable={false} />
+                  </Panel>
+                )}
+              </>
             )}
-          </Panel>
+          </div>
 
-          {!editable && detalle.tipo.esGrupal && (
-            <Panel titulo="Quiénes van">
-              <Participantes detalle={detalle} editable={false} />
+          <div className="flex min-w-0 flex-col gap-4">
+            <Panel titulo="Cómo va">
+              <LineaTramite
+                pasos={detalle.tipo.pasos}
+                firmas={detalle.firmas}
+                estado={detalle.estado}
+                pasoActual={detalle.pasoActual}
+                enviadaEn={detalle.enviadaEn}
+              />
             </Panel>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <Panel titulo="Cómo va">
-            <LineaTramite
-              pasos={detalle.tipo.pasos}
-              firmas={detalle.firmas}
-              estado={detalle.estado}
-              pasoActual={detalle.pasoActual}
-              enviadaEn={detalle.enviadaEn}
-            />
-          </Panel>
-          <Panel titulo="Clases que se pierden">
-            <ClasesAfectadas solicitudId={detalle.id} />
-          </Panel>
+            {!llenando && (
+              <Panel titulo="Clases que se pierden">
+                <ClasesAfectadas solicitudId={detalle.id} />
+              </Panel>
+            )}
+          </div>
         </div>
       </div>
     </>

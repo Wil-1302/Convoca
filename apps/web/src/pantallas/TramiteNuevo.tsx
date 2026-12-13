@@ -1,5 +1,5 @@
-import type { TipoTramitePublico } from '@convoca/compartido';
-import { ArrowLeft, ChevronRight, Users } from 'lucide-react';
+import type { TipoTramiteCatalogo } from '@convoca/compartido';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,11 +9,19 @@ import { Encabezado } from '../ui/Encabezado';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
 import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { Cascada, ElementoCascada } from '../ui/Cascada';
+import { TarjetaTipoTramite } from '../ui/TarjetaTipoTramite';
+import { BuscarEvento } from '../tramites/BuscarEvento';
+import { Boton } from '../ui/Boton';
+import { Campo } from '../ui/Campos';
+import { Panel } from '../ui/Panel';
+import type { OpcionBuscable } from '../ui/SelectorBuscable';
 
 /**
- * Nuevo tramite: eliges el tipo y se crea el borrador, que se abre en /tramites/:id para
- * llenarlo. Desde "Hacer un trámite" en un evento llega con ?tipo=...&evento=...: si ya hay un borrador de
- * ese tipo para ese evento, se retoma en vez de crear otro.
+ * Nuevo tramite (/tramites/nuevo): eliges el tipo en una tarjeta (para que sirve, que
+ * documentos pide, quien firma y cuanto suele tardar) y se crea el borrador, que se abre en
+ * /tramites/:id para llenarlo por pasos. Desde "Hacer un trámite" en un evento llega con ?tipo=...&evento=...: si ya hay un borrador de
+ * ese tipo para ese evento, se retoma en vez de crear otro. Si el tipo elegido aqui requiere
+ * un evento (la API lo exige ya en el borrador), antes de crearlo se busca el evento.
  */
 export function TramiteNuevo() {
   const [parametros] = useSearchParams();
@@ -25,8 +33,21 @@ export function TramiteNuevo() {
   const [error, setError] = useState<unknown>(null);
   const [creando, setCreando] = useState<string | null>(null);
   const yaPedido = useRef(false);
+  /** Tipo elegido que espera su evento antes de crear el borrador. */
+  const [paraEvento, setParaEvento] = useState<TipoTramiteCatalogo | null>(null);
+  const [evento, setEvento] = useState<OpcionBuscable | null>(null);
 
-  async function empezar(tipo: string) {
+  function elegir(tipo: TipoTramiteCatalogo) {
+    if (tipo.requiereEvento && eventoId === null) {
+      setError(null);
+      setParaEvento(tipo);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    void empezar(tipo.codigo);
+  }
+
+  async function empezar(tipo: string, evento = eventoId) {
     setError(null);
     setCreando(tipo);
     try {
@@ -36,10 +57,11 @@ export function TramiteNuevo() {
           s.estado === 'BORRADOR' &&
           s.miRol === 'SOLICITANTE' &&
           s.tipo.codigo === tipo &&
-          (s.evento?.id ?? null) === eventoId,
+          (s.evento?.id ?? null) === evento,
       );
       const id =
-        existente?.id ?? (await solicitudes.crear({ tipo, ...(eventoId ? { eventoId } : {}) })).id;
+        existente?.id ??
+        (await solicitudes.crear({ tipo, ...(evento ? { eventoId: evento } : {}) })).id;
       await cliente.invalidateQueries({ queryKey: claves.misSolicitudes });
       void navegar(`/tramites/${id}`, { replace: true });
     } catch (e) {
@@ -76,9 +98,59 @@ export function TramiteNuevo() {
         <ArrowLeft aria-hidden className="size-4" />
         Mis trámites
       </Link>
-      <Encabezado titulo="Nuevo trámite" bajada="¿Qué necesitas pedir?" />
+      <Encabezado
+        titulo="Nuevo trámite"
+        bajada="¿Qué necesitas pedir? Cada uno dice qué documentos pide, quién firma y cuánto suele tardar."
+      />
       <ErrorEnLinea error={error} />
-      {tipos.isPending ? (
+      {paraEvento ? (
+        <Panel
+          titulo={paraEvento.nombre}
+          accion={
+            <Boton
+              variante="fantasma"
+              icono={ArrowLeft}
+              onClick={() => {
+                setParaEvento(null);
+                setEvento(null);
+              }}
+            >
+              Otro trámite
+            </Boton>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <Campo
+              etiqueta="¿Para qué evento?"
+              obligatorio
+              ayuda="Busca entre todos los eventos que siguen en pie. Si el tuyo no está, publícalo primero en la cartelera."
+            >
+              {({ id, describedBy, invalido }) => (
+                <BuscarEvento
+                  id={id}
+                  tiposEvento={paraEvento.tiposEvento}
+                  valor={evento}
+                  invalido={invalido}
+                  describedBy={describedBy}
+                  onElegir={setEvento}
+                />
+              )}
+            </Campo>
+            <div className="flex justify-end">
+              <Boton
+                variante="principal"
+                iconoFinal={ArrowRight}
+                disabled={evento === null || creando !== null}
+                onClick={() => {
+                  if (evento) void empezar(paraEvento.codigo, evento.id);
+                }}
+              >
+                {creando ? 'Preparando…' : 'Empezar'}
+              </Boton>
+            </div>
+          </div>
+        </Panel>
+      ) : tipos.isPending ? (
         <Cargando etiqueta="Cargando los trámites">
           <div className="flex flex-col gap-3">
             {[0, 1, 2, 3].map((i) => (
@@ -94,29 +166,15 @@ export function TramiteNuevo() {
         />
       ) : (
         <Cascada className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {tipos.data.map((tipo: TipoTramitePublico) => (
+          {tipos.data.map((tipo) => (
             <ElementoCascada key={tipo.codigo}>
-              <button
-                type="button"
-                disabled={creando !== null}
-                onClick={() => void empezar(tipo.codigo)}
-                className="group flex h-full w-full items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-4 text-left transition-[border-color] duration-150 hover:border-borde-fuerte disabled:opacity-60"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="font-titulo text-[17px] font-semibold">{tipo.nombre}</span>
-                  <span className="text-[14px] text-texto-2">{tipo.descripcion}</span>
-                  {tipo.esGrupal && (
-                    <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-texto-2">
-                      <Users aria-hidden className="size-4" />
-                      Puede ser en grupo
-                    </span>
-                  )}
-                </span>
-                <ChevronRight
-                  aria-hidden
-                  className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
-                />
-              </button>
+              <TarjetaTipoTramite
+                tipo={tipo}
+                ocupado={creando !== null}
+                onElegir={() => {
+                  elegir(tipo);
+                }}
+              />
             </ElementoCascada>
           ))}
         </Cascada>

@@ -1,15 +1,13 @@
 import { NOMBRES_ROL, type SolicitudResumen } from '@convoca/compartido';
-import { ChevronRight, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { useMisSolicitudes } from '../api/consultas';
 import { BotonEnlace } from '../ui/Boton';
 import { Cascada, ElementoCascada } from '../ui/Cascada';
 import { Encabezado } from '../ui/Encabezado';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
-import { EstadoChip } from '../ui/EstadoChip';
+import { FilaTramite } from '../ui/FilaTramite';
 import { MensajeError } from '../ui/MensajeError';
 import { Vacio } from '../ui/Vacio';
-import { haceCuanto } from '../utils/formato';
 
 /** En que va: la frase que el estudiante necesita leer de un vistazo. */
 function enQueVa(s: SolicitudResumen): string {
@@ -18,9 +16,13 @@ function enQueVa(s: SolicitudResumen): string {
       return s.miRol === 'SOLICITANTE' ? 'Todavía no la envías' : 'Tu compañero aún no la envía';
     case 'ENVIADA':
     case 'EN_REVISION':
-      return s.pasoRol ? `La revisa ${NOMBRES_ROL[s.pasoRol]}` : 'En revisión';
+      return s.pasoRol
+        ? `La revisa ${NOMBRES_ROL[s.pasoRol]} · paso ${s.pasoActual ?? '?'} de ${s.pasos.length}`
+        : 'En revisión';
     case 'OBSERVADA':
-      return 'Tiene observaciones: corrígela y reenvíala';
+      return s.miRol === 'SOLICITANTE'
+        ? 'Tiene observaciones: corrígela y reenvíala'
+        : 'Tiene observaciones: tu compañero la está corrigiendo';
     case 'APROBADA':
       return 'Aprobada por toda la cadena';
     case 'RECHAZADA':
@@ -32,6 +34,41 @@ function enQueVa(s: SolicitudResumen): string {
   }
 }
 
+const TERMINADOS: readonly SolicitudResumen['estado'][] = ['APROBADA', 'RECHAZADA', 'CERRADA'];
+
+/** Un grupo de la lista, con su titulo y cuantos tiene. */
+function Grupo({
+  titulo,
+  solicitudes,
+  resaltadas = false,
+}: {
+  titulo: string;
+  solicitudes: SolicitudResumen[];
+  resaltadas?: boolean;
+}) {
+  if (solicitudes.length === 0) return null;
+  return (
+    <section aria-label={titulo} className="flex flex-col gap-3">
+      <h2 className="flex items-baseline gap-2 font-cifra text-[12px] tracking-[0.08em] text-texto-2 uppercase">
+        {titulo}
+        <span className="text-texto-3">{solicitudes.length}</span>
+      </h2>
+      <Cascada className="flex flex-col gap-3">
+        {solicitudes.map((s) => (
+          <ElementoCascada key={s.id}>
+            <FilaTramite solicitud={s} enQueVa={enQueVa(s)} resaltada={resaltadas} />
+          </ElementoCascada>
+        ))}
+      </Cascada>
+    </section>
+  );
+}
+
+/**
+ * Mis tramites. Lo que depende del estudiante (una OBSERVADA) va primero y resaltado; despues
+ * los activos y abajo los terminados. Cada uno con su EstadoChip, en que paso va y la cadena
+ * en miniatura.
+ */
 export function Tramites() {
   const consulta = useMisSolicitudes();
   const nuevo = (
@@ -39,6 +76,11 @@ export function Tramites() {
       Nuevo trámite
     </BotonEnlace>
   );
+
+  const todas = consulta.data?.solicitudes ?? [];
+  const observadas = todas.filter((s) => s.estado === 'OBSERVADA' && s.miRol === 'SOLICITANTE');
+  const terminadas = todas.filter((s) => TERMINADOS.includes(s.estado));
+  const activas = todas.filter((s) => !observadas.includes(s) && !terminadas.includes(s));
 
   return (
     <>
@@ -61,44 +103,16 @@ export function Tramites() {
           titulo="No pudimos cargar tus trámites"
           onReintentar={() => void consulta.refetch()}
         />
-      ) : consulta.data.solicitudes.length === 0 ? (
+      ) : todas.length === 0 ? (
         <Vacio ilustracion="carpeta" titulo="Todavía no tienes trámites" accion={nuevo}>
           Cuando pidas un permiso, aquí verás quién lo está revisando.
         </Vacio>
       ) : (
-        <Cascada className="flex flex-col gap-3">
-          {consulta.data.solicitudes.map((s) => (
-            <ElementoCascada key={s.id}>
-              <Link
-                to={`/tramites/${s.id}`}
-                className="group flex items-center gap-3 rounded-tarjeta border border-borde bg-superficie p-3 transition-[border-color] duration-150 hover:border-borde-fuerte sm:p-4"
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="text-[12px] font-semibold tracking-wide text-texto-2 tabular-nums">
-                    {s.codigo}
-                  </p>
-                  <h2 className="text-[17px]">
-                    {s.tipo.nombre}
-                    {s.evento && (
-                      <span className="font-normal text-texto-2"> · {s.evento.titulo}</span>
-                    )}
-                  </h2>
-                  <p className="text-[14px] text-texto-2">{enQueVa(s)}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <EstadoChip estado={s.estado} />
-                    <span className="text-[13px] text-texto-2">
-                      Actualizada {haceCuanto(s.actualizadaEn)}
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight
-                  aria-hidden
-                  className="size-5 shrink-0 text-texto-3 group-hover:text-texto"
-                />
-              </Link>
-            </ElementoCascada>
-          ))}
-        </Cascada>
+        <div className="flex flex-col gap-8">
+          <Grupo titulo="Te toca corregir" solicitudes={observadas} resaltadas />
+          <Grupo titulo="Activos" solicitudes={activas} />
+          <Grupo titulo="Terminados" solicitudes={terminadas} />
+        </div>
       )}
     </>
   );

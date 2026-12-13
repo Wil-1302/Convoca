@@ -1,11 +1,10 @@
-import { CalendarX2 } from 'lucide-react';
 import { ErrorApi } from '../api/cliente';
 import { useClasesAfectadas } from '../api/consultas';
 import { Bloque, Cargando } from '../ui/Esqueleto';
 import { MensajeError } from '../ui/MensajeError';
-import { fechaCorta, nombre, plural } from '../utils/formato';
+import { AgendaClases } from '../ui/AgendaClases';
 
-/** "Se pierden 14 clases de 5 cursos", y el detalle por participante. */
+/** Las clases que se pierden, como agenda por dia, calculadas con lo guardado en la solicitud. */
 export function ClasesAfectadas({ solicitudId }: { solicitudId: number }) {
   const consulta = useClasesAfectadas(solicitudId);
 
@@ -31,65 +30,5 @@ export function ClasesAfectadas({ solicitudId }: { solicitudId: number }) {
     );
   }
 
-  const { total, participantes, origen } = consulta.data;
-  if (origen === 'SIN_FECHAS') {
-    return (
-      <p className="text-[14px] text-texto-2">
-        Cuando indiques las fechas de salida y retorno, aquí verás las clases que se pierden.
-      </p>
-    );
-  }
-  if (total.clases === 0) {
-    return (
-      <p className="flex items-center gap-2 text-[14px]">
-        <CalendarX2 aria-hidden className="size-4 text-apoyo" />
-        No se pierde ninguna clase en esas fechas.
-      </p>
-    );
-  }
-
-  const varios = participantes.length > 1;
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-[17px] font-medium">
-        Se pierden <span className="tabular-nums">{plural(total.clases, 'clase', 'clases')}</span>{' '}
-        de <span className="tabular-nums">{plural(total.cursos, 'curso', 'cursos')}</span>
-        {origen === 'EVENTO' && (
-          <span className="font-normal text-texto-2"> (según las fechas del evento)</span>
-        )}
-      </p>
-      {participantes.map(({ usuario, clases }) => (
-        <details
-          key={usuario.id}
-          open={!varios}
-          className="rounded-control border border-borde bg-superficie open:pb-2"
-        >
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 font-medium">
-            {nombre(usuario)}
-            <span className="text-[13px] font-normal text-texto-2 tabular-nums">
-              {plural(clases.length, 'clase', 'clases')}
-            </span>
-          </summary>
-          {clases.length > 0 && (
-            <ul className="flex flex-col divide-y divide-borde px-3">
-              {clases.map((c, i) => (
-                <li
-                  key={`${c.curso.id}-${c.fecha}-${i}`}
-                  className="flex flex-wrap justify-between gap-x-3 py-2 text-[14px]"
-                >
-                  <span className="min-w-0">
-                    <span className="font-medium">{c.curso.nombre}</span>
-                    <span className="block text-[13px] text-texto-2">{nombre(c.docente)}</span>
-                  </span>
-                  <span className="text-texto-2 tabular-nums">
-                    {fechaCorta(c.fecha)} · {c.horaInicio}–{c.horaFin}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
-      ))}
-    </div>
-  );
+  return <AgendaClases datos={consulta.data} />;
 }
