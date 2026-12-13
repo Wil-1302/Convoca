@@ -154,14 +154,18 @@ export function Evento() {
             {verificado && (
               <span className="inline-flex items-center gap-1.5 text-[13px] text-texto-2">
                 <Users aria-hidden className="size-4 text-texto-3" />
-                <span>
-                  <span className="font-cifra font-medium text-texto tabular-nums">
-                    {cifra(evento.estudiantesInscritos)}
-                  </span>{' '}
-                  {evento.estudiantesInscritos === 1
-                    ? 'estudiante de la EFPISC ya se inscribió'
-                    : 'estudiantes de la EFPISC ya se inscribieron'}
-                </span>
+                {evento.estudiantesInscritos === 0 ? (
+                  <span>Sé el primero de la EFPISC en inscribirte</span>
+                ) : (
+                  <span>
+                    <span className="font-cifra font-medium text-texto tabular-nums">
+                      {cifra(evento.estudiantesInscritos)}
+                    </span>{' '}
+                    {evento.estudiantesInscritos === 1
+                      ? 'estudiante de la EFPISC ya se inscribió'
+                      : 'estudiantes de la EFPISC ya se inscribieron'}
+                  </span>
+                )}
               </span>
             )}
           </div>
