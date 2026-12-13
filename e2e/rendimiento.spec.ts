@@ -91,15 +91,18 @@ async function sembrarCartelera(pagina: Page, cantidad: number): Promise<void> {
 }
 
 /**
- * Las pantallas que usan los estudiantes: 30 cuadros por segundo en el percentil 95 (34 ms),
- * con la CPU 4x mas lenta. La galeria (/ui) es una herramienta interna del equipo que pone
- * todos los componentes en todos sus estados a la vez (varias lineas de firmas latiendo,
- * sellos, contadores, graficos), algo que ninguna pantalla real junta; tiene su propio limite
- * en el escalon siguiente, 20 cuadros por segundo (50 ms). Si una pantalla real se acerca a
- * 34 ms se simplifica; la galeria no arrastra ese limite.
+ * Los cuadros llegan en escalones de la pantalla (a 60 Hz: 16,7, 33,3, 50 ms...).
+ *
+ * - Las pantallas que usan los estudiantes: como mucho dos cuadros (33,3 ms; limite 34), es
+ *   decir 30 cuadros por segundo en el percentil 95 con la CPU 4x mas lenta.
+ * - La galeria (/ui) es una herramienta interna del equipo que pone todos los componentes en
+ *   todos sus estados a la vez (varias lineas de firmas latiendo, sellos, contadores,
+ *   graficos), algo que ninguna pantalla real junta. Tiene su propio limite en el escalon
+ *   siguiente: tres cuadros (50 ms; limite 51, porque el escalon mide 50,0 justo), 20 cuadros
+ *   por segundo. Asi la galeria no obliga a simplificar las pantallas reales.
  */
 function limite(nombre: string): number {
-  return nombre === 'scroll en la galeria' ? 50 : 34;
+  return nombre === 'scroll en la galeria' ? 51 : 34;
 }
 
 test('fluidez con la CPU 4x mas lenta', async ({ page }) => {

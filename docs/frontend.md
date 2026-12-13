@@ -114,7 +114,8 @@ Otras corridas, fuera de `make e2e`:
   estudiante, tutor y director (con la semilla demo) en `docs/rediseno/r1/`.
 - `make rendimiento`: navegacion y scroll con la CPU 4x mas lenta; falla si el percentil 95 de
   la duracion de cuadro pasa de 34 ms (30 cuadros por segundo) en las pantallas que usan los
-  estudiantes. La galeria `/ui` tiene su propio limite, 50 ms (20 cuadros por segundo): es una
+  estudiantes. La galeria `/ui` tiene su propio limite en el escalon siguiente, tres cuadros de
+  60 Hz (50 ms, 20 cuadros por segundo; el limite es 51 porque el escalon mide 50,0): es una
   herramienta interna que junta todos los componentes en todos sus estados a la vez, algo que
   ninguna pantalla real hace, y no debe obligar a simplificar las pantallas reales.
 
