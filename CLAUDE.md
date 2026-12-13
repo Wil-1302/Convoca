@@ -101,3 +101,6 @@ Comandos: `make help`. Desarrollo: `make dev`. Calidad: `make lint`, `make typec
   (ej.: `Agrega modulo de solicitudes`).
 - **Ninguna sesion termina con cambios sin commitear.** Antes de cerrar, todo lo hecho queda
   en commits (separados por tema) en la rama de trabajo; `git status` tiene que quedar limpio.
+- El remoto es `origin` (GitHub). **Cada vez que integres una rama en main, haz push de main**;
+  las ramas de trabajo se suben a origin al terminar cada sesion. Nunca force push.
+- **`Padrón_Estudiantes/` no se sube nunca** (datos personales reales; `.gitignore` la excluye).
