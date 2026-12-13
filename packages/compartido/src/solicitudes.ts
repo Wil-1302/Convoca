@@ -71,6 +71,16 @@ export const agregarParticipanteSchema = z
     error: 'Indica usuarioId o padronId (uno de los dos)',
   });
 
+/**
+ * Quienes arman tramites grupales y por eso pueden buscar estudiantes (en el padron y entre
+ * las cuentas) para agregarlos. El resto recibe 403.
+ */
+export const ROLES_BUSCAN_ESTUDIANTES = [
+  'ESTUDIANTE',
+  'DOCENTE',
+  'TUTOR',
+] as const satisfies readonly RolUsuario[];
+
 /** Busqueda de estudiantes para agregar a una solicitud: en el padron y entre las cuentas. */
 export const buscarEstudiantesQuerySchema = z.object({
   q: z.string().trim().min(2, 'Escribe al menos 2 letras').max(100),

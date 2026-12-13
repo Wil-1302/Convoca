@@ -261,6 +261,24 @@ describe('GET /api/solicitudes/estudiantes', () => {
     ).toBe(false);
   });
 
+  it('solo la usan quienes arman tramites grupales: estudiante, docente y tutor', async () => {
+    for (const roles of [['ESTUDIANTE'], ['DOCENTE'], ['TUTOR']] as const) {
+      const usuario = await crearUsuario([...roles]);
+      expect((await como(usuario, 'get', '/api/solicitudes/estudiantes?q=zoila')).status).toBe(200);
+    }
+    for (const roles of [
+      ['PROMOTOR'],
+      ['DIRECTOR'],
+      ['SECRETARIA'],
+      ['DECANO'],
+      ['ADMIN'],
+    ] as const) {
+      const usuario = await crearUsuario([...roles]);
+      const res = await como(usuario, 'get', '/api/solicitudes/estudiantes?q=zoila');
+      expect(res.status).toBe(403);
+    }
+  });
+
   it('pide al menos dos letras', async () => {
     expect((await como(docente, 'get', '/api/solicitudes/estudiantes?q=a')).status).toBe(400);
   });

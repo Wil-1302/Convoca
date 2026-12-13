@@ -1,4 +1,10 @@
-import type { DetalleSolicitud, EstudianteBuscado, RolParticipante } from '@convoca/compartido';
+import { useSesion } from '../session/useSesion';
+import {
+  ROLES_BUSCAN_ESTUDIANTES,
+  type DetalleSolicitud,
+  type EstudianteBuscado,
+  type RolParticipante,
+} from '@convoca/compartido';
 import { Search, UserMinus, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useBuscarEstudiantes, useParticipantes } from '../api/consultas';
@@ -31,6 +37,9 @@ export function Participantes({
   detalle: DetalleSolicitud;
   editable: boolean;
 }) {
+  const { tieneRol } = useSesion();
+  // Solo quienes arman tramites grupales buscan estudiantes (la API da 403 al resto).
+  const puedeBuscar = editable && tieneRol(...ROLES_BUSCAN_ESTUDIANTES);
   const entrada = useRef<HTMLInputElement>(null);
   const [busqueda, setBusqueda] = useState('');
   // Busca cuando dejas de escribir, no por tecla: la API limita las busquedas por minuto.
@@ -43,7 +52,7 @@ export function Participantes({
       clearTimeout(espera);
     };
   }, [busqueda]);
-  const resultados = useBuscarEstudiantes(editable ? buscado : '');
+  const resultados = useBuscarEstudiantes(puedeBuscar ? buscado : '');
   const cambio = useParticipantes(detalle.id);
   const cuentas = new Set(detalle.participantes.map((p) => p.usuarioId));
   const filasPadron = new Set(detalle.participantes.map((p) => p.padronId));
@@ -92,7 +101,7 @@ export function Participantes({
         ))}
       </ul>
 
-      {editable && (
+      {puedeBuscar && (
         <div className="flex flex-col gap-2">
           <label htmlFor="buscar-companero" className="text-[14px] font-medium">
             Agregar a un compañero

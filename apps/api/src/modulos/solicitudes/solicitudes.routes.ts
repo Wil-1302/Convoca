@@ -1,5 +1,7 @@
 import { Router, type RequestHandler } from 'express';
+import { ROLES_BUSCAN_ESTUDIANTES } from '@convoca/compartido';
 import { autenticar } from '../../middleware/auth.js';
+import { exige } from '../../middleware/rbac.js';
 import { validar } from '../../middleware/validacion.js';
 import {
   deleteParticipante,
@@ -24,7 +26,8 @@ import {
 /**
  * Los permisos sobre una solicitud concreta (verla, editarla, sus participantes) los
  * decide el servicio, porque quien no puede verla debe recibir 404 y no 403. La busqueda de
- * estudiantes (padron y cuentas) pasa por `limiteBusqueda` (por usuario y por minuto).
+ * estudiantes (padron y cuentas) es solo para quienes arman tramites grupales
+ * (ROLES_BUSCAN_ESTUDIANTES) y pasa por `limiteBusqueda` (por usuario y por minuto).
  */
 export function crearSolicitudesRouter(limiteBusqueda: RequestHandler): Router {
   const router = Router();
@@ -37,6 +40,7 @@ export function crearSolicitudesRouter(limiteBusqueda: RequestHandler): Router {
   router.get('/mias', validar({ query: listarMisSolicitudesQuerySchema }), getMias);
   router.get(
     '/estudiantes',
+    exige(...ROLES_BUSCAN_ESTUDIANTES),
     validar({ query: buscarEstudiantesQuerySchema }),
     limiteBusqueda,
     getEstudiantes,
