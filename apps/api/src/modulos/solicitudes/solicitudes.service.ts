@@ -233,6 +233,7 @@ async function validarDatos(
 const selectParticipante = {
   id: true,
   usuarioId: true,
+  padronId: true,
   rol: true,
   confirmado: true,
   usuario: { select: { nombres: true, apellidos: true, codigoAlumno: true } },

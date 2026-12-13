@@ -154,6 +154,8 @@ export interface ParticipanteSolicitud {
   /** Id de la fila: con el se quita. */
   id: number;
   usuarioId: number | null;
+  /** Su fila del padron, si se agrego desde ahi (o su cuenta viene de ahi). */
+  padronId: number | null;
   nombres: string;
   apellidos: string;
   codigoAlumno: string | null;
