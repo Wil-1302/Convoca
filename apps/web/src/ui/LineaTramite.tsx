@@ -97,11 +97,11 @@ export function LineaTramite({
         titulo={
           enviadaEn
             ? solicitante
-              ? `${solicitante} la envió`
-              : 'Enviaste la solicitud'
-            : 'Todavía no la envías'
+              ? `${solicitante} lo envió`
+              : 'Enviaste el trámite'
+            : 'Todavía no lo envías'
         }
-        detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando la envíes, empieza la revisión.'}
+        detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando lo envíes, empieza la revisión.'}
         indice="Envío"
         tramo={enviadaEn ? 'hecho' : 'pendiente'}
         ultimo={ordenados.length === 0}

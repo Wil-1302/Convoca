@@ -131,7 +131,7 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     const fila = admin.getByRole('listitem').filter({ hasText: 'rcondorih@undac.edu.pe' });
     await expect(fila.getByText('Con cuenta')).toBeVisible();
 
-    await menu(admin, 'Usuarios').click();
+    await menu(admin, 'Cuentas').click();
     await admin.getByRole('button', { name: 'Crear cuenta de personal' }).click();
     const ventana = admin.getByRole('dialog', { name: 'Crear cuenta de personal' });
     await ventana.getByLabel('Correo').fill('nueva.docente@convoca.test');

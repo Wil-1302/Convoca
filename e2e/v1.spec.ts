@@ -144,7 +144,7 @@ test('guion de la v1', async ({ browser }) => {
     await expect(estudiante.getByText(/Se pierden \d+ clases? de \d+ cursos?/)).toBeVisible();
     await sacar(estudiante, '02d-revision');
     await estudiante.getByRole('button', { name: 'Enviar', exact: true }).click();
-    await expect(estudiante.getByText('Enviada', { exact: true }).first()).toBeVisible();
+    await expect(estudiante.getByText('Enviado', { exact: true }).first()).toBeVisible();
   });
 
   await test.step('3. ve el paso actual y las clases afectadas', async () => {
@@ -172,7 +172,7 @@ test('guion de la v1', async ({ browser }) => {
     await dialogo.getByLabel('Reto o categoria en la que compiten').check();
     await sacar(tutora, '04c-observar-campos');
     await dialogo.getByRole('button', { name: 'Enviar observación' }).click();
-    await expect(tutora.getByRole('status')).toContainText(`Observaste la solicitud ${codigo}`);
+    await expect(tutora.getByRole('status')).toContainText(`Observaste el trámite ${codigo}`);
   });
 
   await test.step('5. el estudiante ve el aviso, corrige en el paso que toca y reenvía', async () => {
@@ -231,17 +231,17 @@ test('guion de la v1', async ({ browser }) => {
     await expect(tutora.getByText('El estudiante corrigió y la reenvió')).toBeVisible();
     await tutora.getByRole('button', { name: 'Aprobar' }).click();
     await tutora.getByRole('button', { name: 'Sí, aprobar' }).click();
-    await expect(tutora.getByRole('status')).toContainText(`Aprobaste la solicitud ${codigo}`);
+    await expect(tutora.getByRole('status')).toContainText(`Aprobaste el trámite ${codigo}`);
 
     const director = await entrarComo(browser, 'director');
     await menu(director, 'Bandeja').click();
     await director.getByRole('link', { name: new RegExp(codigo) }).click();
     await director.getByRole('button', { name: 'Aprobar' }).click();
     await director.getByRole('button', { name: 'Sí, aprobar' }).click();
-    await expect(director.getByRole('status')).toContainText(`Aprobaste la solicitud ${codigo}`);
+    await expect(director.getByRole('status')).toContainText(`Aprobaste el trámite ${codigo}`);
 
     await estudiante.goto(urlTramite);
-    await expect(estudiante.getByText('Tu solicitud está aprobada')).toBeVisible();
+    await expect(estudiante.getByText('Tu trámite está aprobado')).toBeVisible();
     await expect(estudiante.getByText('Observó')).toBeVisible();
     await expect(estudiante.getByText('Aprobó')).toHaveCount(2);
     await sacar(estudiante, '06-aprobada');
@@ -266,7 +266,7 @@ test('guion de la v1', async ({ browser }) => {
     await sacar(director, '06b-aprobar-con-monto');
     await dialogo.getByRole('button', { name: 'Sí, aprobar' }).click();
     await expect(director.getByRole('status')).toContainText(
-      `Aprobaste la solicitud ${apoyo.codigo}`,
+      `Aprobaste el trámite ${apoyo.codigo}`,
     );
     await director.context().close();
 
@@ -278,7 +278,7 @@ test('guion de la v1', async ({ browser }) => {
     });
     await decano.cerrar();
     await estudiante.goto(`/tramites/${apoyo.id}`);
-    await expect(estudiante.getByText('Tu solicitud está aprobada')).toBeVisible();
+    await expect(estudiante.getByText('Tu trámite está aprobado')).toBeVisible();
     await expect(
       estudiante.getByRole('definition').filter({ hasText: /S\/\s*600\.00/ }),
     ).toBeVisible();
@@ -330,7 +330,7 @@ test('guion de la v1', async ({ browser }) => {
     await menu(escritorio, 'Cartelera').click();
     await sacar(escritorio, 'escritorio-cartelera');
     await escritorio.goto(urlTramite);
-    await expect(escritorio.getByText('Tu solicitud está aprobada')).toBeVisible();
+    await expect(escritorio.getByText('Tu trámite está aprobado')).toBeVisible();
     await sacar(escritorio, 'escritorio-tramite');
     const directorEscritorio = await entrarComo(browser, 'director', true);
     await directorEscritorio.goto(urlTramite.replace('/tramites/', '/bandeja/'));

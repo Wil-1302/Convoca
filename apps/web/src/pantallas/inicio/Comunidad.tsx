@@ -17,10 +17,10 @@ export function TableroComunidad({ datos }: { datos: Datos }) {
       {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Temporada · ${datos.semestre?.codigo ?? 'sin periodo'}`}
+          etiqueta={`Temporada · ${datos.semestre?.codigo ?? 'sin semestre'}`}
           valor={datos.eventosSemestre}
           unidad={datos.eventosSemestre === 1 ? 'evento verificado' : 'eventos verificados'}
-          frase="Convocatorias de este semestre que ya están en la cartelera."
+          frase="Eventos de este semestre que ya están en la cartelera."
           lateral={
             <BotonEnlace to="/eventos/nuevo" variante="principal" icono={Plus}>
               Publicar un evento

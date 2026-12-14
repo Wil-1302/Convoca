@@ -52,7 +52,7 @@ export function Estructura() {
     <Seccion
       id="estructura"
       titulo="Estructura común"
-      bajada="El marco de todas las pantallas: fondo con retícula en paralaje, barra superior flotante, navegación lateral (escritorio) o inferior (móvil) y pie de la EFPISC."
+      bajada="El marco de todas las pantallas: fondo con retícula en paralaje, barra superior flotante, navegación lateral (escritorio) o inferior (celular) y pie de la EFPISC."
     >
       <Rejilla>
         <Muestra nombre="Marca" nota="Logos, línea y nombre; lleva al inicio.">
@@ -70,7 +70,7 @@ export function Estructura() {
             <NavLateral items={NAVEGACION} grupo="galeria-lateral" />
           </div>
         </Muestra>
-        <Muestra nombre="NavInferior" nota="Móvil, capa flotante con desenfoque.">
+        <Muestra nombre="NavInferior" nota="Celular, capa flotante con desenfoque.">
           <div className="relative overflow-hidden rounded-tarjeta border border-borde">
             <div aria-hidden className="reticula h-20" />
             <NavInferior items={NAVEGACION} grupo="galeria-inferior" />
@@ -137,7 +137,7 @@ export function Componentes() {
         <Muestra ancha nombre="Boton">
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" icono={Send}>
-              Enviar solicitud
+              Enviar trámite
             </Boton>
             <Boton icono={Plus}>Secundario</Boton>
             <Boton variante="fantasma" iconoFinal={ArrowRight}>
@@ -354,7 +354,7 @@ export function Componentes() {
               titulo="Nada por firmar"
               accion={<Boton>Ver la cartelera</Boton>}
             >
-              Te avisaremos cuando una solicitud llegue a tu paso.
+              Te avisaremos cuando un trámite llegue a tu paso.
             </Vacio>
             <Vacio
               ilustracion="busqueda"

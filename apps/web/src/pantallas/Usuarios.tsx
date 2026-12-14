@@ -63,7 +63,7 @@ export function Usuarios() {
     <>
       <Encabezado
         antetitulo="Administración"
-        titulo="Usuarios"
+        titulo="Cuentas"
         bajada="Cuentas del personal y sus roles. Los estudiantes crean la suya desde el padrón."
         accion={
           <Boton

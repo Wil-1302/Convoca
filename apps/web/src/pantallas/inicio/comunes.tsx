@@ -24,13 +24,13 @@ export function AvisoSinPeriodo({ puedeCargar }: { puedeCargar: boolean }) {
       <CalendarX2 aria-hidden className="size-6 shrink-0 text-observado" />
       <div className="min-w-0 flex-1">
         <h2 id="titulo-sin-periodo" className="text-[17px]">
-          No hay un periodo académico cargado para hoy
+          No hay un semestre cargado para hoy
         </h2>
         <p className="mt-1 text-[14px] text-texto-2">
           Las cifras del semestre quedan en cero hasta que dirección cargue sus fechas.
         </p>
       </div>
-      {puedeCargar && <BotonEnlace to="/admin/periodos">Cargar periodos</BotonEnlace>}
+      {puedeCargar && <BotonEnlace to="/admin/periodos">Cargar semestres</BotonEnlace>}
     </section>
   );
 }
@@ -56,7 +56,7 @@ export function PiezaCierres({ cierres }: { cierres: CierreProximo[] }) {
           className="border-borde py-6"
           accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
         >
-          Cuando se publique una convocatoria con fecha de cierre, la verás contar aquí.
+          Cuando se publique un evento con fecha de cierre, lo verás contar aquí.
         </Vacio>
       ) : (
         <ul className="flex flex-col divide-y divide-borde">

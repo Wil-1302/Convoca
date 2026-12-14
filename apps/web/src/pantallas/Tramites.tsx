@@ -13,24 +13,24 @@ import { Vacio } from '../ui/Vacio';
 function enQueVa(s: SolicitudResumen): string {
   switch (s.estado) {
     case 'BORRADOR':
-      return s.miRol === 'SOLICITANTE' ? 'Todavía no la envías' : 'Tu compañero aún no la envía';
+      return s.miRol === 'SOLICITANTE' ? 'Todavía no lo envías' : 'Tu compañero aún no lo envía';
     case 'ENVIADA':
     case 'EN_REVISION':
       return s.pasoRol
-        ? `La revisa ${NOMBRES_ROL[s.pasoRol]} · paso ${s.pasoActual ?? '?'} de ${s.pasos.length}`
+        ? `Lo revisa ${NOMBRES_ROL[s.pasoRol]} · paso ${s.pasoActual ?? '?'} de ${s.pasos.length}`
         : 'En revisión';
     case 'OBSERVADA':
       return s.miRol === 'SOLICITANTE'
-        ? 'Tiene observaciones: corrígela y reenvíala'
-        : 'Tiene observaciones: tu compañero la está corrigiendo';
+        ? 'Tiene observaciones: corrígelo y reenvíalo'
+        : 'Tiene observaciones: tu compañero lo está corrigiendo';
     case 'APROBADA':
-      return 'Aprobada por toda la cadena';
+      return 'Aprobado por toda la cadena';
     case 'RECHAZADA':
-      return 'No fue aprobada';
+      return 'No fue aprobado';
     case 'EN_CURSO':
       return 'La actividad está en curso';
     case 'CERRADA':
-      return 'Cerrada';
+      return 'Cerrado';
   }
 }
 
@@ -86,7 +86,7 @@ export function Tramites() {
     <>
       <Encabezado
         titulo="Mis trámites"
-        bajada="Tus permisos y solicitudes, y en qué paso va cada uno."
+        bajada="Tus trámites y en qué paso va cada uno."
         accion={nuevo}
       />
       {consulta.isPending ? (

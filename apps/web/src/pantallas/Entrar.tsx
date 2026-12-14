@@ -96,7 +96,7 @@ export function Entrar() {
             className="hidden max-w-md flex-col gap-2 border-l border-borde-fuerte pl-4 md:flex"
           >
             {[
-              'La cartelera de convocatorias de la escuela',
+              'La cartelera de eventos de la escuela',
               'Permisos en línea, con su cadena de firmas',
               'Cada paso a la vista, hasta el sello',
             ].map((texto, i) => (

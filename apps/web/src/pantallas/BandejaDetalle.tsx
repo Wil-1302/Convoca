@@ -111,7 +111,7 @@ export function BandejaDetalle() {
 
   if (consulta.isPending) {
     return (
-      <Cargando etiqueta="Cargando la solicitud">
+      <Cargando etiqueta="Cargando el trámite">
         <EsqueletoDetalle />
       </Cargando>
     );
@@ -122,7 +122,7 @@ export function BandejaDetalle() {
     return (
       <MensajeError
         error={consulta.error}
-        titulo="No pudimos cargar la solicitud"
+        titulo="No pudimos cargar el trámite"
         onReintentar={() => void consulta.refetch()}
       />
     );
@@ -289,7 +289,7 @@ export function BandejaDetalle() {
             onSuccess: (nueva) => {
               setAccion(null);
               void navegar('/bandeja', {
-                state: { mensaje: `${HECHO[decision.accion]} la solicitud ${nueva.codigo}.` },
+                state: { mensaje: `${HECHO[decision.accion]} el trámite ${nueva.codigo}.` },
               });
             },
           });

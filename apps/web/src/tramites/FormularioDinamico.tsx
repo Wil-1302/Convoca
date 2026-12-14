@@ -530,7 +530,7 @@ export function FormularioDinamico({
             <Campo
               etiqueta="Docente responsable"
               obligatorio
-              ayuda="Firma el primer paso de tu solicitud."
+              ayuda="Firma el primer paso de tu trámite."
               error={errorDe('docenteResponsableId')}
               guardado={guardados.has('docenteResponsableId')}
               observado={marcados.has('docenteResponsableId')}

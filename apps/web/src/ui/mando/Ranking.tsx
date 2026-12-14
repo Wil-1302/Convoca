@@ -29,7 +29,7 @@ export function PiezaRanking({
   return (
     <Pieza
       id={id}
-      etiqueta={`Promociones · ${ranking.semestre ?? 'sin periodo'}`}
+      etiqueta={`Promociones · ${ranking.semestre ?? 'sin semestre'}`}
       accesorio={<Trophy aria-hidden className="size-4 text-texto-3" />}
       frase="Qué parte de cada promoción fue a un evento con permiso este semestre."
     >

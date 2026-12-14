@@ -64,7 +64,7 @@ function Aprobada({ detalle }: { detalle: DetalleSolicitud }) {
       />
       <div className="flex min-w-0 flex-col gap-2">
         <h2 id="titulo-aprobada" className="text-[22px]">
-          Tu solicitud está aprobada
+          Tu trámite está aprobado
         </h2>
         <p className="text-texto-2">
           Firmaron todos los pasos
@@ -73,7 +73,7 @@ function Aprobada({ detalle }: { detalle: DetalleSolicitud }) {
         </p>
         <p
           className="w-fit rounded-control border border-aprobado/40 bg-elevada px-3 py-2 font-cifra text-[20px] font-medium tracking-[0.04em] text-texto sm:text-[24px]"
-          aria-label={`Código de la solicitud: ${detalle.codigo}`}
+          aria-label={`Código del trámite: ${detalle.codigo}`}
         >
           {detalle.codigo}
         </p>
@@ -185,7 +185,7 @@ export function Tramite() {
           <div className="flex min-w-0 flex-col gap-4">
             {conFormulario ? (
               <Panel
-                titulo={corrigiendo ? 'Corrige tu solicitud' : 'Completa tu solicitud'}
+                titulo={corrigiendo ? 'Corrige tu trámite' : 'Completa tu trámite'}
                 accion={
                   corrigiendo && (
                     <Boton variante="fantasma" icono={X} onClick={dejarDeCorregir}>

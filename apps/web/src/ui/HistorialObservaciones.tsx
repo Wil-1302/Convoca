@@ -23,7 +23,7 @@ export function HistorialObservaciones({ entradas }: { entradas: EntradaHistoria
   if (entradas.length === 0) {
     return (
       <p className="text-[14px] text-texto-2">
-        Nadie la observó todavía: es la primera vez que se revisa.
+        Nadie lo observó todavía: es la primera vez que se revisa.
       </p>
     );
   }

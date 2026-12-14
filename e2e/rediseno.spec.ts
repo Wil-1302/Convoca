@@ -228,7 +228,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   await decidir(page, 'tutor', id, 'APROBAR');
   await decidir(page, 'director', id, 'APROBAR');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Tu solicitud está aprobada' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu trámite está aprobado' })).toBeVisible();
   await sacar('detalle-aprobada');
 }
 
@@ -272,9 +272,7 @@ async function etapa4(page: Page, sacar: Sacar) {
     .fill('La cotización debe estar firmada y la justificación decir para qué fecha es.');
   await sacar('observar-campos');
   await dialogoObservar.getByRole('button', { name: 'Enviar observación' }).click();
-  await expect(page.getByRole('status')).toContainText(
-    `Observaste la solicitud ${observar.codigo}`,
-  );
+  await expect(page.getByRole('status')).toContainText(`Observaste el trámite ${observar.codigo}`);
 
   await page.getByRole('link', { name: new RegExp(aprobar.codigo) }).click();
   await page.getByRole('button', { name: 'Aprobar' }).click();
@@ -283,14 +281,14 @@ async function etapa4(page: Page, sacar: Sacar) {
   await dialogoAprobar.getByLabel('Comentario').fill('Se cubren los pasajes; el hospedaje no.');
   await sacar('aprobar-con-monto');
   await dialogoAprobar.getByRole('button', { name: 'Sí, aprobar' }).click();
-  await expect(page.getByRole('status')).toContainText(`Aprobaste la solicitud ${aprobar.codigo}`);
+  await expect(page.getByRole('status')).toContainText(`Aprobaste el trámite ${aprobar.codigo}`);
 
   await page.getByRole('tab', { name: /Eventos por verificar/ }).click();
   await expect(page.getByText('Así se verá en la cartelera').first()).toBeVisible();
   await sacar('eventos-por-verificar');
 
   await page.goto('/admin/periodos');
-  await expect(page.getByRole('heading', { name: 'Periodos académicos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Semestres académicos' })).toBeVisible();
   await sacar('periodos');
 
   await como(page, 'secretaria');

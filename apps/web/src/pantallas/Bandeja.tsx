@@ -161,7 +161,7 @@ export function Bandeja() {
           titulo="Estás al día"
           accion={<BotonEnlace to="/">Volver al inicio</BotonEnlace>}
         >
-          No hay nada esperando tu firma. Te avisaremos cuando llegue una solicitud a tu paso.
+          No hay nada esperando tu firma. Te avisaremos cuando llegue un trámite a tu paso.
         </Vacio>
       ) : (
         <div className="flex flex-col gap-4">
@@ -175,7 +175,7 @@ export function Bandeja() {
               <EntradaTexto
                 type="search"
                 value={busqueda}
-                placeholder="Estudiante, código de alumno o de solicitud"
+                placeholder="Estudiante, código de estudiante o de trámite"
                 className="pl-9"
                 onChange={(e) => {
                   setBusqueda(e.target.value);
@@ -204,7 +204,7 @@ export function Bandeja() {
           <p className="text-[13px] text-texto-2" aria-live="polite">
             {filtrando
               ? `${plural(visibles.length, 'coincide', 'coinciden')} de ${solicitudes.length}`
-              : `${plural(solicitudes.length, 'solicitud espera', 'solicitudes esperan')} tu firma`}
+              : `${plural(solicitudes.length, 'trámite espera', 'trámites esperan')} tu firma`}
           </p>
           {visibles.length === 0 ? (
             <Vacio

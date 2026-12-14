@@ -20,13 +20,13 @@ type Estado = EstadoSolicitud | EstadoEvento;
 /** Siempre color + icono + texto: el color nunca va solo. */
 const ESTADOS: Record<Estado, { texto: string; icono: LucideIcon; tono: Tono }> = {
   BORRADOR: { texto: 'Borrador', icono: FilePen, tono: 'revision' },
-  ENVIADA: { texto: 'Enviada', icono: Send, tono: 'revision' },
+  ENVIADA: { texto: 'Enviado', icono: Send, tono: 'revision' },
   EN_REVISION: { texto: 'En revisión', icono: Clock3, tono: 'revision' },
-  OBSERVADA: { texto: 'Observada', icono: MessageSquareWarning, tono: 'observado' },
-  RECHAZADA: { texto: 'Rechazada', icono: XCircle, tono: 'rechazado' },
-  APROBADA: { texto: 'Aprobada', icono: CheckCircle2, tono: 'aprobado' },
+  OBSERVADA: { texto: 'Observado', icono: MessageSquareWarning, tono: 'observado' },
+  RECHAZADA: { texto: 'Rechazado', icono: XCircle, tono: 'rechazado' },
+  APROBADA: { texto: 'Aprobado', icono: CheckCircle2, tono: 'aprobado' },
   EN_CURSO: { texto: 'En curso', icono: PlayCircle, tono: 'apoyo' },
-  CERRADA: { texto: 'Cerrada', icono: Archive, tono: 'revision' },
+  CERRADA: { texto: 'Cerrado', icono: Archive, tono: 'revision' },
   PENDIENTE: { texto: 'Por verificar', icono: Hourglass, tono: 'observado' },
   VERIFICADO: { texto: 'Verificado', icono: BadgeCheck, tono: 'aprobado' },
   RECHAZADO: { texto: 'Rechazado', icono: XCircle, tono: 'rechazado' },

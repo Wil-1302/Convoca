@@ -147,7 +147,7 @@ describe('enviar', () => {
 
     const avisos = await avisosDe('tutor');
     expect(avisos.avisos[0]).toMatchObject({
-      titulo: 'Tienes una solicitud por revisar',
+      titulo: 'Tienes un trámite por revisar',
       enlace: `/bandeja/${id}`,
       leida: false,
     });
@@ -231,7 +231,7 @@ describe('recorrido feliz: TUTOR -> DIRECTOR', () => {
     // Los dos participantes se enteran de la aprobación final.
     for (const persona of ['estudiante', 'companero'] as const) {
       const titulos = (await avisosDe(persona)).avisos.map((a) => a.titulo);
-      expect(titulos).toContain(`Tu solicitud ${final.codigo} fue aprobada`);
+      expect(titulos).toContain(`Tu trámite ${final.codigo} fue aprobado`);
     }
   });
 });
@@ -281,7 +281,7 @@ describe('rechazar', () => {
     expect(res.body.data).toMatchObject({ estado: 'RECHAZADA', pasoActual: null });
     expect((await enviar(id)).status).toBe(409);
     const aviso = (await avisosDe('estudiante')).avisos[0];
-    expect(aviso?.titulo).toMatch(/fue rechazada$/);
+    expect(aviso?.titulo).toMatch(/fue rechazado$/);
   });
 });
 

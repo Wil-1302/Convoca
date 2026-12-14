@@ -116,7 +116,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
       {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Eventos con permiso · ${datos.semestre?.codigo ?? 'sin periodo'}`}
+          etiqueta={`Eventos con permiso · ${datos.semestre?.codigo ?? 'sin semestre'}`}
           valor={datos.participaciones}
           unidad={datos.participaciones === 1 ? 'evento' : 'eventos'}
           frase={
@@ -149,7 +149,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
                 titulo="No tienes trámites abiertos"
                 className="border-borde py-6"
               >
-                Cuando pidas un permiso, aquí verás en qué paso va.
+                Cuando inicies un trámite, aquí verás en qué paso va.
               </Vacio>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -179,7 +179,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
                 className="border-borde py-6"
                 accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
               >
-                Si conoces una convocatoria, publícala para que dirección la verifique.
+                Si conoces un evento, publícalo para que dirección lo verifique.
               </Vacio>
             ) : (
               <LineaTemporal semestre={datos.semestre} eventos={datos.eventos} />

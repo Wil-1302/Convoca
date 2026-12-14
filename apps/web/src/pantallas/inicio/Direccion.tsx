@@ -29,7 +29,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
       {!datos.semestre && <AvisoSinPeriodo puedeCargar />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Participación · ${datos.semestre?.codigo ?? 'sin periodo'}`}
+          etiqueta={`Participación · ${datos.semestre?.codigo ?? 'sin semestre'}`}
           valor={datos.participantes}
           unidad={`de ${datos.estudiantes} estudiantes`}
           frase={
@@ -39,7 +39,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           }
           lateral={
             <>
-              <CifraMenor etiqueta="solicitudes abiertas">{abiertas}</CifraMenor>
+              <CifraMenor etiqueta="trámites abiertos">{abiertas}</CifraMenor>
               {firma && (
                 <BotonEnlace to="/bandeja" variante="principal" icono={Inbox}>
                   Ir a la bandeja
@@ -110,7 +110,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           <Pieza
             id="pieza-atascos"
             etiqueta="Dónde se atascan"
-            frase="Solicitudes abiertas según quién debe actuar, y cuántos días llevan esperando en promedio."
+            frase="Trámites abiertos según quién debe actuar, y cuántos días llevan esperando en promedio."
           >
             {datos.atascos.length === 0 ? (
               <Vacio ilustracion="fluye" titulo="Nada atascado" className="border-borde py-6">
@@ -124,7 +124,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                       <span>{quien(a.rol)}</span>
                       <span className="font-cifra text-[13px] tabular-nums">
                         <span className="text-texto-2">
-                          {plural(a.pendientes, 'abierta', 'abiertas')} ·{' '}
+                          {plural(a.pendientes, 'abierto', 'abiertos')} ·{' '}
                         </span>
                         {a.diasPromedio.toLocaleString('es-PE')} d
                       </span>
@@ -157,8 +157,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                   {enSoles(aprobado)}
                 </span>
                 <span className="text-[13px] text-texto-2">
-                  en{' '}
-                  {plural(datos.apoyo.solicitudes, 'solicitud aprobada', 'solicitudes aprobadas')}
+                  en {plural(datos.apoyo.solicitudes, 'trámite aprobado', 'trámites aprobados')}
                 </span>
               </div>
             </div>

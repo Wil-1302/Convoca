@@ -158,7 +158,7 @@ export function Cartelera() {
     <>
       <Encabezado
         titulo="Cartelera"
-        bajada="Hackatones, congresos y convocatorias para la escuela."
+        bajada="Hackatones, congresos y concursos para la escuela."
         accion={
           <BotonEnlace to="/eventos/nuevo" icono={Plus}>
             Publicar un evento

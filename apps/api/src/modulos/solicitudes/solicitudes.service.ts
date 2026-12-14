@@ -744,15 +744,15 @@ export async function agregarParticipante(
     try {
       await enviarCorreo({
         para: aviso.correo,
-        asunto: `Te agregaron a una solicitud en Convoca`,
+        asunto: `Te agregaron a un trámite en Convoca`,
         texto: [
           `Hola, ${aviso.nombres}:`,
           '',
-          `Te agregaron a la solicitud de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
-          'cuenta para seguirla.',
+          `Te agregaron al trámite de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
+          'cuenta para seguirlo.',
           '',
           `La armó ${aviso.quien}. Crea tu cuenta con este correo (${aviso.correo}): apenas`,
-          'la crees, la solicitud aparece en tus trámites.',
+          'la crees, el trámite aparece en tus trámites.',
           '',
           `Convoca · ${ESCUELA.corto}`,
         ].join('\n'),

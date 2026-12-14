@@ -82,7 +82,7 @@ export function PiezasMando() {
             valor={27}
             unidad="de 121 estudiantes"
             frase="El 22 % de la escuela fue a al menos un evento con permiso aprobado."
-            lateral={<CifraMenor etiqueta="solicitudes abiertas">19</CifraMenor>}
+            lateral={<CifraMenor etiqueta="trámites abiertos">19</CifraMenor>}
           />
         </Muestra>
         <Muestra nombre="Pieza · Etiqueta" nota="Etiqueta, contenido, frase y enlace.">
