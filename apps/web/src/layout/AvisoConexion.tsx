@@ -20,8 +20,9 @@ export function AvisoConexion({ className }: { className?: string }) {
   }).filter(Boolean).length;
 
   return (
+    // Region viva siempre montada (para que se anuncie al aparecer), pero sin role="status":
+    // ese rol es de los mensajes de la pantalla, y aqui casi siempre esta vacia.
     <div
-      role="status"
       aria-live="polite"
       className={cx(
         'pointer-events-none fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center md:bottom-4',

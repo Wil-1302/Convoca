@@ -103,7 +103,7 @@ test('guion de la v1', async ({ browser }) => {
     await sacar(estudiante, '02a-borrador-a-medias');
 
     await menu(estudiante, 'Mis trámites').click();
-    await estudiante.getByRole('link', { name: /Todavía no la envías/ }).click();
+    await estudiante.getByRole('link', { name: /Todavía no lo envías/ }).click();
     await expect(estudiante).toHaveURL(urlTramite);
     await expect(estudiante.getByLabel('Nombre del equipo')).toHaveValue('Los Cóndores');
     await expect(estudiante.getByLabel('Hasta (retorno)')).toHaveValue(diasDeLaHackaton().hasta);
@@ -115,8 +115,8 @@ test('guion de la v1', async ({ browser }) => {
     await siguiente.click();
     await expect(estudiante.getByText('Te falta completar un campo')).toBeVisible();
     await estudiante
-      .getByLabel('Necesitan justificacion de inasistencias')
-      .selectOption({ label: 'Si' });
+      .getByLabel('Necesitan justificación de inasistencias')
+      .selectOption({ label: 'Sí' });
     await siguiente.click();
 
     // Paso 02, Participantes: el estudiante va como quien la pide.

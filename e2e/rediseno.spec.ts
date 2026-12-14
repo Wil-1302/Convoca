@@ -161,7 +161,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   const { desde, hasta } = diasDeLaHackaton();
   await page.getByLabel('Desde (salida)').fill(desde);
   await page.getByLabel('Hasta (retorno)').fill(hasta);
-  await page.getByLabel('Necesitan justificacion de inasistencias').selectOption({ label: 'Si' });
+  await page.getByLabel('Necesitan justificación de inasistencias').selectOption({ label: 'Sí' });
   await expect(page.getByText(/^(recién|hace \d+ s)$/).filter({ visible: true })).toBeVisible();
   await sacar('paso-datos');
 
