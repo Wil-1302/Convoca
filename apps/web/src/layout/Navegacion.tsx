@@ -1,6 +1,6 @@
 import type { PerfilUsuario } from '@convoca/compartido';
 import { LogOut } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { NavLink } from 'react-router-dom';
 import { cx } from '../ui/cx';
 import { EASE_SALIDA } from '../ui/movimiento';
@@ -57,14 +57,14 @@ export function NavLateral({
           {({ isActive }) => (
             <>
               {isActive && (
-                <motion.span
+                <m.span
                   layoutId={`${grupo}-activo`}
                   transition={deslizar}
                   aria-hidden
                   className="absolute inset-0 rounded-control border border-borde bg-elevada"
                 >
                   <span className="absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full bg-acento" />
-                </motion.span>
+                </m.span>
               )}
               <Icono aria-hidden className="relative size-5" strokeWidth={isActive ? 2.3 : 2} />
               <span className="relative flex-1">{texto}</span>
@@ -114,7 +114,7 @@ export function NavInferior({
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <motion.span
+                    <m.span
                       layoutId={`${grupo}-activo`}
                       transition={deslizar}
                       aria-hidden

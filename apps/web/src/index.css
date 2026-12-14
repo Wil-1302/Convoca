@@ -280,6 +280,13 @@
     text-wrap: balance;
   }
 
+  /* Las fuentes llegan con los pesos 400 a 600 (fuentes.css): nada pide 700. */
+  strong,
+  b,
+  th {
+    font-weight: 600;
+  }
+
   /* El foco es "lo activo": contorno cian con su halo (estatico, no late). */
   :focus-visible {
     outline: 2px solid var(--vivo);

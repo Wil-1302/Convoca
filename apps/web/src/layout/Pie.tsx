@@ -12,7 +12,7 @@ export function Pie({ className }: { className?: string }) {
       )}
     >
       <div className="flex items-start gap-4">
-        <Logos alto={40} blanco className="opacity-80" />
+        <Logos alto={40} blanco diferido className="opacity-80" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="font-medium text-texto">{ESCUELA.nombre}</p>
           <p>

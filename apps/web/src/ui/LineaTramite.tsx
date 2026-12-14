@@ -15,7 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { fechaHora, nombre, precio } from '../utils/formato';
 import { cx } from './cx';
@@ -81,7 +81,7 @@ export function LineaTramite({
   const terminada = estado === 'RECHAZADA';
 
   return (
-    <motion.ol
+    <m.ol
       className="relative flex flex-col"
       variants={variantesLista}
       initial="oculto"
@@ -166,7 +166,7 @@ export function LineaTramite({
           </Nodo>
         );
       })}
-    </motion.ol>
+    </m.ol>
   );
 }
 
@@ -246,7 +246,7 @@ function Nodo({
   children?: ReactNode;
 }) {
   return (
-    <motion.li className="relative flex gap-3 pb-5 last:pb-0" variants={variantesElemento}>
+    <m.li className="relative flex gap-3 pb-5 last:pb-0" variants={variantesElemento}>
       {!ultimo && (
         <span
           aria-hidden
@@ -273,6 +273,6 @@ function Nodo({
         {detalle && <p className="text-[14px] text-texto-2">{detalle}</p>}
         {children}
       </div>
-    </motion.li>
+    </m.li>
   );
 }

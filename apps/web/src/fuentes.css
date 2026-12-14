@@ -1,0 +1,29 @@
+/*
+ * Las tres familias, recortadas para un celular barato (scripts/fuentes.py): solo los
+ * caracteres del castellano (ASCII, latin-1 con tildes, ñ, ¿ ¡ y la puntuacion tipografica),
+ * los pesos 400 a 600 y las cifras tabulares. Un caracter fuera del rango (un nombre con ã)
+ * se dibuja con la fuente del sistema. font-display: swap: el texto se ve antes de que lleguen.
+ */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 600;
+  src: url('./assets/fuentes/inter.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 600;
+  src: url('./assets/fuentes/bricolage-grotesque.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 600;
+  src: url('./assets/fuentes/jetbrains-mono.woff2') format('woff2-variations');
+}

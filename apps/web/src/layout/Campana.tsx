@@ -1,5 +1,5 @@
 import { Bell, CheckCheck } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAvisos, useMarcarLeido } from '../api/consultas';
@@ -64,7 +64,7 @@ export function Campana() {
 
       <AnimatePresence>
         {abierta && (
-          <motion.div
+          <m.div
             id={panelId}
             role="dialog"
             aria-label="Avisos"
@@ -159,7 +159,7 @@ export function Campana() {
                 </button>
               </div>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

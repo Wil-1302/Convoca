@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { EASE_SALIDA, MOVIMIENTO } from '../movimiento';
 
@@ -18,7 +18,7 @@ export function Aparece({
   className?: string;
 }) {
   return (
-    <motion.div
+    <m.div
       className={className}
       initial={{ opacity: 0, y: MOVIMIENTO.aparicion.desplazamiento }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -30,6 +30,6 @@ export function Aparece({
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { pdfCuadroDeMerito } from '../apps/api/test/pdf-merito';
-import { entrar } from './apoyo';
+import { entrar, nuevaPagina } from './apoyo';
 import { BUZON_E2E } from './entorno';
 
 /**
- * Padron y cuentas, de punta a punta y a 375 px, con un padron inventado:
+ * Padron y cuentas, de punta a punta y a 360 px, con un padron inventado:
  *   1. El admin importa un PDF de cuadro de merito y un CSV; en la vista previa corrige un
  *      correo repetido y confirma.
  *   2. Una estudiante de ese padron crea su cuenta con el codigo que le llega por correo y
@@ -33,18 +33,6 @@ function codigoPara(correo: string): string {
     if (mensaje.para === correo && codigo) return codigo;
   }
   throw new Error(`No llego ningun codigo a ${correo} (${lineas.length} correos en ${BUZON_E2E})`);
-}
-
-async function nuevaPagina(navegador: Browser): Promise<Page> {
-  const contexto = await navegador.newContext({
-    viewport: { width: 375, height: 812 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-    locale: 'es-PE',
-    timezoneId: 'America/Lima',
-  });
-  return contexto.newPage();
 }
 
 const menu = (pagina: Page, nombre: string) =>

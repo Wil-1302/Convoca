@@ -1,5 +1,5 @@
 import { Check, Send, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useMemo } from 'react';
 import { Boton } from '../../ui/Boton';
 import { Cascada, ElementoCascada } from '../../ui/Cascada';
@@ -300,12 +300,12 @@ function Movimiento() {
       <Rejilla>
         <Muestra nombre="pagina">
           <Repetir>
-            <motion.div
+            <m.div
               {...variantesPagina}
               className="rounded-tarjeta border border-borde bg-superficie p-4"
             >
               Una pantalla que entra.
-            </motion.div>
+            </m.div>
           </Repetir>
         </Muestra>
         <Muestra nombre="Aparece" nota="Aparición al hacer scroll.">

@@ -1,5 +1,5 @@
 import { mesesDe, type EventoSemestre, type Semestre } from '@convoca/compartido';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { fechaCorta, isoDeLima, mesCorto } from '../../utils/formato';
 
@@ -63,7 +63,7 @@ export function LineaTemporal({
           </g>
         )}
         {eventos.map((e, i) => (
-          <motion.circle
+          <m.circle
             key={e.id}
             cx={x(isoDeLima(new Date(e.fechaInicio)))}
             cy={EJE}

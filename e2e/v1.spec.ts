@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { apoyoEnviado, apiComo, diasDeLaHackaton } from './apoyo';
+import { apoyoEnviado, apiComo, diasDeLaHackaton, nuevaPagina } from './apoyo';
 import { CONTRASENA } from './entorno';
 
 /**
- * Guion de la v1, de punta a punta y a 375 px (sirve tambien como demo):
+ * Guion de la v1, de punta a punta y a 360 px (sirve tambien como demo):
  *   1. El estudiante entra y llega a su tablero ("Tu temporada"); va a la cartelera, la
  *      filtra, abre una hackaton, pulsa "Hacer un trámite" y elige el permiso.
  *   2. Llena el formulario por pasos (datos, participantes, documentos y revision): sale a la
@@ -30,15 +30,7 @@ async function sacar(pagina: Page, nombre: string): Promise<void> {
 }
 
 async function entrarComo(navegador: Browser, rol: string, escritorio = false): Promise<Page> {
-  const contexto = await navegador.newContext({
-    viewport: escritorio ? { width: 1280, height: 860 } : { width: 375, height: 812 },
-    deviceScaleFactor: escritorio ? 1 : 2,
-    isMobile: !escritorio,
-    hasTouch: !escritorio,
-    locale: 'es-PE',
-    timezoneId: 'America/Lima',
-  });
-  const pagina = await contexto.newPage();
+  const pagina = await nuevaPagina(navegador, escritorio);
   await pagina.goto('/');
   await expect(pagina).toHaveURL(/\/entrar/);
   await pagina.getByLabel('Correo').fill(`${rol}@convoca.test`);

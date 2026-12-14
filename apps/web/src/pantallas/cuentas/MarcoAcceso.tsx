@@ -1,5 +1,5 @@
 import { ESCUELA } from '@convoca/compartido';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Fondo } from '../../layout/Fondo';
@@ -42,7 +42,7 @@ export function MarcoAcceso({
             </span>
           </span>
         </Link>
-        <motion.section
+        <m.section
           {...variantesPagina}
           aria-labelledby="titulo-acceso"
           className="flex flex-col gap-5 rounded-tarjeta border border-borde-fuerte bg-elevada p-5 sm:p-8"
@@ -58,7 +58,7 @@ export function MarcoAcceso({
           </div>
           {pasos && <Pasos pasos={pasos} actual={actual} />}
           {children}
-        </motion.section>
+        </m.section>
         {pie && (
           <div className="flex flex-col gap-2 text-center text-[14px] text-texto-2">{pie}</div>
         )}
