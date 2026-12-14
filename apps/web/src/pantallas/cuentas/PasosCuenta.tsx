@@ -290,10 +290,12 @@ const cuentaSchema = (estudiante: boolean) =>
     .object({
       password: contrasenaSchema,
       repetir: z.string(),
-      ciclo: (estudiante
+      ciclo: estudiante
         ? z.number({ error: 'Elige tu semestre' }).int().min(1).max(10)
-        : z.unknown().transform(() => null)
-      ).nullable(),
+        : z
+            .unknown()
+            .optional()
+            .transform(() => null),
       telefono: z
         .string()
         .trim()

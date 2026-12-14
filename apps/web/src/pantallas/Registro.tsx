@@ -37,9 +37,9 @@ export function Registro() {
   if (demo) {
     return (
       <MarcoAcceso
-        antetitulo="Estudiantes de la escuela"
+        antetitulo="Estudiantes y docentes de la escuela"
         titulo="Crea tu cuenta"
-        bajada="Con tu correo institucional. Solo para estudiantes del padrón de la EFPISC."
+        bajada="Con tu correo institucional. Solo para estudiantes y docentes del padrón de la EFPISC."
       >
         <CerradoEnDemo que="registro" />
       </MarcoAcceso>
@@ -48,9 +48,9 @@ export function Registro() {
 
   return (
     <MarcoAcceso
-      antetitulo="Estudiantes de la escuela"
+      antetitulo="Estudiantes y docentes de la escuela"
       titulo="Crea tu cuenta"
-      bajada="Con tu correo institucional. Solo para estudiantes del padrón de la EFPISC."
+      bajada="Con tu correo institucional. Solo para estudiantes y docentes del padrón de la EFPISC."
       pasos={PASOS}
       actual={etapa.paso}
       pie={
@@ -61,7 +61,7 @@ export function Registro() {
               Entra
             </Link>
           </p>
-          <p>Docentes y personal: tu cuenta la crea la administración.</p>
+          <p>Personal administrativo: tu cuenta la crea la administración.</p>
         </>
       }
     >

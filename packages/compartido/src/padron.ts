@@ -353,7 +353,7 @@ export const estudiantePadronSchema = z
   })
   .refine((d) => d.tipo === 'DOCENTE' || d.anioIngreso !== null, {
     path: ['anioIngreso'],
-    message: 'Completa el año de ingreso',
+    error: 'Completa el año de ingreso',
   })
   .transform((d) => (d.tipo === 'DOCENTE' ? { ...d, anioIngreso: null } : d));
 export type DatosEstudiantePadron = z.infer<typeof estudiantePadronSchema>;
