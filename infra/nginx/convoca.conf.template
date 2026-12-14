@@ -15,6 +15,14 @@ map $http_user_agent $bot_vista_previa {
     "~*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|skypeuripreview|applebot|pinterest|redditbot|embedly)" 1;
 }
 
+# Protocolo con el que llego el cliente, para la API (X-Forwarded-Proto). El puerto 8081 es el
+# del tunel de Cloudflare: el cliente llego por HTTPS hasta Cloudflare y el tunel habla HTTP con
+# nginx. Ese servidor solo existe con TUNEL_IP y solo atiende al contenedor del tunel.
+map $server_port $proto_cliente {
+    8081    https;
+    default $scheme;
+}
+
 upstream convoca_api {
     zone convoca_api 64k;
     server api:4000 resolve;
@@ -56,66 +64,8 @@ server {
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
-    root /usr/share/nginx/html;
-    index index.html;
+    # Quien hable HTTP al puerto HTTPS (http://<IP>:<puerto>) va a HTTPS en el mismo puerto.
+    error_page 497 =301 https://$host${SUFIJO_HTTPS}$request_uri;
 
-    # Los adjuntos pesan hasta 10 MB (MAXIMO_ADJUNTO_BYTES); la API da el error claro.
-    client_max_body_size 12m;
-
-    include /etc/nginx/generado/cabeceras.inc;
-
-    location /api/ {
-        proxy_pass http://convoca_api;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host $host;
-        # Se REEMPLAZA (no se agrega) con la IP que ve nginx: un cliente no puede colar otra.
-        # La API confia en esta cabecera solo si viene de la red interna (PROXIES_DE_CONFIANZA).
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # Con el puerto, si lo hay: la API arma con el las URL absolutas (vista previa, .ics).
-        proxy_set_header X-Forwarded-Host $http_host;
-        proxy_read_timeout 60s;
-    }
-
-    # La ficha de un evento: los bots de vista previa reciben las etiquetas Open Graph
-    # (/api/compartir/eventos/:id); las personas, la SPA como cualquier otra ruta.
-    location ~ ^/eventos/([0-9]+)/?$ {
-        if ($bot_vista_previa) {
-            rewrite ^/eventos/([0-9]+)/?$ /api/compartir/eventos/$1 last;
-        }
-        include /etc/nginx/generado/cabeceras.inc;
-        add_header Cache-Control "no-cache" always;
-        # La misma URL da otro HTML a un bot: que ninguna cache intermedia los mezcle.
-        add_header Vary "User-Agent" always;
-        # index.html desde este mismo bloque (try_files saltaria a "location /" y perderia
-        # estas cabeceras).
-        rewrite ^ /index.html break;
-    }
-
-    # Archivos con hash en el nombre: se pueden guardar para siempre.
-    location /assets/ {
-        include /etc/nginx/generado/cabeceras.inc;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        try_files $uri =404;
-    }
-
-    # El manifiesto para instalar la app: con su tipo aunque el mime.types de la imagen no lo
-    # traiga (si llegara como octet-stream, el navegador no lo lee).
-    location = /manifest.webmanifest {
-        include /etc/nginx/generado/cabeceras.inc;
-        add_header Cache-Control "no-cache" always;
-        types { }
-        default_type application/manifest+json;
-        try_files $uri =404;
-    }
-
-    # SPA: cualquier otra ruta la resuelve React. index.html no se guarda en cache, para que
-    # un despliegue nuevo se vea al recargar.
-    location / {
-        include /etc/nginx/generado/cabeceras.inc;
-        add_header Cache-Control "no-cache" always;
-        try_files $uri /index.html;
-    }
+    include /etc/nginx/convoca-sitio.inc;
 }
