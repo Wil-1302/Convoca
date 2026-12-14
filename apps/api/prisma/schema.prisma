@@ -48,6 +48,14 @@ enum RolUsuario {
 }
 
 /// Estado de un estudiante en el padron de la escuela.
+/// Quien esta en el padron: un estudiante (con su año de ingreso) o un docente de la escuela
+/// (sin año de ingreso). Al registrarse, el estudiante recibe ESTUDIANTE y el docente DOCENTE y
+/// TUTOR.
+enum TipoPadron {
+  ESTUDIANTE
+  DOCENTE
+}
+
 enum EstadoPadron {
   PENDIENTE // esta en el padron y todavia no crea su cuenta
   REGISTRADO // ya tiene cuenta
@@ -195,6 +203,8 @@ model Usuario {
   ciclo         Int?     @db.SmallInt
   fotoUrl       String?  @map("foto_url")
   activo        Boolean  @default(true)
+  // La contrasena la asigno el admin: hasta cambiarla, la cuenta solo puede cambiarla.
+  debeCambiarContrasena Boolean @default(false) @map("debe_cambiar_contrasena")
   // Lo llena el estudiante al crear su cuenta.
   intereses     String[] @default([])
   tecnologias   String[] @default([])
@@ -234,7 +244,8 @@ model PadronEstudiante {
   apellidoMaterno String?      @map("apellido_materno") @db.VarChar(60)
   nombres         String       @db.VarChar(100)
   correo          String       @unique @db.VarChar(150) // en minusculas (CHECK)
-  anioIngreso     Int          @map("anio_ingreso") @db.SmallInt
+  tipo            TipoPadron   @default(ESTUDIANTE)
+  anioIngreso     Int?         @map("anio_ingreso") @db.SmallInt // solo estudiantes (CHECK)
   estado          EstadoPadron @default(PENDIENTE)
   usuarioId       Int?         @unique @map("usuario_id") // la cuenta que creo, si la creo
   creadoEn        DateTime     @default(now()) @map("creado_en")
@@ -245,6 +256,7 @@ model PadronEstudiante {
 
   @@index([anioIngreso])
   @@index([estado])
+  @@index([tipo])
   @@map("padron_estudiantes")
 }
 
