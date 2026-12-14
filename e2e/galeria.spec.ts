@@ -60,8 +60,8 @@ test('todo componente esta en la galeria', () => {
   expect(faltan, 'Componentes que no aparecen en /ui').toEqual([]);
 });
 
-/** Capturas de la galeria a 375 y 1280 px, y el contraste AA de cada capa. */
-for (const ancho of [375, 1280]) {
+/** Capturas de la galeria a 360 y 1280 px, y el contraste AA de cada capa. */
+for (const ancho of [360, 1280]) {
   test(`galeria a ${ancho} px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto('/ui');
