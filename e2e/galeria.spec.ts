@@ -16,6 +16,8 @@ const FUERA_DE_LA_GALERIA: Record<string, string> = {
   Marco: 'es el marco de la app; sus piezas (Marca, NavLateral, NavInferior, Pie...) si estan',
   Campana: 'necesita sesion y la API de avisos; se revisa dentro del marco',
   ConSesion: 'no pinta nada propio: decide si hay sesion',
+  AvisoConexion:
+    'solo aparece sin conexion (lo prueba accesibilidad.spec); su tarjeta, TarjetaSinConexion, si esta',
   MarcoAcceso:
     'es la pantalla entera (fondo fijo y pie); sus piezas (Pasos y los Paso*) si estan, y se ve en /registro',
 };

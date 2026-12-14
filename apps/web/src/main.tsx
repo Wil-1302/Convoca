@@ -1,11 +1,12 @@
 import './fuentes.css';
 import './index.css';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { ErrorApi } from './api/cliente';
+import { ErrorApi, esFallaDeRed } from './api/cliente';
+import { AvisoConexion } from './layout/AvisoConexion';
 import { Aplicacion } from './Aplicacion';
 import { LimiteDeError } from './layout/LimiteDeError';
 import { precargarRuta } from './rutas';
@@ -20,6 +21,13 @@ const clienteConsultas = new QueryClient({
       retry: (intentos, error) =>
         !(error instanceof ErrorApi && error.status < 500) && intentos < 2,
       refetchOnWindowFocus: true,
+    },
+    mutations: {
+      // Sin conexión, lo que se guarda queda en pausa y sale solo al volver la señal (modo
+      // 'online' de React Query). Si falla por la red y el navegador ya sabe que está sin
+      // conexión, se reintenta al volver. Con conexión aparente no: el envío pudo llegar y
+      // repetirlo duplicaría (un evento, un trámite); la persona ve el error y reintenta.
+      retry: (intentos, error) => esFallaDeRed(error) && !onlineManager.isOnline() && intentos < 3,
     },
   },
 });
@@ -46,6 +54,7 @@ createRoot(raiz).render(
               <LimiteDeError completa>
                 <Aplicacion />
               </LimiteDeError>
+              <AvisoConexion />
             </MotionConfig>
           </LazyMotion>
         </SesionProveedor>

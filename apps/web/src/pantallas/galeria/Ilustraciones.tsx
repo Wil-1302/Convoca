@@ -1,4 +1,5 @@
 import { CalendarDays, House, RotateCw } from 'lucide-react';
+import { TarjetaSinConexion } from '../../layout/AvisoConexion';
 import { PaginaError } from '../../layout/LimiteDeError';
 import { Boton } from '../../ui/Boton';
 import { Dibujo } from '../../ui/Ilustracion';
@@ -86,6 +87,16 @@ export function Ilustraciones() {
             <div className="rounded-tarjeta border border-borde">
               <PaginaError error={new TypeError('Failed to fetch dynamically imported module')} />
             </div>
+          </div>
+        </Muestra>
+        <Muestra
+          nombre="TarjetaSinConexion"
+          nota="AvisoConexion la muestra abajo, flotando, mientras no hay señal. Lo que se guarda espera y sale solo al volver."
+        >
+          <div className="flex flex-col items-start gap-3">
+            <TarjetaSinConexion enEspera={0} />
+            <TarjetaSinConexion enEspera={1} />
+            <TarjetaSinConexion enEspera={3} />
           </div>
         </Muestra>
         <Muestra
