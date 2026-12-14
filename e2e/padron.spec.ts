@@ -53,8 +53,8 @@ const menu = (pagina: Page, nombre: string) =>
 const PDF = pdfCuadroDeMerito([
   { codigo: '2304403040', nombre: 'CONDORI HUAMAN, Rosa Elena' },
   { codigo: '2304403041', nombre: 'DE LA CRUZ SOTO, Lucía' },
-  { codigo: '2404403042', nombre: 'ESPINOZA CUTIPA, Juan Pablo' },
-  { codigo: '2404403043', nombre: 'ESPINOZA CRISPIN, Jorge Luis' },
+  { codigo: '2404403042', nombre: 'ESPINOZA VARGAS, Juan Pablo' },
+  { codigo: '2404403043', nombre: 'ESPINOZA VELIZ, Jorge Luis' },
 ]);
 const CSV = Buffer.from(
   'Apellido paterno;Apellido materno;Nombres;Correo institucional;Año de ingreso\n' +
@@ -82,9 +82,9 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     // Su fila, no la del otro Espinoza (que lo nombra en su motivo).
     const jorge = ventana
       .getByRole('listitem')
-      .filter({ has: admin.getByText('Espinoza Crispin, Jorge Luis', { exact: true }) });
+      .filter({ has: admin.getByText('Espinoza Veliz, Jorge Luis', { exact: true }) });
     await jorge.getByRole('button', { name: 'Corregir' }).click();
-    await jorge.getByLabel('Correo institucional').fill('jespinozac2@undac.edu.pe');
+    await jorge.getByLabel('Correo institucional').fill('jespinozav2@undac.edu.pe');
     await jorge.getByRole('button', { name: 'Aplicar' }).click();
     await expect(ventana.getByRole('radio', { name: /Nuevas 5/ })).toBeVisible();
     // El otro Espinoza ya no choca con nadie.

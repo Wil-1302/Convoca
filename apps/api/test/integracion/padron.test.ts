@@ -75,8 +75,8 @@ describe('importar: leer -> revisar -> importar', () => {
 
     const pdf = pdfCuadroDeMerito([
       { codigo: '2304403040', nombre: 'QUISPE MAMANI, Rosa Elena' },
-      { codigo: '2304403041', nombre: 'ESPINOZA CUTIPA, Juan' },
-      { codigo: '2304403042', nombre: 'ESPINOZA CRISPIN, Jorge' },
+      { codigo: '2304403041', nombre: 'ESPINOZA VARGAS, Juan' },
+      { codigo: '2304403042', nombre: 'ESPINOZA VELIZ, Jorge' },
       { codigo: '2004403043', nombre: 'TORRES LIMA, Carlos' },
       { codigo: '2104403044', nombre: 'DE LA CRUZ SOTO, Lucia' },
     ]);
@@ -105,7 +105,7 @@ describe('importar: leer -> revisar -> importar', () => {
     expect(clase('Rosa Elena')).toBe('NUEVA');
     expect(clase('Lucia')).toBe('NUEVA');
     expect(revisadas.find((r) => r.nombres === 'Lucia')?.apellidoCompuesto).toBe(true);
-    expect(clase('Juan')).toBe('CORREO_REPETIDO'); // jespinozac dos veces en el archivo
+    expect(clase('Juan')).toBe('CORREO_REPETIDO'); // jespinozav dos veces en el archivo
     expect(clase('Jorge')).toBe('CORREO_REPETIDO');
     expect(clase('Carlos')).toBe('EXISTENTE');
     expect(clase('Clara')).toBe('CORREO_REPETIDO'); // el correo ya es de Carlos en el padron
@@ -121,7 +121,7 @@ describe('importar: leer -> revisar -> importar', () => {
 
     // El admin corrige uno de los repetidos y descarta lo demas que no es nuevo.
     const corregidas = filas
-      .map((f) => (f.nombres === 'Jorge' ? { ...f, correo: 'jespinozac2@undac.edu.pe' } : f))
+      .map((f) => (f.nombres === 'Jorge' ? { ...f, correo: 'jespinozav2@undac.edu.pe' } : f))
       .filter((f) => ['Rosa Elena', 'Lucia', 'Jorge'].includes(f.nombres));
     const imp = await importar(corregidas);
     expect(imp.status).toBe(201);
@@ -139,7 +139,7 @@ describe('importar: leer -> revisar -> importar', () => {
         estado: 'PENDIENTE',
       },
       {
-        correo: 'jespinozac2@undac.edu.pe',
+        correo: 'jespinozav2@undac.edu.pe',
         apellidoPaterno: 'Espinoza',
         anioIngreso: 2023,
         estado: 'PENDIENTE',

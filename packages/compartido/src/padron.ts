@@ -167,7 +167,7 @@ export interface FilaRevisada extends FilaPadron {
   /** El correo final (el de la fila o el generado con la regla). */
   correo: string | null;
   clase: ClaseFila;
-  /** Por que: "Tambien en la fila 40 (Espinoza Crispin)". */
+  /** Por que: "Tambien en la fila 12 (Quispe Vargas)". */
   motivo: string | null;
   correoGenerado: boolean;
   apellidoCompuesto: boolean;
