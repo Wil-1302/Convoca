@@ -33,6 +33,7 @@ export const PANTALLAS = {
   padron: pantalla(() => import('./pantallas/Padron'), 'Padron'),
   usuarios: pantalla(() => import('./pantallas/Usuarios'), 'Usuarios'),
   periodos: pantalla(() => import('./pantallas/Periodos'), 'Periodos'),
+  miCuenta: pantalla(() => import('./pantallas/MiCuenta'), 'MiCuenta'),
   primeraContrasena: pantalla(() => import('./pantallas/PrimeraContrasena'), 'PrimeraContrasena'),
   registro: pantalla(() => import('./pantallas/Registro'), 'Registro'),
   recuperar: pantalla(() => import('./pantallas/Recuperar'), 'Recuperar'),
@@ -57,6 +58,7 @@ const TITULOS: Record<NombrePantalla | 'entrar', string> = {
   padron: 'Padrón',
   usuarios: 'Cuentas',
   periodos: 'Periodos',
+  miCuenta: 'Mi cuenta',
   primeraContrasena: 'Elige tu contraseña',
   registro: 'Crear cuenta',
   recuperar: 'Recuperar contraseña',
@@ -81,6 +83,7 @@ export const RUTAS: readonly { ruta: string; pantalla: NombrePantalla; publica?:
   { ruta: '/admin/padron', pantalla: 'padron' },
   { ruta: '/admin/usuarios', pantalla: 'usuarios' },
   { ruta: '/admin/periodos', pantalla: 'periodos' },
+  { ruta: '/mi-cuenta', pantalla: 'miCuenta' },
 ];
 
 /** «Bandeja · Convoca»: el titulo de la pestaña para esta ruta. */

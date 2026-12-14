@@ -1,7 +1,7 @@
 import type { PerfilUsuario } from '@convoca/compartido';
-import { LogOut } from 'lucide-react';
+import { CircleUserRound, LogOut } from 'lucide-react';
 import { m } from 'motion/react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { cx } from '../ui/cx';
 import { EASE_SALIDA } from '../ui/movimiento';
 import { iniciales, nombre } from '../utils/formato';
@@ -144,21 +144,45 @@ export function NavInferior({
 }
 
 /** Quien esta en la sesion, con su boton de salir (pie de la navegacion lateral). */
+/** Quien tiene la sesion, con enlace a «Mi cuenta», y el boton para salir. */
 export function Persona({ usuario, onSalir }: { usuario: PerfilUsuario; onSalir: () => void }) {
   return (
-    <div className="flex items-center gap-3 border-t border-borde pt-4">
-      <span
-        aria-hidden
-        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-borde-fuerte bg-elevada font-cifra text-[12px] font-semibold"
+    <div className="flex items-center gap-1 border-t border-borde pt-4">
+      <Link
+        to="/mi-cuenta"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-control p-1 hover:bg-texto/6"
       >
-        {iniciales(usuario)}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-medium">{nombre(usuario)}</p>
-        <p className="truncate text-[12px] text-texto-2">{usuario.email}</p>
-      </div>
+        <span
+          aria-hidden
+          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-borde-fuerte bg-elevada font-cifra text-[12px] font-semibold"
+        >
+          {iniciales(usuario)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-medium">{nombre(usuario)}</span>
+          <span className="block truncate text-[12px] text-texto-2">{usuario.email}</span>
+          <span className="sr-only">, mi cuenta</span>
+        </span>
+      </Link>
       <BotonSalir onSalir={onSalir} />
     </div>
+  );
+}
+
+/** «Mi cuenta» en la barra superior del celular (en escritorio esta en Persona). */
+export function BotonMiCuenta({ className }: { className?: string }) {
+  return (
+    <Link
+      to="/mi-cuenta"
+      aria-label="Mi cuenta"
+      title="Mi cuenta"
+      className={cx(
+        'se-presiona inline-flex size-11 items-center justify-center rounded-control text-texto-2 hover:bg-texto/8 hover:text-texto',
+        className,
+      )}
+    >
+      <CircleUserRound aria-hidden className="size-5" />
+    </Link>
   );
 }
 

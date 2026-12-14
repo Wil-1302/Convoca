@@ -10,7 +10,7 @@ import { Campana } from './Campana';
 import { Fondo } from './Fondo';
 import { LimiteDeError } from './LimiteDeError';
 import { Marca } from './Marca';
-import { BotonSalir, NavInferior, NavLateral, Persona } from './Navegacion';
+import { BotonMiCuenta, BotonSalir, NavInferior, NavLateral, Persona } from './Navegacion';
 import { NAVEGACION, ROLES_FIRMANTES } from './navegacion';
 import { usePendientes } from '../api/consultas';
 import { Pie } from './Pie';
@@ -72,6 +72,7 @@ export function Marco() {
           </p>
           <div className="flex shrink-0 items-center gap-1">
             <Campana />
+            <BotonMiCuenta className="md:hidden" />
             <BotonSalir onSalir={salir} className="md:hidden" />
           </div>
         </header>
