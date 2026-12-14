@@ -1,5 +1,7 @@
 import { CalendarDays, House, RotateCw } from 'lucide-react';
 import { TarjetaSinConexion } from '../../layout/AvisoConexion';
+import { TiraDemo } from '../../layout/FranjaDemo';
+import { CerradoEnDemo } from '../cuentas/CerradoEnDemo';
 import { PaginaError } from '../../layout/LimiteDeError';
 import { Boton } from '../../ui/Boton';
 import { Dibujo } from '../../ui/Ilustracion';
@@ -98,6 +100,20 @@ export function Ilustraciones() {
             <TarjetaSinConexion enEspera={1} />
             <TarjetaSinConexion enEspera={3} />
           </div>
+        </Muestra>
+        <Muestra
+          nombre="TiraDemo"
+          nota="FranjaDemo la pone arriba de todas las pantallas cuando la instalación es la demo (CONVOCA_DEMO=true)."
+          ancha
+        >
+          <TiraDemo />
+        </Muestra>
+        <Muestra
+          nombre="CerradoEnDemo"
+          nota="En la demo, /registro y /recuperar muestran esto en lugar de los pasos: no sale ningún correo."
+        >
+          <CerradoEnDemo que="registro" />
+          <CerradoEnDemo que="recuperacion" />
         </Muestra>
         <Muestra
           nombre="PantallaCargando"

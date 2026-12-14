@@ -29,6 +29,8 @@ export const CODIGOS_ERROR = [
   'DEMASIADOS_CODIGOS',
   'CORREO_NO_ENVIADO',
   'USUARIO_INVALIDO',
+  // Version de demostracion
+  'CERRADO_EN_DEMO',
   // Archivos
   'ARCHIVO_INVALIDO',
   'ARCHIVO_VACIO',

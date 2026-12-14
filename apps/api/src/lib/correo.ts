@@ -74,11 +74,16 @@ function transporteSmtp(): Transporter {
 
 /**
  * Envia un correo. Con CORREO_MODO=consola (solo desarrollo y tests) lo escribe en la consola
- * de la API. Si el servidor SMTP falla responde 503: el usuario puede pedir otro codigo.
+ * de la API; con "ninguno" (la demo) no hace nada. Si el servidor SMTP falla responde 503: el usuario puede pedir otro codigo.
  */
 export async function enviarCorreo(correo: Correo): Promise<void> {
   if (env.CORREO_BUZON) {
     await appendFile(env.CORREO_BUZON, `${JSON.stringify({ ...correo, en: new Date() })}\n`);
+  }
+  if (env.CORREO_MODO === 'ninguno') {
+    // La demo: no sale nada, y no se anota a quien ni que (podria llevar un codigo).
+    console.log('[correo] la demo no envia correos: omitido');
+    return;
   }
   if (env.CORREO_MODO === 'consola') {
     if (env.NODE_ENV !== 'test') {

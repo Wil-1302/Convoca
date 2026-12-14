@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { FranjaDemo } from './layout/FranjaDemo';
 import { ConSesion } from './layout/Rutas';
 import { Marco } from './layout/Marco';
 import { Entrar } from './pantallas/Entrar';
@@ -17,35 +18,38 @@ export function Aplicacion() {
   }, [pathname]);
 
   return (
-    <Routes>
-      <Route path="/entrar" element={<Entrar />} />
-      {RUTAS.filter((r) => r.publica).map(({ ruta, pantalla }) => {
-        const Pantalla = PANTALLAS[pantalla].Componente;
-        return (
-          <Route
-            key={ruta}
-            path={ruta}
-            element={
-              <Suspense fallback={<PantallaCargando completa />}>
-                <Pantalla />
-              </Suspense>
-            }
-          />
-        );
-      })}
-      <Route
-        element={
-          <ConSesion>
-            <Marco />
-          </ConSesion>
-        }
-      >
-        {RUTAS.filter((r) => !r.publica).map(({ ruta, pantalla }) => {
+    <>
+      <FranjaDemo />
+      <Routes>
+        <Route path="/entrar" element={<Entrar />} />
+        {RUTAS.filter((r) => r.publica).map(({ ruta, pantalla }) => {
           const Pantalla = PANTALLAS[pantalla].Componente;
-          return <Route key={ruta} path={ruta} element={<Pantalla />} />;
+          return (
+            <Route
+              key={ruta}
+              path={ruta}
+              element={
+                <Suspense fallback={<PantallaCargando completa />}>
+                  <Pantalla />
+                </Suspense>
+              }
+            />
+          );
         })}
-        <Route path="*" element={<NoEncontrada />} />
-      </Route>
-    </Routes>
+        <Route
+          element={
+            <ConSesion>
+              <Marco />
+            </ConSesion>
+          }
+        >
+          {RUTAS.filter((r) => !r.publica).map(({ ruta, pantalla }) => {
+            const Pantalla = PANTALLAS[pantalla].Componente;
+            return <Route key={ruta} path={ruta} element={<Pantalla />} />;
+          })}
+          <Route path="*" element={<NoEncontrada />} />
+        </Route>
+      </Routes>
+    </>
   );
 }

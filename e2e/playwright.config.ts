@@ -74,6 +74,7 @@ export default defineConfig({
         DATABASE_URL: URL_BD_E2E,
         API_PORT: String(PUERTO_API_E2E),
         VENCER_PASOS_OPCIONALES: 'false',
+        CONVOCA_DEMO: 'false',
         CORREO_MODO: 'consola',
         CORREO_BUZON: BUZON_E2E,
         WEB_URL_PUBLICA: `http://localhost:${PUERTO_WEB_E2E}`,

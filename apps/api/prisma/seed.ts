@@ -27,7 +27,10 @@ import { cargarFuentes, cargarTramites } from './catalogo.js';
 import { normalizarEtiqueta } from '@convoca/compartido';
 import { fechaLima } from '../src/dominio/tiempo-lima.js';
 
-if (process.env.NODE_ENV === 'production') {
+// En produccion solo corre la demo (CONVOCA_DEMO=true), con su propia contrasena.
+const DEMO_EN_PRODUCCION =
+  process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO === 'true';
+if (process.env.NODE_ENV === 'production' && !DEMO_EN_PRODUCCION) {
   console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
   process.exit(1);
 }
@@ -42,7 +45,23 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 /** Para la semilla demo (seed-demo.ts), que corre despues de esta y usa la misma conexion. */
 export { prisma as prismaSemilla };
 
-export const PASSWORD_PRUEBAS = 'Convoca2026!';
+/**
+ * La contrasena de las cuentas sembradas. En desarrollo y tests, la de siempre (esta en el
+ * README). En la demo de produccion, DEMO_PASSWORD: nunca la del README, nunca escrita aqui.
+ */
+export const PASSWORD_PRUEBAS = contrasenaDeLaSemilla();
+/** Para los mensajes de la consola: la de produccion no se escribe nunca. */
+export const PASSWORD_A_LA_VISTA = DEMO_EN_PRODUCCION ? 'la de DEMO_PASSWORD' : PASSWORD_PRUEBAS;
+
+function contrasenaDeLaSemilla(): string {
+  if (!DEMO_EN_PRODUCCION) return 'Convoca2026!';
+  const contrasena = process.env.DEMO_PASSWORD ?? '';
+  if (contrasena.length < 12 || contrasena === 'Convoca2026!') {
+    console.error('La demo en produccion necesita DEMO_PASSWORD: 12 caracteres o mas, propia.');
+    process.exit(1);
+  }
+  return contrasena;
+}
 const PERIODO_ACTUAL = '26B';
 const CICLO_ACTUAL = 7;
 export const INICIO_VIGENCIA = new Date('2026-01-01');
@@ -162,7 +181,7 @@ async function sembrarUsuarios(
     // El mapa por rol apunta al usuario principal de cada rol.
     if (!persona.email) ids.set(rol, usuario.id);
   }
-  console.log(`  usuarios: ${lista.length} (contrasena: ${PASSWORD_PRUEBAS})`);
+  console.log(`  usuarios: ${lista.length} (contrasena: ${PASSWORD_A_LA_VISTA})`);
   return ids;
 }
 

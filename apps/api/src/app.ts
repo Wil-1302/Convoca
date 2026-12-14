@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import { contextoAuditoria } from './middleware/audit.js';
 import { manejarErrores, noEncontrado } from './middleware/error.js';
 import { limitarPeticiones } from './middleware/rateLimit.js';
+import { ajustesRouter } from './modulos/ajustes/ajustes.routes.js';
 import { aprobacionesRouter } from './modulos/aprobaciones/aprobaciones.routes.js';
 import { authRouter } from './modulos/auth/auth.routes.js';
 import { avisosRouter } from './modulos/avisos/avisos.routes.js';
@@ -67,6 +68,7 @@ export function crearApp({ limites = { auth: 60, general: 300 } }: OpcionesApp =
 
   // Modulos
   app.use('/api/salud', saludRouter);
+  app.use('/api/ajustes', ajustesRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/auth', cuentasRouter);
   app.use('/api/eventos', eventosRouter);

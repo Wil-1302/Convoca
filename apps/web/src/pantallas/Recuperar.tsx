@@ -6,6 +6,8 @@ import { etapaDelEnlace } from './cuentas/enlace';
 import { cuentas } from '../api/endpoints';
 import { BotonEnlace } from '../ui/Boton';
 import { Vacio } from '../ui/Vacio';
+import { useAjustes } from '../api/consultas';
+import { CerradoEnDemo } from './cuentas/CerradoEnDemo';
 import { MarcoAcceso } from './cuentas/MarcoAcceso';
 import { PasoCorreo, PasoNuevaClave } from './cuentas/PasosCuenta';
 
@@ -24,12 +26,25 @@ type Etapa =
  * primera contrasena con el codigo del correo de bienvenida («Ya tengo un código»).
  */
 export function Recuperar() {
+  const demo = useAjustes().data?.demo === true;
   // El boton del correo (codigo de recuperacion o bienvenida) trae ?correo=...&paso=codigo.
   const [parametros] = useSearchParams();
   const [enlace] = useState(() => etapaDelEnlace(parametros));
   const [etapa, setEtapa] = useState<Etapa>(
     enlace.conCodigo ? { paso: 1, correo: enlace.correo, enviado: null } : { paso: 0 },
   );
+
+  if (demo) {
+    return (
+      <MarcoAcceso
+        antetitulo="Acceso"
+        titulo="Olvidé mi contraseña"
+        bajada="Te enviamos un código a tu correo y eliges una contraseña nueva."
+      >
+        <CerradoEnDemo que="recuperacion" />
+      </MarcoAcceso>
+    );
+  }
 
   return (
     <MarcoAcceso

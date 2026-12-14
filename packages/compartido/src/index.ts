@@ -18,3 +18,4 @@ export * from './periodos.js';
 export * from './escuela.js';
 export * from './padron.js';
 export * from './registro.js';
+export * from './ajustes.js';

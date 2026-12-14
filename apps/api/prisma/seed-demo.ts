@@ -31,6 +31,7 @@ import {
 } from '@convoca/compartido';
 import {
   EstadoEvento,
+  EstadoPadron,
   ModalidadEvento,
   RolUsuario,
   TipoEvento,
@@ -45,6 +46,7 @@ import { fechaLima, instanteLima } from '../src/dominio/tiempo-lima.js';
 import { hashPassword } from '../src/lib/password.js';
 import {
   INICIO_VIGENCIA,
+  PASSWORD_A_LA_VISTA,
   PASSWORD_PRUEBAS,
   adjuntarEjemplo,
   clienteMinio,
@@ -52,8 +54,11 @@ import {
   sembrarEstudianteDePrueba,
 } from './seed.js';
 
-if (process.env.NODE_ENV === 'production') {
-  console.error('La semilla demo crea usuarios con contrasena conocida: no corre en produccion.');
+if (process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO !== 'true') {
+  console.error(
+    'La semilla demo crea usuarios con contrasena conocida: en produccion solo corre con ' +
+      'CONVOCA_DEMO=true.',
+  );
   process.exit(1);
 }
 
@@ -237,8 +242,9 @@ async function sembrarPersonas(): Promise<Map<string, number>> {
     };
     const { id } = await prisma.usuario.upsert({
       where: { email },
+      // La contrasena tambien al actualizar: la demo de produccion la cambia por la suya.
       create: { email, passwordHash, ...datos },
-      update: datos,
+      update: { passwordHash, ...datos },
       select: { id: true },
     });
     await prisma.rolAsignado.upsert({
@@ -246,10 +252,52 @@ async function sembrarPersonas(): Promise<Map<string, number>> {
       create: { usuarioId: id, rol, vigenteDesde: INICIO_VIGENCIA },
       update: { vigenteHasta: null },
     });
+    if (rol === RolUsuario.ESTUDIANTE && persona.codigoAlumno) {
+      await alPadron(email, persona.nombres, persona.apellidos, persona.codigoAlumno, id);
+    }
     ids.set(email, id);
   }
-  console.log(`  personas demo: ${ids.size} (contrasena: ${PASSWORD_PRUEBAS})`);
+  // Ingresantes que todavia no crean su cuenta: el padron de la demo tambien tiene pendientes.
+  const anio = Number(fechaLima(AHORA).slice(0, 4));
+  for (let i = 1; i <= 8; i += 1) {
+    const codigo = `${anio}20${String(900 + i).padStart(4, '0')}`;
+    await alPadron(
+      `a${codigo}@${DOMINIO}`,
+      uno(NOMBRES),
+      `${uno(APELLIDOS)} ${uno(APELLIDOS)}`,
+      codigo,
+      null,
+    );
+  }
+  console.log(`  personas demo: ${ids.size}, y en el padron (contrasena: ${PASSWORD_A_LA_VISTA})`);
   return ids;
+}
+
+/**
+ * Una fila del padron inventado: con su cuenta (REGISTRADO) o sin ella (PENDIENTE). Correos
+ * de la demo, nunca institucionales: el padron real no se mezcla con este.
+ */
+async function alPadron(
+  correo: string,
+  nombres: string,
+  apellidos: string,
+  codigo: string,
+  usuarioId: number | null,
+): Promise<void> {
+  const [apellidoPaterno = apellidos, apellidoMaterno = null] = apellidos.split(' ');
+  const datos = {
+    nombres,
+    apellidoPaterno,
+    apellidoMaterno,
+    anioIngreso: Number(codigo.slice(0, 4)),
+    estado: usuarioId === null ? EstadoPadron.PENDIENTE : EstadoPadron.REGISTRADO,
+    usuarioId,
+  };
+  await prisma.padronEstudiante.upsert({
+    where: { correo },
+    create: { correo, ...datos },
+    update: datos,
+  });
 }
 
 /** Id de una cuenta de la semilla base. */

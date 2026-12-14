@@ -130,6 +130,15 @@ describe('semilla', () => {
     }).toThrow();
   });
 
+  it('en produccion, la demo (CONVOCA_DEMO=true) exige su propia contrasena', () => {
+    const demo = { ...entornoDeLaSemilla(), NODE_ENV: 'production', CONVOCA_DEMO: 'true' };
+    for (const DEMO_PASSWORD of ['', 'corta', 'Convoca2026!']) {
+      expect(() => {
+        sembrar('seed.ts', { ...demo, DEMO_PASSWORD });
+      }, DEMO_PASSWORD).toThrow();
+    }
+  });
+
   it('las firmas de la demo forman una cadena intacta', async () => {
     const filas = await prisma.aprobacion.findMany({ orderBy: { id: 'asc' } });
     const porSolicitud = new Map<number, typeof filas>();

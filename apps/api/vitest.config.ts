@@ -39,6 +39,7 @@ export default defineConfig({
       MINIO_BUCKET: 'convoca',
       JWT_SECRET: 'secreto-de-pruebas-de-al-menos-32-caracteres',
       VENCER_PASOS_OPCIONALES: 'false',
+      CONVOCA_DEMO: 'false',
       CORREO_MODO: 'consola',
       WEB_URL_PUBLICA: 'http://localhost:5173',
     },
