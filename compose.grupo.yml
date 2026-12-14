@@ -53,7 +53,13 @@ services:
       - '8180:8443'
     environment:
       TUNEL_IP: 10.89.180.2
-    networks: [interna, publica, tunel]
+    # IP fija tambien para nginx: sin ella, como se crea antes, Docker le daria la primera
+    # libre (.2), la de cloudflared, y este no arrancaria.
+    networks:
+      interna: {}
+      publica: {}
+      tunel:
+        ipv4_address: 10.89.180.3
 
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0

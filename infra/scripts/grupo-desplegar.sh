@@ -40,10 +40,14 @@ done
 docker image ls --format '  {{.Repository}}:{{.Tag}}  {{.Size}}' | grep ":$VERSION " || true
 
 paso "Cargando en el servidor las que le faltan"
+# Por ID, no por etiqueta: un commit que no toca el codigo da la misma imagen, y entonces
+# basta con etiquetarla alla en vez de volver a subir cientos de MB.
 FALTAN=()
 for imagen in "${IMAGENES[@]}"; do
-  remoto "DOCKER_HOST=unix:///run/user/\$(id -u)/docker.sock docker image inspect $imagen" \
-    >/dev/null 2>&1 || FALTAN+=("$imagen")
+  id="$(docker image inspect -f '{{.Id}}' "$imagen")"
+  remoto "export DOCKER_HOST=unix:///run/user/\$(id -u)/docker.sock
+    docker image inspect $id >/dev/null 2>&1 && docker tag $id $imagen" ||
+    FALTAN+=("$imagen")
 done
 if ((${#FALTAN[@]})); then
   echo "  ${FALTAN[*]}"
