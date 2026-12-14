@@ -332,14 +332,14 @@ export function Componentes() {
         <Muestra ancha nombre="Vacio">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Vacio
-              ilustracion="calendario"
+              ilustracion="busqueda"
               titulo="No hay eventos con esos filtros"
               accion={<Boton>Quitar filtros</Boton>}
             >
               Prueba con otra modalidad o amplía las fechas.
             </Vacio>
             <Vacio
-              ilustracion="carpeta"
+              ilustracion="tramites"
               titulo="Todavía no tienes trámites"
               accion={
                 <Boton variante="principal" icono={Plus}>
@@ -350,14 +350,14 @@ export function Componentes() {
               Cuando pidas un permiso, aquí verás en qué paso va.
             </Vacio>
             <Vacio
-              ilustracion="bandeja"
+              ilustracion="aldia"
               titulo="Nada por firmar"
               accion={<Boton>Ver la cartelera</Boton>}
             >
               Te avisaremos cuando una solicitud llegue a tu paso.
             </Vacio>
             <Vacio
-              ilustracion="lupa"
+              ilustracion="busqueda"
               titulo="Sin resultados"
               accion={<Boton>Limpiar la búsqueda</Boton>}
             >

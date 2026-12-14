@@ -51,7 +51,7 @@ export function PiezaCierres({ cierres }: { cierres: CierreProximo[] }) {
     >
       {cierres.length === 0 ? (
         <Vacio
-          ilustracion="calendario"
+          ilustracion="inscripciones"
           titulo="No hay inscripciones abiertas"
           className="border-borde py-6"
           accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}

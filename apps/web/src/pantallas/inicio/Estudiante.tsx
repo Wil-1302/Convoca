@@ -145,7 +145,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
           >
             {datos.tramites.length === 0 ? (
               <Vacio
-                ilustracion="carpeta"
+                ilustracion="tramites"
                 titulo="No tienes trámites abiertos"
                 className="border-borde py-6"
               >

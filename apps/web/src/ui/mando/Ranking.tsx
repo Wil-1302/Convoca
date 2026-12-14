@@ -35,7 +35,7 @@ export function PiezaRanking({
     >
       {!algunaParticipo ? (
         <Vacio
-          ilustracion="sello"
+          ilustracion="cumbre"
           titulo="Todavía nadie abre la temporada"
           className="border-borde py-6"
         >

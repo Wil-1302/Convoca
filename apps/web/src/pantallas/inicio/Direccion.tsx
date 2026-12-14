@@ -59,7 +59,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           >
             {datos.porCiclo.length === 0 ? (
               <Vacio
-                ilustracion="lupa"
+                ilustracion="personas"
                 titulo="Sin estudiantes con ciclo"
                 className="border-borde py-6"
               >
@@ -113,8 +113,8 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
             frase="Solicitudes abiertas según quién debe actuar, y cuántos días llevan esperando en promedio."
           >
             {datos.atascos.length === 0 ? (
-              <Vacio ilustracion="sello" titulo="Nada atascado" className="border-borde py-6">
-                No hay solicitudes esperando en ningún paso de la cadena.
+              <Vacio ilustracion="fluye" titulo="Nada atascado" className="border-borde py-6">
+                No hay trámites esperando en ningún paso de la cadena.
               </Vacio>
             ) : (
               <ul className="flex flex-col gap-3">

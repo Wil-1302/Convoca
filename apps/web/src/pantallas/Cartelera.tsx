@@ -320,7 +320,7 @@ export function Cartelera() {
       ) : eventos.length === 0 ? (
         hayFiltros ? (
           <Vacio
-            ilustracion="lupa"
+            ilustracion="busqueda"
             titulo="No hay eventos con esos filtros"
             accion={<Boton onClick={limpiar}>Quitar filtros</Boton>}
           >
@@ -328,7 +328,7 @@ export function Cartelera() {
           </Vacio>
         ) : (
           <Vacio
-            ilustracion="calendario"
+            ilustracion="cartelera"
             titulo="Todavía no hay eventos publicados"
             accion={
               <BotonEnlace to="/eventos/nuevo" icono={Plus}>

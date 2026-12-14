@@ -78,3 +78,14 @@ export function erroresPorCampo(error: unknown): Record<string, string> {
   }
   return salida;
 }
+
+/**
+ * Si el JS de una pantalla no llego (sin conexion o una version nueva publicada mientras
+ * tanto), el import dinamico falla con alguno de estos mensajes segun el navegador.
+ */
+const SIN_DESCARGA =
+  /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i;
+
+export function esFallaDeDescarga(error: unknown): boolean {
+  return error instanceof Error && SIN_DESCARGA.test(error.message);
+}

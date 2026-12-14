@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { ErrorApi } from './api/cliente';
 import { Aplicacion } from './Aplicacion';
+import { LimiteDeError } from './layout/LimiteDeError';
 import { precargarRuta } from './rutas';
 import { SesionProveedor } from './session/Sesion';
 import { vigilarLatidos } from './utils/latidos';
@@ -42,7 +43,9 @@ createRoot(raiz).render(
           */}
           <LazyMotion features={domAnimation} strict>
             <MotionConfig reducedMotion="user">
-              <Aplicacion />
+              <LimiteDeError completa>
+                <Aplicacion />
+              </LimiteDeError>
             </MotionConfig>
           </LazyMotion>
         </SesionProveedor>

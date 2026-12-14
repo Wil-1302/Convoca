@@ -19,6 +19,7 @@ import { ChipClaseFila, ChipPadron } from '../../ui/ChipsCuenta';
 import { clasesControl } from '../../ui/clases';
 import { cx } from '../../ui/cx';
 import { ErrorEnLinea } from '../../ui/MensajeError';
+import { Vacio } from '../../ui/Vacio';
 
 const nombreCompleto = (e: Pick<FilaPadron, 'apellidoPaterno' | 'apellidoMaterno' | 'nombres'>) =>
   `${[e.apellidoPaterno, e.apellidoMaterno].filter(Boolean).join(' ')}, ${e.nombres}`;
@@ -379,9 +380,9 @@ export function VistaPrevia({
         ))}
       </div>
       {visibles.length === 0 ? (
-        <p className="rounded-tarjeta border border-dashed border-borde-fuerte p-4 text-center text-texto-2">
-          No hay filas en este grupo.
-        </p>
+        <Vacio ilustracion="busqueda" titulo="No hay filas en este grupo" className="py-6">
+          Elige otro grupo arriba para ver sus filas.
+        </Vacio>
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Filas leídas">
           {visibles.map(({ fila, indice }) => {

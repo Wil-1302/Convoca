@@ -104,8 +104,8 @@ export function Tramites() {
           onReintentar={() => void consulta.refetch()}
         />
       ) : todas.length === 0 ? (
-        <Vacio ilustracion="carpeta" titulo="Todavía no tienes trámites" accion={nuevo}>
-          Cuando pidas un permiso, aquí verás quién lo está revisando.
+        <Vacio ilustracion="tramites" titulo="Todavía no tienes trámites" accion={nuevo}>
+          Cuando inicies un trámite, aquí verás quién lo está revisando.
         </Vacio>
       ) : (
         <div className="flex flex-col gap-8">

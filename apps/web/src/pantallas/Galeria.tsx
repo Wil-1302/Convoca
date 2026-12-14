@@ -7,6 +7,7 @@ import { Cartelera } from './galeria/Cartelera';
 import { Componentes, Estructura } from './galeria/Componentes';
 import { Cuentas } from './galeria/Cuentas';
 import { Fundamentos } from './galeria/Fundamentos';
+import { Ilustraciones } from './galeria/Ilustraciones';
 import { PiezasMando, Tableros } from './galeria/Mando';
 import { Tramites } from './galeria/Tramites';
 
@@ -24,6 +25,7 @@ const INDICE = [
   ['mando', 'Mando'],
   ['tableros', 'Tableros'],
   ['cuentas', 'Cuentas'],
+  ['ilustraciones', 'Ilustraciones'],
 ] as const;
 
 /**
@@ -80,6 +82,7 @@ export function Galeria() {
         <PiezasMando />
         <Tableros />
         <Cuentas />
+        <Ilustraciones />
       </m.main>
     </div>
   );

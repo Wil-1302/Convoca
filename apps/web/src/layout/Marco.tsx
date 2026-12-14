@@ -8,6 +8,7 @@ import { variantesPagina } from '../ui/movimiento';
 import { PantallaCargando } from '../ui/PantallaCargando';
 import { Campana } from './Campana';
 import { Fondo } from './Fondo';
+import { LimiteDeError } from './LimiteDeError';
 import { Marca } from './Marca';
 import { BotonSalir, NavInferior, NavLateral, Persona } from './Navegacion';
 import { NAVEGACION, ROLES_FIRMANTES } from './navegacion';
@@ -84,9 +85,11 @@ export function Marco() {
         >
           <m.div key={pathname} {...variantesPagina}>
             {/* El JS de cada pantalla llega aparte (rutas.ts): mientras, su esqueleto. */}
-            <Suspense fallback={<PantallaCargando />}>
-              <Outlet />
-            </Suspense>
+            <LimiteDeError reiniciarCon={pathname}>
+              <Suspense fallback={<PantallaCargando />}>
+                <Outlet />
+              </Suspense>
+            </LimiteDeError>
           </m.div>
         </main>
 

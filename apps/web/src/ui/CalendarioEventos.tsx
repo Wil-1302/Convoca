@@ -6,6 +6,7 @@ import { fechaLarga, hora, hoyEnLima, isoDeLima } from '../utils/formato';
 import { MODALIDADES } from './catalogos';
 import { cx } from './cx';
 import { Bloque } from './Esqueleto';
+import { Vacio } from './Vacio';
 
 /**
  * Calendario de la cartelera, hecho a mano (sin libreria). En pantallas medianas, el mes en
@@ -191,9 +192,13 @@ export function CalendarioEventos({
             ))}
           </div>
         ) : conEventos.length === 0 ? (
-          <p className="rounded-tarjeta border border-borde bg-superficie p-4 text-[14px] text-texto-2">
-            No hay eventos en {tituloMes(mes).toLowerCase()}.
-          </p>
+          <Vacio
+            ilustracion="calendario"
+            titulo={`No hay eventos en ${tituloMes(mes).toLowerCase()}`}
+            className="py-6"
+          >
+            Prueba con el mes siguiente o mira la lista.
+          </Vacio>
         ) : (
           <ol className="flex flex-col gap-4">
             {conEventos.map((dia) => (

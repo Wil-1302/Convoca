@@ -208,7 +208,7 @@ export function Bandeja() {
           </p>
           {visibles.length === 0 ? (
             <Vacio
-              ilustracion="lupa"
+              ilustracion="busqueda"
               titulo="Nada coincide"
               accion={
                 <Boton

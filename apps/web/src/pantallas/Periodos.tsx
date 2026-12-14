@@ -161,8 +161,8 @@ export function Periodos() {
 
   if (!puedeVer) {
     return (
-      <Vacio ilustracion="calendario" titulo="Esta pantalla es de dirección y administración">
-        Los periodos académicos los cargan la dirección y la administración de la escuela.
+      <Vacio ilustracion="acceso" titulo="Esta pantalla es de dirección y administración">
+        Los semestres académicos los cargan la dirección y la administración de la escuela.
       </Vacio>
     );
   }
@@ -203,7 +203,7 @@ export function Periodos() {
           onReintentar={() => void lista.refetch()}
         />
       ) : lista.data.length === 0 ? (
-        <Vacio ilustracion="calendario" titulo="Todavía no hay periodos" accion={nuevo}>
+        <Vacio ilustracion="periodos" titulo="Todavía no hay semestres" accion={nuevo}>
           Carga el semestre en curso para que los tableros cuenten por él.
         </Vacio>
       ) : (

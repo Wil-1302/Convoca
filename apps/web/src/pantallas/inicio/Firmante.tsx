@@ -60,7 +60,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
           >
             {datos.pendientes.length === 0 ? (
               <Vacio
-                ilustracion="bandeja"
+                ilustracion="aldia"
                 titulo="Nada espera tu firma"
                 className="border-borde py-6"
               >

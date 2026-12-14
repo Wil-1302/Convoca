@@ -103,7 +103,7 @@ export function Campana() {
                   onReintentar={() => void consulta.refetch()}
                 />
               ) : consulta.data.avisos.length === 0 ? (
-                <Vacio ilustracion="campana" titulo="Todo al día" className="m-3 border-0">
+                <Vacio ilustracion="avisos" titulo="Todo al día" className="m-3 border-0">
                   Aquí te avisaremos cuando alguien revise tus trámites o te toque firmar uno.
                 </Vacio>
               ) : (
