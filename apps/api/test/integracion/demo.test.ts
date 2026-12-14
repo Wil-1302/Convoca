@@ -36,6 +36,15 @@ describe('modo demo', () => {
     }
   });
 
+  it('no crea cuentas de personal (no saldria su correo de bienvenida)', async () => {
+    env.CONVOCA_DEMO = true;
+    const res = await request(app)
+      .post('/api/usuarios')
+      .set('Authorization', tokenAdmin)
+      .send({ email: 'nuevo@convoca.test', nombres: 'Ana', apellidos: 'Rojas', rol: 'DOCENTE' });
+    expect(res.body.error?.codigo).toBe('CERRADO_EN_DEMO');
+  });
+
   it('no deja importar un padron', async () => {
     env.CONVOCA_DEMO = true;
     const res = await request(app)

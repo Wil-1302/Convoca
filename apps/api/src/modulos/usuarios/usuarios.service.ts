@@ -15,6 +15,7 @@ import type {
   UsuarioAdmin,
 } from './usuarios.schema.js';
 import { enviarBienvenida } from '../cuentas/cuentas.service.js';
+import { cerradoEnDemo } from '../../lib/demo.js';
 
 /**
  * Busqueda de personas para los formularios de tramite. Devuelve solo lo que el formulario
@@ -134,6 +135,9 @@ export async function listarUsuariosAdmin({
  * contraseña» (le llega un codigo a su correo).
  */
 export async function crearPersonal(datos: CrearPersonal): Promise<PersonalCreado> {
+  cerradoEnDemo(
+    'En la demo no se crean cuentas: no sale el correo de bienvenida para elegir la contraseña.',
+  );
   const hoy = hoyLima();
   const delPadron = await prisma.padronEstudiante.findUnique({
     where: { correo: datos.email },
