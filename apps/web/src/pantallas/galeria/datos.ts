@@ -3,6 +3,7 @@
  * que las cuentas regresivas y la linea del semestre se vean como en la app.
  */
 import {
+  nombrePeriodo,
   type EstadoSolicitud,
   type Semestre,
   type EventoResumen,
@@ -127,9 +128,10 @@ const diaRelativo = (dias: number) => desdeAhora(dias * DIA).slice(0, 10);
 function semestreDeHoy(): Semestre {
   const hoy = hoyEnLima();
   const anio = hoy.slice(0, 4);
-  return Number(hoy.slice(5, 7)) >= 8
-    ? { codigo: `${anio}-II`, desde: `${anio}-08-01`, hasta: `${anio}-12-31` }
-    : { codigo: `${anio}-I`, desde: `${anio}-03-16`, hasta: `${anio}-07-31` };
+  const nombre = nombrePeriodo(Number(anio), Number(hoy.slice(5, 7)) >= 8 ? 'B' : 'A');
+  return nombre.endsWith('B')
+    ? { codigo: nombre, desde: `${anio}-08-01`, hasta: `${anio}-12-31` }
+    : { codigo: nombre, desde: `${anio}-03-16`, hasta: `${anio}-07-31` };
 }
 
 export const SEMESTRE = semestreDeHoy();

@@ -25,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import {
   DOMINIO_INSTITUCIONAL,
   esquemaCamposSchema,
+  nombrePeriodo,
   type Campo,
   type RolUsuario as Rol,
 } from '@convoca/compartido';
@@ -914,17 +915,20 @@ async function exigirBaseSinPadronReal(): Promise<void> {
 }
 
 /**
- * Los periodos del anio pasado y de este: el I de marzo a julio y el II de agosto a fin de
- * anio (la demo no conoce el calendario real; en produccion los carga la direccion). Devuelve
- * el nombre del vigente.
+ * Los periodos del anio pasado y de este, con nombre de e-UNDAC: el A de marzo a julio y el B
+ * de agosto a fin de anio (la demo no conoce el calendario real; en produccion los carga la
+ * direccion). Devuelve el nombre del vigente. Una base sembrada antes con el formato viejo
+ * (2026-I, 2026-II) se renombra, junto con su presupuesto, en vez de solaparse.
  */
 async function sembrarPeriodos(): Promise<string> {
   const anio = Number(fechaLima(AHORA).slice(0, 4));
   for (const a of [anio - 1, anio]) {
-    for (const [nombre, inicio, fin] of [
-      [`${a}-I`, `${a}-03-16`, `${a}-07-31`],
-      [`${a}-II`, `${a}-08-01`, `${a}-12-31`],
+    for (const [nombre, viejo, inicio, fin] of [
+      [nombrePeriodo(a, 'A'), `${a}-I`, `${a}-03-16`, `${a}-07-31`],
+      [nombrePeriodo(a, 'B'), `${a}-II`, `${a}-08-01`, `${a}-12-31`],
     ] as const) {
+      await prisma.periodoAcademico.updateMany({ where: { nombre: viejo }, data: { nombre } });
+      await prisma.presupuesto.updateMany({ where: { periodo: viejo }, data: { periodo: nombre } });
       await prisma.periodoAcademico.upsert({
         where: { nombre },
         create: {
@@ -937,7 +941,7 @@ async function sembrarPeriodos(): Promise<string> {
     }
   }
   console.log(`  periodos academicos ${anio - 1} y ${anio}`);
-  return Number(fechaLima(AHORA).slice(5, 7)) >= 8 ? `${anio}-II` : `${anio}-I`;
+  return nombrePeriodo(anio, Number(fechaLima(AHORA).slice(5, 7)) >= 8 ? 'B' : 'A');
 }
 
 async function main(): Promise<void> {

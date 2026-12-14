@@ -181,8 +181,8 @@ export const TRAMITES: DefinicionTramite[] = [
         ['INTERNACIONAL', 'Internacional'],
       ]),
       seleccion('semestre', 'Semestre de movilidad', [
-        ['2027-I', '2027-I'],
-        ['2027-II', '2027-II'],
+        ['27A', '27A (marzo a julio)'],
+        ['27B', '27B (agosto a diciembre)'],
       ]),
       texto('programa', 'Programa o convenio de movilidad', false),
       texto('cursosConvalidar', 'Cursos que se proponen convalidar'),

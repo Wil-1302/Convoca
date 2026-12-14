@@ -12,13 +12,13 @@ import {
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
 /**
- * Un semestre pequeno y con fecha fija (hoy = 15 de octubre de 2026, semestre 2026-II):
+ * Un semestre pequeno y con fecha fija (hoy = 15 de octubre de 2026, semestre 26B):
  *   - ana (2023) fue a un hackaton de septiembre con permiso APROBADO, con beto (2023)
  *   - ana tiene ademas un congreso RECHAZADO (no cuenta) y un apoyo ENVIADO hace 3 dias
  *   - caro (2024) no fue a nada
- *   - un hackaton de marzo (2026-I) aprobado para ana: cuenta para insignias, no para el semestre
+ *   - un hackaton de marzo (26A) aprobado para ana: cuenta para insignias, no para el semestre
  *   - un apoyo APROBADO por S/ 640 de los 800 que pidio (lo que suma es lo aprobado)
- * Los periodos 2026-I y 2026-II estan cargados en periodos_academicos.
+ * Los periodos 26A y 26B estan cargados en periodos_academicos.
  * Cadena de los tramites de prueba: un solo paso DIRECTOR (sin docente responsable).
  */
 const AHORA = instanteLima('2026-10-15', '12:00');
@@ -41,8 +41,8 @@ beforeAll(async () => {
   await estudiante('2024200001', 6); // caro
   await prisma.periodoAcademico.createMany({
     data: [
-      { nombre: '2026-I', inicio: new Date('2026-03-16'), fin: new Date('2026-07-31') },
-      { nombre: '2026-II', inicio: new Date('2026-08-01'), fin: new Date('2026-12-31') },
+      { nombre: '26A', inicio: new Date('2026-03-16'), fin: new Date('2026-07-31') },
+      { nombre: '26B', inicio: new Date('2026-08-01'), fin: new Date('2026-12-31') },
     ],
   });
   director = await crearUsuario(['DIRECTOR']);
@@ -163,7 +163,7 @@ beforeAll(async () => {
   await solicitud(apoyo.id, 'ENVIADA', congreso.id, [ana.id], instanteLima('2026-10-12', '12:00'), {
     montoSolicitado: 500,
   });
-  await prisma.presupuesto.create({ data: { periodo: '2026-II', montoTotal: 10000 } });
+  await prisma.presupuesto.create({ data: { periodo: '26B', montoTotal: 10000 } });
 }, 30_000);
 
 afterAll(desconectarPrisma);
@@ -190,7 +190,7 @@ describe('permisos', () => {
 describe('cifras', () => {
   it('estudiante: participaciones del semestre, insignias y su promocion', async () => {
     const t = await tableroEstudiante({ id: ana.id, roles: ['ESTUDIANTE'] }, AHORA);
-    expect(t.semestre?.codigo).toBe('2026-II');
+    expect(t.semestre?.codigo).toBe('26B');
     // El hackaton de septiembre (dos tramites aprobados, una sola participacion); el de
     // marzo es de otro semestre y el congreso fue rechazado.
     expect(t.participaciones).toBe(1);

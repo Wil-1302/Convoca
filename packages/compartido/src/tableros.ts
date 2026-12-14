@@ -39,7 +39,7 @@ export function tableroDe(roles: readonly RolUsuario[]): Tablero {
 
 /** El periodo vigente tal como lo ven los tableros. */
 export interface Semestre {
-  /** El nombre del periodo: "2026-I", "2026-II". */
+  /** El nombre del periodo, como en e-UNDAC: "26A", "26B". */
   codigo: string;
   /** Primer y ultimo dia, "AAAA-MM-DD" (dias de Lima). */
   desde: string;

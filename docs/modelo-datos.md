@@ -31,7 +31,7 @@ Este documento explica qué guarda cada tabla y por qué el modelo tiene la form
 | `cursos`               | Curso dictado en un periodo (`codigo` + `periodo` es único) con su docente.                                                                                                                                                                                                                                                                                                  |
 | `horarios`             | Bloques semanales del curso: `dia_semana` ISO (1 = lunes), hora de inicio y de fin, aula.                                                                                                                                                                                                                                                                                    |
 | `matriculas`           | Estudiante en un curso en un periodo (único por los tres).                                                                                                                                                                                                                                                                                                                   |
-| `periodos_academicos`  | Los periodos (`2026-I`, `2026-II`…) con su primer y último día. Los carga dirección en `/admin/periodos`; los tableros cuentan por ellos. No se solapan (restricción `EXCLUDE` con `daterange`) y el nombre es único.                                                                                                                                                        |
+| `periodos_academicos`  | Los periodos (`26A`, `26B`…, como en e-UNDAC) con su primer y último día. Los carga dirección en `/admin/periodos`; los tableros cuentan por ellos. No se solapan (restricción `EXCLUDE` con `daterange`) y el nombre es único.                                                                                                                                              |
 
 Con `horarios` y `matriculas` se calcula qué clases pierde un estudiante en las fechas de un
 trámite (ver `clases_afectadas`).
@@ -267,7 +267,7 @@ regla permite adivinar el correo de cualquiera, el registro exige un código env
   `Convoca2026!`. Ningún estudiante: los reales se registran desde el padrón, y el inventado
   `estudiante@convoca.test` lo crea la semilla demo. La semilla se niega a correr con
   `NODE_ENV=production`.
-- **3 cursos del ciclo VII, periodo 2026-II** (la semilla demo matricula en los tres a
+- **3 cursos del ciclo VII, periodo 26B** (la semilla demo matricula en los tres a
   `estudiante@`):
 
   | Día       | Hora        | Curso                             | Docente |

@@ -110,7 +110,7 @@ beforeAll(async () => {
       ciclo: 7,
       creditos: 4,
       docenteId: personas.tutor.id,
-      periodo: '2026-II',
+      periodo: '26B',
       horarios: {
         create: [1, 3].map((diaSemana) => ({
           diaSemana,
@@ -122,7 +122,7 @@ beforeAll(async () => {
     },
   });
   await prisma.matricula.create({
-    data: { usuarioId: personas.estudiante.id, cursoId: curso.id, periodo: '2026-II' },
+    data: { usuarioId: personas.estudiante.id, cursoId: curso.id, periodo: '26B' },
   });
 
   const catalogo = await pedir('get', '/api/tipos-tramite', 'estudiante');

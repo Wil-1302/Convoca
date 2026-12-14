@@ -43,7 +43,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 export { prisma as prismaSemilla };
 
 export const PASSWORD_PRUEBAS = 'Convoca2026!';
-const PERIODO_ACTUAL = '2026-II';
+const PERIODO_ACTUAL = '26B';
 const CICLO_ACTUAL = 7;
 export const INICIO_VIGENCIA = new Date('2026-01-01');
 
@@ -220,7 +220,19 @@ const CURSOS: DefinicionCurso[] = [
   },
 ];
 
+/** El mismo periodo con el nombre de antes de usar el formato de e-UNDAC. */
+const PERIODO_ANTERIOR = '2026-II';
+
 async function sembrarCursos(usuarios: Map<RolUsuario, number>): Promise<void> {
+  // Una base sembrada con el nombre viejo se renombra en vez de duplicar cursos y matriculas.
+  await prisma.curso.updateMany({
+    where: { periodo: PERIODO_ANTERIOR, codigo: { in: CURSOS.map((c) => c.codigo) } },
+    data: { periodo: PERIODO_ACTUAL },
+  });
+  await prisma.matricula.updateMany({
+    where: { periodo: PERIODO_ANTERIOR, curso: { codigo: { in: CURSOS.map((c) => c.codigo) } } },
+    data: { periodo: PERIODO_ACTUAL },
+  });
   for (const { horarios, docente, ...curso } of CURSOS) {
     const datos = {
       nombre: curso.nombre,

@@ -56,7 +56,7 @@ function FormularioPeriodo({
       <Campo
         etiqueta="Nombre"
         obligatorio
-        ayuda="Como se dice en la escuela: 2026-I, 2026-II."
+        ayuda="Como en e-UNDAC: 26A, 26B."
         error={errores.nombre ?? delServidor.nombre}
       >
         {({ id, describedBy, invalido }) => (

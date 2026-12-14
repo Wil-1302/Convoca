@@ -24,7 +24,7 @@ describe('tableroDe', () => {
 
 describe('mesesDe', () => {
   it('lista los meses que toca el periodo', () => {
-    expect(mesesDe({ codigo: '2026-II', desde: '2026-08-17', hasta: '2026-12-18' })).toEqual([
+    expect(mesesDe({ codigo: '26B', desde: '2026-08-17', hasta: '2026-12-18' })).toEqual([
       '2026-08',
       '2026-09',
       '2026-10',
@@ -92,7 +92,7 @@ describe('calcularInsignias', () => {
   const p = (tipo: Participacion['tipo'], fecha: string): Participacion => ({
     tipo,
     fecha,
-    semestre: fecha < '2026-08-01' ? '2026-I' : '2026-II',
+    semestre: fecha < '2026-08-01' ? '26A' : '26B',
   });
 
   it('sin participaciones no hay ninguna', () => {

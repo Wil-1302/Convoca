@@ -70,7 +70,7 @@ let equipoId = 0;
 
 async function crearCurso(codigo: string, docenteId: number): Promise<number> {
   const curso = await prisma.curso.create({
-    data: { codigo, nombre: codigo, ciclo: 7, creditos: 3, docenteId, periodo: '2026-II' },
+    data: { codigo, nombre: codigo, ciclo: 7, creditos: 3, docenteId, periodo: '26B' },
   });
   return curso.id;
 }
@@ -118,14 +118,14 @@ beforeAll(async () => {
   const cursoRetiro = await crearCurso('SIS-703', personas.docenteRetiro.id);
   await prisma.matricula.createMany({
     data: [
-      { usuarioId: personas.estudiante.id, cursoId: cursoDocente, periodo: '2026-II' },
+      { usuarioId: personas.estudiante.id, cursoId: cursoDocente, periodo: '26B' },
       {
         usuarioId: personas.estudiante.id,
         cursoId: cursoRetiro,
-        periodo: '2026-II',
+        periodo: '26B',
         estado: 'RETIRADA',
       },
-      { usuarioId: personas.estudiante2.id, cursoId: cursoDocente2, periodo: '2026-II' },
+      { usuarioId: personas.estudiante2.id, cursoId: cursoDocente2, periodo: '26B' },
     ],
   });
 
