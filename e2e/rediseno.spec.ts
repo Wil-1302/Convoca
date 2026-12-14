@@ -88,10 +88,10 @@ async function etapa2(page: Page, sacar: Sacar) {
 
   await page.goto('/cartelera?q=andina');
   await page
-    .getByRole('link', { name: /Hackaton Andina/ })
+    .getByRole('link', { name: /Hackatón Andina/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: /Hackaton Andina/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Hackatón Andina/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Requisitos' })).toBeVisible();
   await sacar('evento-propio');
 
@@ -153,14 +153,14 @@ async function etapa3(page: Page, sacar: Sacar) {
   // El tramite pide un evento: se busca entre todos antes de crear el borrador.
   await page.getByRole('button', { name: /Permiso para participar en hackatón/ }).click();
   await page.getByRole('combobox').fill('andina');
-  await page.getByRole('option', { name: /Hackaton Andina/ }).click();
+  await page.getByRole('option', { name: /Hackatón Andina/ }).click();
   await sacar('elegir-evento');
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.getByText(/Paso 1 de 4/)).toBeVisible();
   const id = /\/tramites\/(\d+)/.exec(page.url())?.[1] ?? '';
 
   await page.getByLabel('Nombre del equipo').fill('Los Cóndores');
-  await page.getByLabel('Docente responsable').selectOption({ label: 'Maria Elena Cardenas Soto' });
+  await page.getByLabel('Docente responsable').selectOption({ label: 'María Elena Cárdenas Soto' });
   const { desde, hasta } = diasDeLaHackaton();
   await page.getByLabel('Desde (salida)').fill(desde);
   await page.getByLabel('Hasta (retorno)').fill(hasta);

@@ -52,6 +52,7 @@ import {
   clienteMinio,
   prismaSemilla as prisma,
   sembrarEstudianteDePrueba,
+  sinTildes,
 } from './seed.js';
 
 if (process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO !== 'true') {
@@ -98,14 +99,14 @@ const enDias = (dias: number, hora = '09:00'): Date =>
 // ---------------------------------------------------------------------------
 
 const NOMBRES = [
-  'Ana Lucia',
+  'Ana Lucía',
   'Bruno',
   'Carla',
   'Diego Armando',
   'Elena',
   'Fernando',
   'Gabriela',
-  'Hector',
+  'Héctor',
   'Isabel',
   'Jhon',
   'Karen',
@@ -114,7 +115,7 @@ const NOMBRES = [
   'Nilton',
   'Olga',
   'Percy',
-  'Rocio',
+  'Rocío',
   'Sergio',
   'Tania',
   'Ulises',
@@ -124,35 +125,35 @@ const NOMBRES = [
   'Zaida',
   'Alexis',
   'Brenda',
-  'Cesar',
+  'César',
   'Daniela',
   'Edwin',
   'Flor',
   'Gustavo',
   'Heidy',
-  'Ivan',
-  'Jazmin',
+  'Iván',
+  'Jazmín',
   'Kevin',
   'Lizbeth',
 ];
 const APELLIDOS = [
   'Quispe',
-  'Huaman',
+  'Huamán',
   'Rojas',
   'Ticse',
   'Espinoza',
-  'Cardenas',
+  'Cárdenas',
   'Meza',
   'Palacios',
   'Galarza',
   'Huaringa',
   'Laureano',
   'Atencio',
-  'Cristobal',
+  'Cristóbal',
   'Ricse',
   'Chamorro',
   'Inga',
-  'Vilchez',
+  'Vílchez',
   'Bernardo',
   'Soto',
   'Ponce',
@@ -203,13 +204,13 @@ function personasDemo(): Persona[] {
     {
       email: `tutor.cristobal@${DOMINIO}`,
       nombres: 'Edgar',
-      apellidos: 'Cristobal Ricse',
+      apellidos: 'Cristóbal Ricse',
       rol: RolUsuario.TUTOR,
     },
     {
       email: `docente.inga@${DOMINIO}`,
       nombres: 'Marco Antonio',
-      apellidos: 'Inga Vilchez',
+      apellidos: 'Inga Vílchez',
       rol: RolUsuario.DOCENTE,
     },
   ];
@@ -326,11 +327,11 @@ interface DefinicionEvento {
 
 const EVENTOS: DefinicionEvento[] = [
   {
-    titulo: 'Hackathon Mineria Segura 2026',
+    titulo: 'Hackathon Minería Segura 2026',
     tipo: TipoEvento.HACKATON,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Cerro de Pasco',
-    organizador: 'Camara Minera del Centro',
+    organizador: 'Cámara Minera del Centro',
     inicio: -220,
     duracion: 2,
   },
@@ -344,20 +345,20 @@ const EVENTOS: DefinicionEvento[] = [
     duracion: 1,
   },
   {
-    titulo: 'Congreso Regional de Ingenieria de Sistemas y Computacion',
+    titulo: 'Congreso Regional de Ingeniería de Sistemas y Computación',
     tipo: TipoEvento.CONGRESO,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Huancayo',
-    organizador: 'Colegio de Ingenieros - CD Junin',
+    organizador: 'Colegio de Ingenieros - CD Junín',
     inicio: -95,
     duracion: 3,
   },
   {
-    titulo: 'Concurso Regional de Programacion Competitiva',
+    titulo: 'Concurso Regional de Programación Competitiva',
     tipo: TipoEvento.CONCURSO,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Lima',
-    organizador: 'Red de Programacion Competitiva del Peru',
+    organizador: 'Red de Programación Competitiva del Perú',
     inicio: -80,
     duracion: 1,
   },
@@ -371,11 +372,11 @@ const EVENTOS: DefinicionEvento[] = [
     duracion: 2,
   },
   {
-    titulo: 'Feria de Innovacion Tecnologica del Centro',
+    titulo: 'Feria de Innovación Tecnológica del Centro',
     tipo: TipoEvento.FERIA,
     modalidad: ModalidadEvento.PRESENCIAL,
-    ciudad: 'Huanuco',
-    organizador: 'Gobierno Regional de Huanuco',
+    ciudad: 'Huánuco',
+    organizador: 'Gobierno Regional de Huánuco',
     inicio: -60,
     duracion: 2,
   },
@@ -393,12 +394,12 @@ const EVENTOS: DefinicionEvento[] = [
     tipo: TipoEvento.CONGRESO,
     modalidad: ModalidadEvento.HIBRIDO,
     ciudad: 'Lima',
-    organizador: 'Sociedad Peruana de Estadistica e Informatica',
+    organizador: 'Sociedad Peruana de Estadística e Informática',
     inicio: -30,
     duracion: 3,
   },
   {
-    titulo: 'Dataton Datos Abiertos Peru',
+    titulo: 'Datatón Datos Abiertos Perú',
     tipo: TipoEvento.HACKATON,
     modalidad: ModalidadEvento.VIRTUAL,
     ciudad: null,
@@ -411,12 +412,12 @@ const EVENTOS: DefinicionEvento[] = [
     tipo: TipoEvento.TALLER,
     modalidad: ModalidadEvento.VIRTUAL,
     ciudad: null,
-    organizador: 'Comunidad Cloud Peru',
+    organizador: 'Comunidad Cloud Perú',
     inicio: -8,
     duracion: 1,
   },
   {
-    titulo: 'Hackathon Ciudades Inteligentes Junin',
+    titulo: 'Hackathon Ciudades Inteligentes Junín',
     tipo: TipoEvento.HACKATON,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Huancayo',
@@ -430,17 +431,17 @@ const EVENTOS: DefinicionEvento[] = [
     tipo: TipoEvento.CONGRESO,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Lima',
-    organizador: 'Asociacion Peruana de Software',
+    organizador: 'Asociación Peruana de Software',
     inicio: 25,
     duracion: 3,
     cierre: 9,
   },
   {
-    titulo: 'Concurso Nacional de Robotica Educativa',
+    titulo: 'Concurso Nacional de Robótica Educativa',
     tipo: TipoEvento.CONCURSO,
     modalidad: ModalidadEvento.PRESENCIAL,
     ciudad: 'Arequipa',
-    organizador: 'Red Peruana de Robotica',
+    organizador: 'Red Peruana de Robótica',
     inicio: 40,
     duracion: 2,
     cierre: 2,
@@ -474,6 +475,22 @@ interface EventoSembrado {
   fin: Date;
 }
 
+/** Lo que dice «De qué se trata» en cada evento inventado, segun su tipo. */
+const DE_QUE_SE_TRATA: Record<TipoEvento, string> = {
+  HACKATON:
+    'Equipos de estudiantes construyen en pocos días una solución a un reto planteado por los organizadores. Hay mentorías y un jurado elige a los ganadores.',
+  CONGRESO:
+    'Ponencias, pósteres y talleres para estudiantes, docentes e investigadores. Se puede asistir o presentar un trabajo.',
+  CONCURSO:
+    'Competencia por equipos con jurado y premios para los primeros puestos. Las bases detallan las categorías y los requisitos.',
+  BECA: 'Convocatoria de beca para estudiantes de pregrado. Las bases detallan los requisitos y los documentos.',
+  TALLER:
+    'Taller práctico con cupos limitados. Lleva tu laptop: se trabaja sobre ejercicios desde el primer día.',
+  FERIA:
+    'Feria abierta con stands de empresas, proyectos de estudiantes y charlas cortas. Ideal para hacer contactos.',
+  OTRO: 'Evento abierto a estudiantes de la escuela. Revisa la página oficial para los detalles.',
+};
+
 async function sembrarEventos(): Promise<EventoSembrado[]> {
   const promotorId = await base('promotor@convoca.test');
   const directorId = await base('director@convoca.test');
@@ -484,12 +501,12 @@ async function sembrarEventos(): Promise<EventoSembrado[]> {
     const datos = {
       titulo: def.titulo,
       tipo: def.tipo,
-      descripcion: `${def.titulo}: evento de la semilla demo de Convoca, con fechas relativas al dia en que se sembro.`,
+      descripcion: DE_QUE_SE_TRATA[def.tipo],
       organizador: def.organizador,
       modalidad: def.modalidad,
       sede: def.ciudad ? `Sede central, ${def.ciudad}` : null,
       ciudad: def.ciudad,
-      pais: 'Peru',
+      pais: 'Perú',
       fechaInicio: inicio,
       fechaFin: fin,
       inscripcionCierra: enDias(def.cierre ?? def.inicio - 7, '23:59'),
@@ -502,8 +519,9 @@ async function sembrarEventos(): Promise<EventoSembrado[]> {
       verificadoPorId: directorId,
       creadoPorId: promotorId,
     };
+    // Por su titulo, o por el mismo sin tildes: el de bases sembradas antes, que se corrige.
     const existente = await prisma.evento.findFirst({
-      where: { titulo: def.titulo, fuenteId: null },
+      where: { titulo: { in: [def.titulo, sinTildes(def.titulo)] }, fuenteId: null },
       select: { id: true },
     });
     const { id } = existente
@@ -596,27 +614,27 @@ const PLANES: Plan[] = [
 ];
 
 const TEXTOS: Record<string, string[]> = {
-  nombreEquipo: ['Byte Andino', 'Los Pasquenos', 'Cumbre Dev', 'Altiplano Labs', 'Kernel Panic'],
+  nombreEquipo: ['Byte Andino', 'Los Pasqueños', 'Cumbre Dev', 'Altiplano Labs', 'Kernel Panic'],
   retoElegido: ['Trazabilidad', 'Agua segura', 'Movilidad urbana', 'Datos abiertos'],
   propuesta: ['Plataforma de monitoreo con sensores de bajo costo', 'App de alertas tempranas'],
-  tituloPonencia: ['Deteccion de fallas en fajas transportadoras con vision artificial'],
-  lineaInvestigacion: ['Ciencia de datos', 'Ingenieria de software', 'Sistemas embebidos'],
-  empresa: ['Volcan Compania Minera', 'Cooperativa Agraria Tarma', 'Electrocentro'],
-  direccionEmpresa: ['Av. Los Proceres 120, Cerro de Pasco'],
+  tituloPonencia: ['Detección de fallas en fajas transportadoras con visión artificial'],
+  lineaInvestigacion: ['Ciencia de datos', 'Ingeniería de software', 'Sistemas embebidos'],
+  empresa: ['Minera Andina del Centro', 'Cooperativa Agraria Tarma', 'Eléctrica del Centro'],
+  direccionEmpresa: ['Av. Los Próceres 120, Cerro de Pasco'],
   contactoEmpresa: ['Ing. Ruth Salazar'],
-  cursoVinculado: ['Ingenieria de Software II', 'Base de Datos II'],
+  cursoVinculado: ['Ingeniería de Software II', 'Base de Datos II'],
   objetivo: ['Conocer la arquitectura de sistemas de control de la planta'],
-  universidadDestino: ['Universidad Nacional de Ingenieria', 'Universidad de Chile'],
-  paisDestino: ['Peru', 'Chile'],
+  universidadDestino: ['Universidad Nacional de Ingeniería', 'Universidad de Chile'],
+  paisDestino: ['Perú', 'Chile'],
   programa: ['Programa de movilidad RedPeIS'],
   cursosConvalidar: ['Inteligencia Artificial, Sistemas Distribuidos'],
-  ruc: ['20100128056'],
-  area: ['Tecnologias de la informacion'],
+  ruc: ['20000000001'],
+  area: ['Tecnologías de la información'],
   supervisor: ['Ing. Jorge Paucar'],
   correoSupervisor: ['supervisor@example.org'],
-  justificacion: ['Pasajes e inscripcion para representar a la escuela'],
+  justificacion: ['Pasajes e inscripción para representar a la escuela'],
   otrasFuentes: ['Aporte del equipo'],
-  detalle: ['Participacion en evento academico regional'],
+  detalle: ['Participación en evento académico regional'],
 };
 
 /** Respuestas validas para el formulario del tipo (los archivos se suben aparte). */
@@ -873,7 +891,7 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
         letra === 'O'
           ? 'Adjunta la constancia firmada por el organizador.'
           : letra === 'R'
-            ? 'Las fechas se cruzan con los examenes parciales.'
+            ? 'Las fechas se cruzan con los exámenes parciales.'
             : null;
       const decision = letra === 'A' ? 'APROBADA' : letra === 'O' ? 'OBSERVADA' : 'RECHAZADA';
       s =
