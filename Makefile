@@ -67,6 +67,7 @@ e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada 
 capturas-rediseno: infra ## Capturas del rediseno a 360 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2... o final)
 	@test -n "$(R)" || (echo "Falta R, por ejemplo: make capturas-rediseno R=r1" && exit 1)
 	CAPTURAS_REDISENO=$(R) npm run e2e -- rediseno.spec.ts
+	@if [ -f docs/rediseno/$(R)/README.md ]; then npx prettier --write docs/rediseno/$(R)/README.md >/dev/null; fi
 
 rendimiento: infra ## Fluidez (CPU 4x) y primera carga en un celular barato (360 px, CPU 6x, 3G lenta)
 	RENDIMIENTO=1 npm run e2e -- rendimiento.spec.ts carga.spec.ts
