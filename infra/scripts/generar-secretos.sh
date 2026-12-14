@@ -26,7 +26,10 @@ while IFS= read -r linea; do
   if [[ "$linea" =~ ^([A-Z_]+)=GENERAR$ ]]; then
     nombre="${BASH_REMATCH[1]}"
     # 32 bytes (256 bits); el JWT lleva 48 (la API exige al menos 32 caracteres).
-    if [[ "$nombre" == JWT_SECRET ]]; then
+    if [[ "$nombre" == DEMO_PASSWORD ]]; then
+      # La escribe una persona: 16 letras y cifras (unos 95 bits), sin simbolos que confundan.
+      printf '%s=%s\n' "$nombre" "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-16)"
+    elif [[ "$nombre" == JWT_SECRET ]]; then
       printf '%s=%s\n' "$nombre" "$(openssl rand -hex 48)"
     else
       printf '%s=%s\n' "$nombre" "$(openssl rand -hex 32)"

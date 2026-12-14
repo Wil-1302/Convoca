@@ -6,7 +6,8 @@ COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
 .PHONY: capturas-rediseno rendimiento celular help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
-        prod-secretos prod-up prod-inicial prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check
+        prod-secretos prod-up prod-inicial prod-demo prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check \
+        demo-local demo-local-down
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -90,6 +91,9 @@ prod-up: ## Produccion: respalda si hay algo corriendo, construye y levanta (des
 prod-inicial: ## Produccion: carga los tramites y crea el primer DIRECTOR y el primer ADMIN (pide las contrasenas)
 	$(PROD) run --rm herramientas npm run --silent db:inicial
 
+prod-demo: ## Produccion en modo demo (CONVOCA_DEMO=true): carga los datos inventados
+	infra/scripts/demo.sh
+
 prod-respaldo: ## Produccion: respaldo de Postgres y MinIO en RESPALDO_DIR
 	infra/scripts/respaldo.sh
 
@@ -107,3 +111,9 @@ prod-down: ## Produccion: detiene todo (conserva los volumenes)
 
 prod-check: ## Levanta compose.prod.yml en local, lo comprueba de punta a punta y lo baja
 	infra/scripts/prod-check.sh
+
+demo-local: ## Levanta la demo en esta maquina como ira al servidor (https://<IP>:8443) y la deja corriendo
+	infra/scripts/demo-local.sh
+
+demo-local-down: ## Baja la demo local (conserva sus datos; ARGS=-v los borra)
+	docker compose -f compose.prod.yml --env-file .env.demo -p convoca-demo --profile tareas down $(ARGS)

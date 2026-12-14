@@ -208,6 +208,43 @@ Despues, con la cuenta ADMIN:
    promotoria. A cada uno le llega un correo de bienvenida con un codigo (24 horas) para elegir
    su contrasena.
 
+## 6 bis. Instalacion de demostracion (en lugar del paso 6)
+
+La primera instalacion es una demo para revisar Convoca, no el lanzamiento. En
+`.env.produccion`:
+
+```bash
+CONVOCA_DEMO=true
+CORREO_MODO=ninguno     # la demo no envia correos; las SMTP_* pueden quedar vacias
+DEMO_PASSWORD=...       # generar-secretos.sh ya la puso: 16 letras y cifras
+```
+
+y en lugar de `make prod-inicial`:
+
+```bash
+make prod-up
+make prod-demo
+```
+
+`make prod-demo` carga solo datos inventados: las cuentas `<rol>@convoca.test` (estudiante,
+tutor, docente, director, decano, promotor, secretaria, admin) con la contrasena
+`DEMO_PASSWORD`, 120 estudiantes y un padron inventados (`@demo.convoca.test`), eventos,
+tramites en todos los estados, periodos y presupuesto. Fuera de la demo las semillas se niegan
+a correr. En la demo:
+
+- cada pantalla lleva la franja «Versión de demostración · datos inventados»;
+- el registro, la recuperacion de contrasena y la carga del padron estan cerrados (la API
+  responde 403 `CERRADO_EN_DEMO`) y no sale ningun correo;
+- no se agenda el agregador (paso 7): sus eventos serian reales.
+
+Para pasar al lanzamiento real se borra la demo entera (`make prod-down` y despues
+`docker volume rm` de los volumenes `convoca-prod_*`, o un servidor limpio), se pone
+`CONVOCA_DEMO=false`, `CORREO_MODO=smtp` con el SMTP real, y se sigue desde el paso 5.
+
+Para verla en una laptop antes, `make demo-local` la levanta igual (proyecto `convoca-demo`,
+variables en `.env.demo`, `https://<IP de la laptop>:8443`) y la deja corriendo;
+`make demo-local-down` la baja.
+
 ## 7. Tareas programadas y primer respaldo
 
 ```bash
@@ -312,7 +349,8 @@ Levanta `compose.prod.yml` en un proyecto aparte (`convoca-prodcheck`, puertos 1
 de seguridad, la carga inicial y que el DIRECTOR entra, que la API rechaza peticiones sin
 token, que la semilla se niega a correr, que Postgres, Redis, MinIO y la API no son
 alcanzables desde el host, que nada corre como root, y un respaldo restaurado sobre una base
-limpia. Al terminar lo baja todo, tambien si algo falla (`PRODCHECK_CONSERVAR=1` lo deja
+limpia, y al final el modo demo (franja, registro y padron cerrados, sin SMTP, las cuentas
+entran con `DEMO_PASSWORD` y no con la del README). Al terminar lo baja todo, tambien si algo falla (`PRODCHECK_CONSERVAR=1` lo deja
 levantado para inspeccionarlo).
 
 No prueba el modo `letsencrypt`, que necesita un dominio real apuntando a la maquina.
