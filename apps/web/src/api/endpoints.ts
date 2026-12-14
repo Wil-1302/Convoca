@@ -5,6 +5,7 @@
  */
 import type {
   Ajustes,
+  TipoPadron,
   Bandeja,
   EditarEventoEntrada,
   PendientesBandeja,
@@ -120,6 +121,7 @@ export const cuentas = {
 
 export interface FiltrosPadron {
   q?: string;
+  tipo?: TipoPadron;
   anio?: number;
   estado?: EstudiantePadron['estado'];
 }
@@ -131,8 +133,8 @@ export interface Revision {
 
 export const padron = {
   listar: (filtros: FiltrosPadron) => api<ListadoPadron>(`/padron${consulta({ ...filtros })}`),
-  leer: (archivo: File) =>
-    api<{ filas: FilaPadron[] }>(`/padron/leer${consulta({ nombre: archivo.name })}`, {
+  leer: (archivo: File, tipo: TipoPadron) =>
+    api<{ filas: FilaPadron[] }>(`/padron/leer${consulta({ nombre: archivo.name, tipo })}`, {
       method: 'POST',
       body: archivo,
       headers: { 'Content-Type': 'application/octet-stream' },

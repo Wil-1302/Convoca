@@ -34,6 +34,7 @@ const fila = (datos: Partial<FilaPadron>): FilaPadron => ({
   nombres: 'Rosa',
   correo: null,
   anioIngreso: 2023,
+  tipo: 'ESTUDIANTE',
   ...datos,
 });
 
@@ -223,6 +224,136 @@ describe('importar: leer -> revisar -> importar', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toContain('plantilla-padron.xlsx');
     expect((res.body as Buffer).subarray(0, 2).toString()).toBe('PK');
+  });
+});
+
+describe('docentes en el padron', () => {
+  it('se leen de un CSV sin año de ingreso y se importan como DOCENTE', async () => {
+    const csv = Buffer.from(
+      'Apellido paterno,Apellido materno,Nombres\nSalazar,Inga,Bruno\nDe la Cruz,Tello,Ana Lucía\n',
+    );
+    const leido = await request(app)
+      .post('/api/padron/leer')
+      .query({ nombre: 'docentes.csv', tipo: 'DOCENTE' })
+      .set('Authorization', admin)
+      .set('Content-Type', 'application/octet-stream')
+      .send(csv);
+    expect(leido.status).toBe(200);
+    const filas = (leido.body as { data: { filas: FilaPadron[] } }).data.filas;
+    expect(filas.map((f) => [f.tipo, f.anioIngreso])).toEqual([
+      ['DOCENTE', null],
+      ['DOCENTE', null],
+    ]);
+    const revision = (await revisar(filas)).body as {
+      data: { filas: FilaRevisada[] };
+    };
+    expect(revision.data.filas.map((f) => [f.clase, f.correo])).toEqual([
+      ['NUEVA', 'bsalazari@undac.edu.pe'],
+      ['NUEVA', 'adelacruzt@undac.edu.pe'],
+    ]);
+    expect((await importar(filas)).status).toBe(201);
+    const guardados = await prisma.padronEstudiante.findMany({
+      orderBy: { correo: 'asc' },
+      select: { correo: true, tipo: true, anioIngreso: true, estado: true },
+    });
+    expect(guardados).toEqual([
+      {
+        correo: 'adelacruzt@undac.edu.pe',
+        tipo: 'DOCENTE',
+        anioIngreso: null,
+        estado: 'PENDIENTE',
+      },
+      {
+        correo: 'bsalazari@undac.edu.pe',
+        tipo: 'DOCENTE',
+        anioIngreso: null,
+        estado: 'PENDIENTE',
+      },
+    ]);
+  });
+
+  it('un docente no trae año aunque la fila lo tenga; un estudiante si lo necesita', async () => {
+    const res = await revisar([
+      fila({ tipo: 'DOCENTE', anioIngreso: 2020, nombres: 'Bruno' }),
+      fila({ anioIngreso: null, nombres: 'Rosa' }),
+    ]);
+    const filas = (res.body as { data: { filas: FilaRevisada[] } }).data.filas;
+    expect(filas.map((f) => [f.clase, f.anioIngreso])).toEqual([
+      ['NUEVA', null],
+      ['INCOMPLETA', null],
+    ]);
+  });
+
+  it('un cuadro de merito no se importa como docentes', async () => {
+    const pdf = pdfCuadroDeMerito([{ codigo: '2304403040', nombre: 'QUISPE MAMANI, Rosa' }]);
+    const res = await request(app)
+      .post('/api/padron/leer')
+      .query({ nombre: 'merito.pdf', tipo: 'DOCENTE' })
+      .set('Authorization', admin)
+      .set('Content-Type', 'application/octet-stream')
+      .send(pdf);
+    expect(res.status).toBe(422);
+  });
+
+  it('filtra por tipo, cuenta cada uno y no cambia el tipo al editar', async () => {
+    await prisma.padronEstudiante.createMany({
+      data: [
+        {
+          apellidoPaterno: 'Quispe',
+          nombres: 'Rosa',
+          correo: 'rquispe@undac.edu.pe',
+          anioIngreso: 2023,
+        },
+        {
+          tipo: 'DOCENTE',
+          apellidoPaterno: 'Salazar',
+          nombres: 'Bruno',
+          correo: 'bsalazar@undac.edu.pe',
+          anioIngreso: null,
+        },
+      ],
+    });
+    const lista = async (query: Record<string, string>) =>
+      (
+        (await request(app).get('/api/padron').query(query).set('Authorization', admin)).body as {
+          data: {
+            total: number;
+            estudiantes: { correo: string; id: number }[];
+            porAnio: { anio: number }[];
+            porTipo: Record<string, number>;
+          };
+        }
+      ).data;
+    const todo = await lista({});
+    expect(todo.porTipo).toEqual({ ESTUDIANTE: 1, DOCENTE: 1 });
+    expect(todo.porAnio.map((a) => a.anio)).toEqual([2023]);
+    const docentes = await lista({ tipo: 'DOCENTE' });
+    expect(docentes.estudiantes.map((e) => e.correo)).toEqual(['bsalazar@undac.edu.pe']);
+
+    const id = docentes.estudiantes[0]?.id;
+    const editar = await request(app).patch(`/api/padron/${id}`).set('Authorization', admin).send({
+      tipo: 'ESTUDIANTE',
+      apellidoPaterno: 'Salazar',
+      apellidoMaterno: null,
+      nombres: 'Bruno',
+      correo: null,
+      anioIngreso: 2020,
+    });
+    expect(editar.status).toBe(409);
+    // Un docente agregado a mano no lleva año aunque se lo manden.
+    const alta = await request(app).post('/api/padron').set('Authorization', admin).send({
+      tipo: 'DOCENTE',
+      apellidoPaterno: 'Inga',
+      apellidoMaterno: 'Rojas',
+      nombres: 'Carla',
+      correo: null,
+      anioIngreso: 2020,
+    });
+    expect(alta.status).toBe(201);
+    expect((alta.body as { data: { anioIngreso: null; tipo: string } }).data).toMatchObject({
+      tipo: 'DOCENTE',
+      anioIngreso: null,
+    });
   });
 });
 

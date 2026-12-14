@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import { responder } from '../../lib/respuesta.js';
-import type { DatosEstudiantePadron, FilaPadron } from './padron.schema.js';
+import type { DatosEstudiantePadron, FilaPadron, LeerArchivoQuery } from './padron.schema.js';
 import {
   agregarEstudiante,
   editarEstudiante,
@@ -24,8 +24,8 @@ export async function postLeer(req: Request, res: Response): Promise<void> {
   if (!Buffer.isBuffer(req.body)) {
     throw AppError.solicitudInvalida('Envía el archivo como application/octet-stream');
   }
-  const { nombre } = req.query as unknown as { nombre: string };
-  responder(res, { filas: await leerArchivo(req.body, nombre) });
+  const { nombre, tipo } = req.query as unknown as LeerArchivoQuery;
+  responder(res, { filas: await leerArchivo(req.body, nombre, tipo) });
 }
 
 export async function postRevisar(req: Request, res: Response): Promise<void> {

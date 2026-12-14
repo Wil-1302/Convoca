@@ -21,7 +21,12 @@ import { EntradaEtiquetas } from '../../ui/EntradaEtiquetas';
 import { Pasos } from '../../ui/Pasos';
 import { SoltarArchivos } from '../../ui/SoltarArchivos';
 import { PasoCodigo, PasoCorreo, PasoCuenta, PasoNuevaClave } from '../cuentas/PasosCuenta';
-import { FilaEstudiante, FormularioEstudiante, VistaPrevia } from '../padron/PiezasPadron';
+import {
+  ElegirTipo,
+  FilaEstudiante,
+  FormularioEstudiante,
+  VistaPrevia,
+} from '../padron/PiezasPadron';
 import { FilaUsuario, FormularioPersonal } from '../usuarios/PiezasUsuarios';
 import { Muestra, Rejilla, Rotulo, Seccion } from './piezas';
 
@@ -46,6 +51,7 @@ const enviado = (segundos: number) => ({
 const ESTUDIANTES: EstudiantePadron[] = [
   {
     id: 1,
+    tipo: 'ESTUDIANTE',
     apellidoPaterno: 'De la Cruz',
     apellidoMaterno: 'Soto',
     nombres: 'Lucía Elena',
@@ -55,6 +61,7 @@ const ESTUDIANTES: EstudiantePadron[] = [
   },
   {
     id: 2,
+    tipo: 'ESTUDIANTE',
     apellidoPaterno: 'Quispe',
     apellidoMaterno: 'Mamani',
     nombres: 'Rosa',
@@ -64,6 +71,7 @@ const ESTUDIANTES: EstudiantePadron[] = [
   },
   {
     id: 3,
+    tipo: 'ESTUDIANTE',
     apellidoPaterno: 'Vega',
     apellidoMaterno: 'Ríos',
     nombres: 'Pedro',
@@ -71,10 +79,21 @@ const ESTUDIANTES: EstudiantePadron[] = [
     anioIngreso: 2020,
     estado: 'RETIRADO',
   },
+  {
+    id: 4,
+    tipo: 'DOCENTE',
+    apellidoPaterno: 'Salazar',
+    apellidoMaterno: 'Inga',
+    nombres: 'Bruno',
+    correo: 'bsalazari@undac.edu.pe',
+    anioIngreso: null,
+    estado: 'PENDIENTE',
+  },
 ];
 
 const fila = (origen: string, datos: Partial<FilaPadron>): FilaPadron => ({
   origen,
+  tipo: 'ESTUDIANTE',
   apellidoPaterno: 'Huamán',
   apellidoMaterno: 'Torres',
   nombres: 'Iván',
@@ -345,7 +364,22 @@ export function Cuentas() {
                 nombres: 'Lucía Elena',
                 apellidos: 'De la Cruz Soto',
                 correo: 'ldelacruzs@undac.edu.pe',
+                tipo: 'ESTUDIANTE',
                 anioIngreso: 2023,
+              }}
+              onCrear={espera}
+            />
+          </div>
+        </Muestra>
+        <Muestra nombre="PasoCuenta (docente)" nota="Sin semestre: solo celular e intereses." ancha>
+          <div className="max-w-xl rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <PasoCuenta
+              datos={{
+                nombres: 'Bruno',
+                apellidos: 'Salazar Inga',
+                correo: 'bsalazari@undac.edu.pe',
+                tipo: 'DOCENTE',
+                anioIngreso: null,
               }}
               onCrear={espera}
             />
@@ -387,6 +421,19 @@ export function Cuentas() {
               onReenviar={espera}
               onCambiarCorreo={nada}
             />
+          </div>
+        </Muestra>
+        <Muestra nombre="ElegirTipo" nota="Filtra el padrón o dice qué se importa o agrega.">
+          <div className="flex flex-col gap-3">
+            <ElegirTipo
+              etiqueta="De quiénes"
+              conTodos
+              valor={undefined}
+              cuenta={{ ESTUDIANTE: 220, DOCENTE: 17 }}
+              onElegir={nada}
+            />
+            <ElegirTipo etiqueta="Qué vas a importar" valor="DOCENTE" onElegir={nada} />
+            <ElegirTipo etiqueta="Ya elegido" valor="ESTUDIANTE" desactivado onElegir={nada} />
           </div>
         </Muestra>
         <Muestra nombre="FormularioEstudiante" nota="Agregar a mano; el correo sale de la regla.">

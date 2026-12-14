@@ -3,7 +3,7 @@
  * de personal por el admin. Los codigos por correo son de 6 digitos.
  */
 import { z } from 'zod';
-import { RolUsuario } from './enums.js';
+import { RolUsuario, type TipoPadron } from './enums.js';
 
 export const CODIGO_CORREO = {
   digitos: 6,
@@ -20,7 +20,7 @@ export const CODIGO_CORREO = {
 export const MINIMO_CONTRASENA = 10;
 
 export const MENSAJE_FUERA_DEL_PADRON =
-  'Este correo no está en el padrón de la EFPISC. Si eres estudiante de la escuela, pide a dirección que te agregue.';
+  'Este correo no está en el padrón de la EFPISC. Si eres estudiante o docente de la escuela, pide a dirección que te agregue.';
 
 const correo = z.string().trim().toLowerCase().min(3).max(150);
 const codigo = z
@@ -65,7 +65,10 @@ export interface DatosDelPadron {
   nombres: string;
   apellidos: string;
   correo: string;
-  anioIngreso: number;
+  /** Estudiante o docente: decide que se le pide y con que roles nace la cuenta. */
+  tipo: TipoPadron;
+  /** Solo estudiantes. */
+  anioIngreso: number | null;
 }
 
 export interface CodigoEnviado {

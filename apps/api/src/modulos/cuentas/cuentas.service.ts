@@ -223,6 +223,7 @@ async function filaParaRegistro(correo: string) {
       apellidoMaterno: true,
       anioIngreso: true,
       correo: true,
+      tipo: true,
     },
   });
   if (!fila || fila.estado === 'RETIRADO') throw fueraDelPadron();
@@ -244,6 +245,7 @@ const datosDelPadron = (fila: Awaited<ReturnType<typeof filaParaRegistro>>): Dat
   nombres: fila.nombres,
   apellidos: apellidosDelPadron(fila),
   correo: fila.correo,
+  tipo: fila.tipo,
   anioIngreso: fila.anioIngreso,
 });
 

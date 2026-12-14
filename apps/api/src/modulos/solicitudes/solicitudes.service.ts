@@ -644,9 +644,10 @@ async function resolverDestino(
   if (padronId !== undefined) {
     const fila = await tx.padronEstudiante.findUnique({
       where: { id: padronId },
-      select: { estado: true, usuarioId: true, correo: true, nombres: true },
+      select: { estado: true, usuarioId: true, correo: true, nombres: true, tipo: true },
     });
-    if (!fila || fila.estado === 'RETIRADO') {
+    // Integrantes de un tramite: solo estudiantes del padron (un docente va como cuenta).
+    if (!fila || fila.estado === 'RETIRADO' || fila.tipo !== 'ESTUDIANTE') {
       throw new AppError(400, 'PADRON_INVALIDO', 'Esa persona no esta en el padron vigente');
     }
     if (rol !== 'INTEGRANTE') {
@@ -815,7 +816,7 @@ export async function buscarEstudiantes(
   const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
   const [padron, cuentas] = await Promise.all([
     prisma.padronEstudiante.findMany({
-      where: { AND: [{ estado: { not: 'RETIRADO' } }, ...enPadron] },
+      where: { AND: [{ estado: { not: 'RETIRADO' }, tipo: 'ESTUDIANTE' }, ...enPadron] },
       orderBy: [{ apellidoPaterno: 'asc' }, { apellidoMaterno: 'asc' }, { nombres: 'asc' }],
       take: limite,
       select: {

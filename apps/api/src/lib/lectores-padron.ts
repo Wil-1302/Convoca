@@ -14,6 +14,7 @@ import {
   parteDeCorreo,
   separarApellidos,
   type FilaPadron,
+  type TipoPadron,
 } from '@convoca/compartido';
 import { AppError } from './app-error.js';
 
@@ -40,19 +41,34 @@ export function detectarFormato(datos: Buffer, nombre: string): FormatoPadron {
   throw archivoInvalido(`${nombre} no es un PDF de cuadro de mérito, un Excel (.xlsx) ni un CSV.`);
 }
 
-export async function leerArchivoPadron(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
+/**
+ * `tipo`: de quienes es el archivo. Un cuadro de merito (PDF) solo trae estudiantes; los
+ * docentes van en la plantilla (Excel o CSV), sin la columna del año de ingreso.
+ */
+export async function leerArchivoPadron(
+  datos: Buffer,
+  nombre: string,
+  tipo: TipoPadron = 'ESTUDIANTE',
+): Promise<FilaPadron[]> {
   if (datos.length === 0) throw archivoInvalido(`${nombre} está vacío.`);
   if (datos.length > LIMITES_PADRON.bytes) {
     throw archivoInvalido(`${nombre} pasa de ${LIMITES_PADRON.bytes / 1024 / 1024} MB.`);
   }
   const formato = detectarFormato(datos, nombre);
+  if (formato === 'pdf' && tipo === 'DOCENTE') {
+    throw archivoInvalido(
+      `${nombre}: un cuadro de mérito solo trae estudiantes. Los docentes van en la plantilla (Excel o CSV).`,
+    );
+  }
   const filas =
     formato === 'pdf'
       ? await leerPdfMerito(datos, nombre)
       : formato === 'xlsx'
-        ? await leerExcel(datos, nombre)
-        : leerCsv(datos.toString('utf8'), nombre);
-  if (filas.length === 0) throw archivoInvalido(`${nombre} no tiene estudiantes.`);
+        ? await leerExcel(datos, nombre, tipo)
+        : leerCsv(datos.toString('utf8'), nombre, tipo);
+  if (filas.length === 0) {
+    throw archivoInvalido(`${nombre} no tiene ${tipo === 'DOCENTE' ? 'docentes' : 'estudiantes'}.`);
+  }
   return filas;
 }
 
@@ -123,6 +139,7 @@ async function leerPdfMerito(datos: Buffer, nombre: string): Promise<FilaPadron[
           nombres: limpiarEspacios(nombres),
           correo: null,
           anioIngreso: anioDeCodigo(codigo),
+          tipo: 'ESTUDIANTE',
         });
         if (filas.length > LIMITES_PADRON.filasPorArchivo) throw demasiadasFilas(nombre);
       }
@@ -162,16 +179,24 @@ const CAMPOS: Record<string, Campo> = {
 };
 
 /** `numeros`: el numero real de cada fila de la tabla (Excel se salta las filas vacias). */
-function filasDeTabla(tabla: string[][], nombre: string, numeros?: number[]): FilaPadron[] {
+function filasDeTabla(
+  tabla: string[][],
+  nombre: string,
+  tipo: TipoPadron,
+  numeros?: number[],
+): FilaPadron[] {
   const [cabecera = [], ...resto] = tabla;
   const indices = new Map<Campo, number>();
   cabecera.forEach((titulo, i) => {
     const campo = CAMPOS[parteDeCorreo(titulo)];
     if (campo && !indices.has(campo)) indices.set(campo, i);
   });
-  const faltan = (['apellidoPaterno', 'nombres', 'anioIngreso'] as const).filter(
-    (c) => !indices.has(c),
-  );
+  // Un docente no tiene año de ingreso: su archivo puede no traer esa columna.
+  const obligatorias: Campo[] =
+    tipo === 'DOCENTE'
+      ? ['apellidoPaterno', 'nombres']
+      : ['apellidoPaterno', 'nombres', 'anioIngreso'];
+  const faltan = obligatorias.filter((c) => !indices.has(c));
   if (faltan.length > 0) {
     throw archivoInvalido(
       `${nombre} no tiene las columnas de la plantilla (${COLUMNAS_PLANTILLA.join(', ')}).`,
@@ -193,7 +218,8 @@ function filasDeTabla(tabla: string[][], nombre: string, numeros?: number[]): Fi
       apellidoMaterno: celda(fila, 'apellidoMaterno') || null,
       nombres: celda(fila, 'nombres'),
       correo: celda(fila, 'correo').toLowerCase() || null,
-      anioIngreso: /^\d{4}$/.test(anio) ? Number(anio) : null,
+      anioIngreso: tipo === 'ESTUDIANTE' && /^\d{4}$/.test(anio) ? Number(anio) : null,
+      tipo,
     });
   });
   return filas;
@@ -211,7 +237,11 @@ function textoDeCelda(valor: ExcelJS.CellValue): string {
   return '';
 }
 
-async function leerExcel(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
+async function leerExcel(
+  datos: Buffer,
+  nombre: string,
+  tipo: TipoPadron = 'ESTUDIANTE',
+): Promise<FilaPadron[]> {
   const libro = new ExcelJS.Workbook();
   try {
     await libro.xlsx.load(datos as unknown as ArrayBuffer);
@@ -231,11 +261,15 @@ async function leerExcel(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
     }
     tabla.push(valores);
   });
-  return filasDeTabla(tabla, nombre, numeros);
+  return filasDeTabla(tabla, nombre, tipo, numeros);
 }
 
 /** CSV con coma o punto y coma (Excel en español usa ;), comillas dobles y BOM opcional. */
-export function leerCsv(texto: string, nombre: string): FilaPadron[] {
+export function leerCsv(
+  texto: string,
+  nombre: string,
+  tipo: TipoPadron = 'ESTUDIANTE',
+): FilaPadron[] {
   const limpio = texto.replace(/^\uFEFF/, '');
   const primera = limpio.split(/\r?\n/, 1)[0] ?? '';
   const separador =
@@ -269,7 +303,7 @@ export function leerCsv(texto: string, nombre: string): FilaPadron[] {
     fila.push(campo);
     tabla.push(fila);
   }
-  return filasDeTabla(tabla, nombre);
+  return filasDeTabla(tabla, nombre, tipo);
 }
 
 /** La plantilla vacia para descargar. */

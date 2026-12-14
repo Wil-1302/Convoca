@@ -133,6 +133,7 @@ describe('registro de estudiantes con el padron', () => {
         nombres: 'Rosa Elena',
         apellidos: 'Quispe Mamani',
         correo: 'rquispem@undac.edu.pe',
+        tipo: 'ESTUDIANTE',
         anioIngreso: 2023,
       },
     });

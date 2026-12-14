@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { listarPadronSchema } from '@convoca/compartido';
+import { TipoPadron, type listarPadronSchema } from '@convoca/compartido';
 import { limpiarNombreArchivo } from '../../dominio/archivos.js';
 
 export {
@@ -25,6 +25,9 @@ export const leerArchivoQuerySchema = z.object({
     .string()
     .transform(limpiarNombreArchivo)
     .pipe(z.string().min(1, 'El archivo necesita un nombre').max(150)),
+  /** De quienes es el archivo: estudiantes (por defecto) o docentes. */
+  tipo: z.enum(TipoPadron).default('ESTUDIANTE'),
 });
+export type LeerArchivoQuery = z.infer<typeof leerArchivoQuerySchema>;
 
 export type ListarPadronQuery = z.infer<typeof listarPadronSchema>;

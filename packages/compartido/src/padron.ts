@@ -1,10 +1,10 @@
 /**
- * Padron de estudiantes de la EFPISC: la regla del correo institucional, la forma de los
+ * Padron de la EFPISC (estudiantes y docentes): la regla del correo institucional, la forma de los
  * nombres, la clasificacion de las filas de una importacion y los contratos de la API.
  * Todo puro: lo usan la API (importador), la web (vista previa editable) y los tests.
  */
 import { z } from 'zod';
-import type { EstadoPadron } from './enums.js';
+import { TipoPadron, type EstadoPadron } from './enums.js';
 
 export const DOMINIO_INSTITUCIONAL = 'undac.edu.pe';
 
@@ -146,8 +146,15 @@ export const filaPadronSchema = z.object({
   nombres: z.string().trim().max(100).default(''),
   correo: z.string().trim().toLowerCase().max(150).nullable().default(null),
   anioIngreso: z.number().int().nullable().default(null),
+  /** Estudiante (con año de ingreso) o docente (sin el). */
+  tipo: z.enum(TipoPadron).default('ESTUDIANTE'),
 });
 export type FilaPadron = z.infer<typeof filaPadronSchema>;
+
+export const TIPOS_PADRON: Record<TipoPadron, { singular: string; plural: string }> = {
+  ESTUDIANTE: { singular: 'Estudiante', plural: 'Estudiantes' },
+  DOCENTE: { singular: 'Docente', plural: 'Docentes' },
+};
 
 export const filasPadronSchema = z.object({
   filas: z.array(filaPadronSchema).min(1).max(LIMITES_PADRON.filasPorImportacion),
@@ -203,7 +210,10 @@ export function clasificarFilas(
     const apellidoMaterno = fila.apellidoMaterno ? nombrePropio(fila.apellidoMaterno) : null;
     const nombres = nombrePropio(fila.nombres);
     const traido = fila.correo ? limpiarEspacios(fila.correo).toLowerCase() : null;
-    const completa = Boolean(apellidoPaterno && nombres && fila.anioIngreso);
+    const estudiante = fila.tipo === 'ESTUDIANTE';
+    // A un docente no se le pide año de ingreso: si la fila lo trae, se descarta.
+    const anioIngreso = estudiante ? fila.anioIngreso : null;
+    const completa = Boolean(apellidoPaterno && nombres && (!estudiante || anioIngreso));
     const correo =
       traido ??
       (apellidoPaterno && nombres
@@ -211,6 +221,7 @@ export function clasificarFilas(
         : null);
     return {
       ...fila,
+      anioIngreso,
       apellidoPaterno,
       apellidoMaterno,
       nombres,
@@ -233,7 +244,7 @@ export function clasificarFilas(
       const falta = [
         !f.apellidoPaterno && 'apellido paterno',
         !f.nombres && 'nombres',
-        !f.anioIngreso && 'año de ingreso',
+        f.tipo === 'ESTUDIANTE' && !f.anioIngreso && 'año de ingreso',
       ].filter(Boolean);
       return { ...base, clase: 'INCOMPLETA', motivo: `Falta ${falta.join(', ') || 'el correo'}` };
     }
@@ -297,40 +308,54 @@ export const ESTADOS_PADRON: Record<EstadoPadron, string> = {
   RETIRADO: 'Retirado',
 };
 
+/** Una persona del padron (el nombre viene de cuando solo tenia estudiantes). */
 export interface EstudiantePadron {
   id: number;
+  tipo: TipoPadron;
   apellidoPaterno: string;
   apellidoMaterno: string | null;
   nombres: string;
   correo: string;
-  anioIngreso: number;
+  /** Solo estudiantes; null en un docente. */
+  anioIngreso: number | null;
   estado: EstadoPadron;
 }
 
 export interface ListadoPadron {
   estudiantes: EstudiantePadron[];
   total: number;
-  /** Contadores por año de ingreso (sin filtros de año ni estado), del mas reciente. */
+  /** Contadores de estudiantes por año de ingreso (sin filtros), del mas reciente. */
   porAnio: { anio: number; pendientes: number; registrados: number; retirados: number }[];
+  /** Cuantas personas hay de cada tipo, sin contar retirados (sin filtros). */
+  porTipo: Record<TipoPadron, number>;
 }
 
 export const listarPadronSchema = z.object({
   q: z.string().trim().max(100).optional(),
+  tipo: z.enum(TipoPadron).optional(),
   anio: z.coerce.number().int().min(1960).max(2100).optional(),
   estado: z.enum(['PENDIENTE', 'REGISTRADO', 'RETIRADO']).optional(),
 });
 
 const textoObligatorio = (max: number) => z.string().trim().min(1, 'Completa este campo').max(max);
 
-/** Alta o edicion a mano (quien retoma la carrera o viene por traslado). */
-export const estudiantePadronSchema = z.object({
-  apellidoPaterno: textoObligatorio(60),
-  apellidoMaterno: z.string().trim().max(60).nullable(),
-  nombres: textoObligatorio(100),
-  /** Vacio: se genera con la regla. */
-  correo: z.string().trim().toLowerCase().max(150).nullable(),
-  anioIngreso: z.number().int().min(1960).max(2100),
-});
+/** Alta o edicion a mano (quien retoma la carrera, viene por traslado o un docente nuevo). */
+export const estudiantePadronSchema = z
+  .object({
+    tipo: z.enum(TipoPadron).default('ESTUDIANTE'),
+    apellidoPaterno: textoObligatorio(60),
+    apellidoMaterno: z.string().trim().max(60).nullable(),
+    nombres: textoObligatorio(100),
+    /** Vacio: se genera con la regla. */
+    correo: z.string().trim().toLowerCase().max(150).nullable(),
+    /** Solo estudiantes: en un docente se ignora. */
+    anioIngreso: z.number().int().min(1960).max(2100).nullable().default(null),
+  })
+  .refine((d) => d.tipo === 'DOCENTE' || d.anioIngreso !== null, {
+    path: ['anioIngreso'],
+    message: 'Completa el año de ingreso',
+  })
+  .transform((d) => (d.tipo === 'DOCENTE' ? { ...d, anioIngreso: null } : d));
 export type DatosEstudiantePadron = z.infer<typeof estudiantePadronSchema>;
 
 export const quitarDelPadronSchema = z.object({
