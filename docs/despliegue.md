@@ -383,7 +383,8 @@ La contrasena de las cuentas demo es `DEMO_PASSWORD` de `~/convoca/.env.producci
   le responde 403. Solo en ese servidor nginx cree `CF-Connecting-IP` (la IP real del cliente,
   para el limite de peticiones y la auditoria) y le dice a la API `X-Forwarded-Proto: https`.
   En el resto, nginx reemplaza la cabecera con el protocolo real: nadie puede colar la suya.
-- Limites de memoria en cada contenedor. Lo que queda corriendo suma 1,25 GB de tope (postgres
+- Limites de memoria en cada contenedor (uso real medido recien desplegada, con la demo cargada:
+  unos 345 MB en total). Lo que queda corriendo suma 1,25 GB de tope (postgres
   y minio 320 MB, api 384 MB con heap de Node de 256 MB, redis y cloudflared 96 MB, nginx
   64 MB); las tareas de una vez tienen su propio tope (herramientas 768 MB, migraciones 384 MB,
   agregador 256 MB).
@@ -420,6 +421,11 @@ vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
   (`cloudflared tunnel create`, el token en `.env.produccion` y `tunnel run`). Mientras tanto la
   URL cambia cada vez que cloudflared se reinicia (incluido un reinicio del servidor):
   `grupo-tunel.sh` dice la nueva. Un tunel rapido no tiene garantia de disponibilidad.
+- En la red local (8180) nginx no ve la IP real: Docker sin root la oculta y todo llega como
+  `172.19.0.1`, asi que los visitantes de la red local comparten el limite de peticiones (60
+  intentos de entrada por minuto) y la auditoria no distingue sus IP. Por el tunel si se ve la
+  IP real. Se arregla con el port driver `slirp4netns` de rootlesskit, que es configuracion del
+  administrador del servidor.
 - Borrar del servidor las imagenes de versiones anteriores tras cada despliegue (el disco
   sobra, pero crece).
 
