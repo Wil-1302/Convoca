@@ -9,7 +9,7 @@ import request from 'supertest';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { desconectarSemilla, sembrarTramites } from '../../prisma/seed.js';
-import { instanteLima } from '../../src/dominio/tiempo-lima.js';
+import { diaSiguiente, fechaLima, instanteLima } from '../../src/dominio/tiempo-lima.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { crearApp } from '../../src/app.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
@@ -39,6 +39,9 @@ type Persona = 'estudiante' | 'ajeno' | 'tutor' | 'director';
 const personas = {} as Record<Persona, { id: number }>;
 const tokens = {} as Record<Persona, string>;
 let eventoId = 0;
+// El evento siempre en el futuro: la inscripcion se cierra cuando empieza.
+const INICIO = fechaLima(new Date(Date.now() + 30 * 86_400_000));
+const FIN = diaSiguiente(INICIO);
 let solicitudId = 0;
 
 const pedir = (metodo: 'get' | 'post' | 'patch', ruta: string, persona: Persona) =>
@@ -76,8 +79,8 @@ beforeAll(async () => {
     descripcion: '-',
     organizador: '-',
     modalidad: 'PRESENCIAL' as const,
-    fechaInicio: instanteLima('2026-12-14', '09:00'),
-    fechaFin: instanteLima('2026-12-15', '18:00'),
+    fechaInicio: instanteLima(INICIO, '09:00'),
+    fechaFin: instanteLima(FIN, '18:00'),
     estado: 'VERIFICADO' as const,
   };
   eventoId = (await prisma.evento.create({ data: { ...comun, titulo: 'Hackaton local' } })).id;
@@ -89,8 +92,8 @@ beforeAll(async () => {
     tipo: 'HACKATON',
     eventoId,
     docenteResponsableId: personas.tutor.id,
-    fechaSalida: '2026-12-14',
-    fechaRetorno: '2026-12-15',
+    fechaSalida: INICIO,
+    fechaRetorno: FIN,
     datos: { nombreEquipo: 'Los Andinos', requiereJustificacion: 'SI' },
   });
   solicitudId = (res.body.data as DetalleSolicitud).id;
