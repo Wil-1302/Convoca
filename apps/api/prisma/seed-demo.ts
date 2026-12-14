@@ -55,6 +55,13 @@ import {
   sinTildes,
 } from './seed.js';
 
+/**
+ * El padron inventado solo se siembra en la demo (CONVOCA_DEMO=true): ahi no se puede importar
+ * uno, asi que la pantalla del padron necesita filas. En desarrollo y en el e2e queda vacio para
+ * probar la importacion desde cero.
+ */
+const CON_PADRON = process.env.CONVOCA_DEMO === 'true';
+
 if (process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO !== 'true') {
   console.error(
     'La semilla demo crea usuarios con contrasena conocida: en produccion solo corre con ' +
@@ -253,14 +260,14 @@ async function sembrarPersonas(): Promise<Map<string, number>> {
       create: { usuarioId: id, rol, vigenteDesde: INICIO_VIGENCIA },
       update: { vigenteHasta: null },
     });
-    if (rol === RolUsuario.ESTUDIANTE && persona.codigoAlumno) {
+    if (CON_PADRON && rol === RolUsuario.ESTUDIANTE && persona.codigoAlumno) {
       await alPadron(email, persona.nombres, persona.apellidos, persona.codigoAlumno, id);
     }
     ids.set(email, id);
   }
   // Ingresantes que todavia no crean su cuenta: el padron de la demo tambien tiene pendientes.
   const anio = Number(fechaLima(AHORA).slice(0, 4));
-  for (let i = 1; i <= 8; i += 1) {
+  for (let i = 1; CON_PADRON && i <= 8; i += 1) {
     const codigo = `${anio}20${String(900 + i).padStart(4, '0')}`;
     await alPadron(
       `a${codigo}@${DOMINIO}`,
@@ -270,7 +277,9 @@ async function sembrarPersonas(): Promise<Map<string, number>> {
       null,
     );
   }
-  console.log(`  personas demo: ${ids.size}, y en el padron (contrasena: ${PASSWORD_A_LA_VISTA})`);
+  console.log(
+    `  personas demo: ${ids.size}${CON_PADRON ? ', con su padron' : ''} (contrasena: ${PASSWORD_A_LA_VISTA})`,
+  );
   return ids;
 }
 
