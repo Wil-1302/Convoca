@@ -21,7 +21,7 @@ export function Panel({
       className={cx('rounded-tarjeta border border-borde bg-superficie p-4 sm:p-5', className)}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id={id} className="text-[19px]">
+        <h2 id={id} className="text-[18px]">
           {titulo}
         </h2>
         {accion}

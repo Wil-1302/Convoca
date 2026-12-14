@@ -220,7 +220,7 @@ export function Cartelera() {
                     cambiar({ modalidad: valor });
                   }}
                   className={cx(
-                    'min-h-10 flex-1 rounded-[6px] px-3 text-[14px] font-medium whitespace-nowrap transition-colors duration-150',
+                    'min-h-10 flex-1 rounded-chip px-3 text-[14px] font-medium whitespace-nowrap',
                     activo ? 'bg-texto text-invertido' : 'text-texto-2 hover:bg-texto/5',
                   )}
                 >

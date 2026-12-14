@@ -266,9 +266,7 @@ function Nodo({
         <Icono className="size-4" strokeWidth={2.5} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-cifra text-[10.5px] tracking-[0.08em] text-texto-3 uppercase">
-          {indice}
-        </p>
+        <p className="font-cifra text-[11px] tracking-[0.08em] text-texto-3 uppercase">{indice}</p>
         <p className={cx('font-medium', atenuado && 'text-texto-2')}>{titulo}</p>
         {detalle && <p className="text-[14px] text-texto-2">{detalle}</p>}
         {children}

@@ -78,7 +78,7 @@ export function Campana() {
             )}
           >
             <div className="flex items-center justify-between border-b border-borde px-4 py-3">
-              <h2 className="text-[16px]">Avisos</h2>
+              <h2 className="text-[17px]">Avisos</h2>
               {noLeidos > 0 && (
                 <span className="text-[13px] text-texto-2 tabular-nums">{noLeidos} sin leer</span>
               )}

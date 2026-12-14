@@ -105,7 +105,7 @@ export function Marca({ className }: { className?: string }) {
       <span aria-hidden className="h-8 w-px bg-borde-fuerte" />
       <span className="flex flex-col leading-none">
         <span className="font-titulo text-[20px] font-semibold tracking-[-0.01em]">Convoca</span>
-        <span className="mt-1 font-cifra text-[10.5px] tracking-[0.08em] whitespace-nowrap text-texto-2 uppercase">
+        <span className="mt-1 font-cifra text-[11px] tracking-[0.08em] whitespace-nowrap text-texto-2 uppercase">
           {ESCUELA.corto}
         </span>
       </span>
