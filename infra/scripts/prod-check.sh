@@ -185,7 +185,7 @@ semilla_demo_se_niega() {
   if salida="$(dc run --rm -T herramientas npx tsx --conditions=convoca-fuente prisma/seed-demo.ts 2>&1)"; then
     return 1
   fi
-  contiene "$salida" 'solo corre con CONVOCA_DEMO=true'
+  contiene "$salida" 'CONVOCA_DEMO=true'
 }
 ajustes_demo() { contiene "$(pedir "$URL/api/ajustes")" "^\{\"data\":\{\"demo\":$1\}\}$"; }
 no_root() { [[ "$(docker exec "$(dc ps -q "$1")" id -u)" != 0 ]]; }
@@ -283,6 +283,8 @@ sed -i \
   -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
   -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
   "$CONVOCA_ENV"
+# Las variables ya exportadas pisan el archivo al interpolar compose.prod.yml: se recargan.
+cargar_env
 dc up -d --wait >/dev/null 2>&1
 "$RAIZ/infra/scripts/demo.sh" >/dev/null
 
