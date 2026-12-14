@@ -17,10 +17,10 @@ export function TableroComunidad({ datos }: { datos: Datos }) {
       {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Temporada · ${datos.semestre?.codigo ?? 'sin semestre'}`}
+          etiqueta={`Temporada · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.eventosSemestre}
           unidad={datos.eventosSemestre === 1 ? 'evento verificado' : 'eventos verificados'}
-          frase="Eventos de este semestre que ya están en la cartelera."
+          frase="Eventos de este periodo que ya están en la cartelera."
           lateral={
             <BotonEnlace to="/eventos/nuevo" variante="principal" icono={Plus}>
               Publicar un evento
@@ -37,7 +37,7 @@ export function TableroComunidad({ datos }: { datos: Datos }) {
             {datos.eventosSemestre === 0 ? (
               <Vacio
                 ilustracion="calendario"
-                titulo="Sin eventos este semestre"
+                titulo="Sin eventos este periodo"
                 className="border-borde py-6"
               >
                 Los eventos verificados aparecerán aquí, mes a mes.

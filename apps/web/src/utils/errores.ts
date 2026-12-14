@@ -54,7 +54,7 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   EVENTO_NO_APLICA: 'Este trámite no se pide para ese tipo de evento. Elige otro evento.',
   DATOS_INVALIDOS: 'Al formulario le faltan datos. Revisa los campos marcados.',
   DOCENTE_RESPONSABLE_REQUERIDO: 'Elige al docente responsable.',
-  DOCENTE_RESPONSABLE_SIN_ROL: 'Esa persona no figura como docente este semestre. Elige a otra.',
+  DOCENTE_RESPONSABLE_SIN_ROL: 'Esa persona no figura como docente este periodo. Elige a otra.',
   PARTICIPANTES_REQUERIDOS: 'Agrega al menos un participante.',
   MONTO_REQUERIDO: 'Indica cuánto apoyo pides.',
   MONTO_NO_PERMITIDO: 'Este trámite no lleva monto.',
@@ -75,7 +75,7 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   YA_PARTICIPA: 'Esa persona ya está en el trámite.',
   TRAMITE_INDIVIDUAL: 'Este trámite es individual: no admite más participantes.',
   NO_PUEDE_QUITARSE: 'No puedes quitarte de tu propio trámite.',
-  PADRON_INVALIDO: 'Esa persona no está en el padrón de este semestre.',
+  PADRON_INVALIDO: 'Esa persona no está en el padrón de este periodo.',
   ROL_INCOMPATIBLE: 'Desde el padrón solo se agregan estudiantes.',
   // Aprobaciones
   YA_DECIDIDA: 'Ya registraste tu decisión en este trámite.',
@@ -87,8 +87,8 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   CURSOR_INVALIDO: 'La lista cambió. Recarga la página para verla desde el inicio.',
   // Padrón y periodos
   PADRON_CON_CONFLICTOS: null,
-  PERIODO_DUPLICADO: 'Ya hay un semestre con ese nombre.',
-  PERIODO_SOLAPADO: 'Esas fechas se cruzan con otro semestre.',
+  PERIODO_DUPLICADO: 'Ya hay un periodo con ese nombre.',
+  PERIODO_SOLAPADO: 'Esas fechas se cruzan con otro periodo.',
 };
 
 const POR_ESTADO: Record<number, string> = {

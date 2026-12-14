@@ -287,7 +287,7 @@ const cuentaSchema = z
   .object({
     password: contrasenaSchema,
     repetir: z.string(),
-    ciclo: z.number({ error: 'Elige tu ciclo' }).int().min(1).max(10),
+    ciclo: z.number({ error: 'Elige tu semestre' }).int().min(1).max(10),
     telefono: z
       .string()
       .trim()
@@ -377,7 +377,7 @@ export function PasoCuenta({
         )}
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Ciclo que cursas" obligatorio error={errors.ciclo?.message}>
+        <Campo etiqueta="Semestre que cursas" obligatorio error={errors.ciclo?.message}>
           {({ id, describedBy, invalido }) => (
             <Selector
               id={id}
@@ -391,7 +391,7 @@ export function PasoCuenta({
               </option>
               {Array.from({ length: 10 }, (_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  {i + 1}.º ciclo
+                  {i + 1}.º semestre
                 </option>
               ))}
             </Selector>

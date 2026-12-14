@@ -311,7 +311,7 @@ export function EventoNuevo() {
           <Campo
             etiqueta="Requisitos"
             revisar={revisar('requisitos')}
-            ayuda="Quién puede participar y qué hace falta: ciclo, equipo, documentos."
+            ayuda="Quién puede participar y qué hace falta: semestre, equipo, documentos."
             error={errors.requisitos?.message}
           >
             {({ id, describedBy, invalido }) => (

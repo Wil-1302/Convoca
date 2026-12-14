@@ -111,7 +111,7 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     await expect(estudiante.getByText('Rosa Elena Condori Huaman')).toBeVisible();
     await estudiante.getByLabel('Contraseña', { exact: true }).fill('mi-clave-de-prueba');
     await estudiante.getByLabel('Repite la contraseña').fill('mi-clave-de-prueba');
-    await estudiante.getByLabel('Ciclo que cursas').selectOption('3');
+    await estudiante.getByLabel('Semestre que cursas').selectOption('3');
     await estudiante.getByRole('button', { name: 'Python' }).click();
     await sacar(estudiante, 'registro-03-cuenta');
     await estudiante.getByRole('button', { name: 'Crear mi cuenta' }).click();

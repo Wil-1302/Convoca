@@ -107,7 +107,7 @@ function FormularioPeriodo({
           Volver
         </Boton>
         <Boton type="submit" variante="principal" disabled={guardar.isPending}>
-          {guardar.isPending ? 'Guardando…' : periodo ? 'Guardar cambios' : 'Agregar semestre'}
+          {guardar.isPending ? 'Guardando…' : periodo ? 'Guardar cambios' : 'Agregar periodo'}
         </Boton>
       </div>
     </form>
@@ -141,7 +141,7 @@ function ConfirmarBorrado({
             borrar.mutate(periodo.id, { onSuccess: onListo });
           }}
         >
-          Borrar semestre
+          Borrar periodo
         </Boton>
       </div>
     </div>
@@ -162,7 +162,7 @@ export function Periodos() {
   if (!puedeVer) {
     return (
       <Vacio ilustracion="acceso" titulo="Esta pantalla es de dirección y administración">
-        Los semestres académicos los cargan la dirección y la administración de la escuela.
+        Los periodos académicos los cargan la dirección y la administración de la escuela.
       </Vacio>
     );
   }
@@ -177,19 +177,19 @@ export function Periodos() {
         setVentana({ tipo: 'nuevo' });
       }}
     >
-      Nuevo semestre
+      Nuevo periodo
     </Boton>
   );
 
   return (
     <>
       <Encabezado
-        titulo="Semestres académicos"
-        bajada="Los tableros cuentan por el semestre en que cae cada día. Si hoy no cae en ninguno, lo dicen."
+        titulo="Periodos académicos"
+        bajada="Los tableros cuentan por el periodo en que cae cada día. Si hoy no cae en ninguno, lo dicen."
         accion={nuevo}
       />
       {lista.isPending ? (
-        <Cargando etiqueta="Cargando los semestres">
+        <Cargando etiqueta="Cargando los periodos">
           <div className="flex flex-col gap-3">
             {[0, 1].map((i) => (
               <EsqueletoFila key={i} />
@@ -199,12 +199,12 @@ export function Periodos() {
       ) : lista.isError ? (
         <MensajeError
           error={lista.error}
-          titulo="No pudimos cargar los semestres"
+          titulo="No pudimos cargar los periodos"
           onReintentar={() => void lista.refetch()}
         />
       ) : lista.data.length === 0 ? (
-        <Vacio ilustracion="periodos" titulo="Todavía no hay semestres" accion={nuevo}>
-          Carga el semestre en curso para que los tableros cuenten por él.
+        <Vacio ilustracion="periodos" titulo="Todavía no hay periodos" accion={nuevo}>
+          Carga el periodo en curso para que los tableros cuenten por él.
         </Vacio>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -258,7 +258,7 @@ export function Periodos() {
         abierto={ventana !== null}
         titulo={
           ventana?.tipo === 'nuevo'
-            ? 'Nuevo semestre'
+            ? 'Nuevo periodo'
             : ventana?.tipo === 'editar'
               ? `Editar ${ventana.periodo.nombre}`
               : ventana?.tipo === 'borrar'

@@ -55,7 +55,7 @@ const TITULOS: Record<NombrePantalla | 'entrar', string> = {
   bandejaDetalle: 'Trámite por firmar',
   padron: 'Padrón',
   usuarios: 'Cuentas',
-  periodos: 'Semestres',
+  periodos: 'Periodos',
   registro: 'Crear cuenta',
   recuperar: 'Recuperar contraseña',
   galeria: 'Galería',

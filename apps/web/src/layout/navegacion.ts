@@ -40,7 +40,7 @@ export const NAVEGACION: ItemNavegacion[] = [
   { a: '/admin/usuarios', texto: 'Cuentas', icono: UsersRound, roles: ['ADMIN'] },
   {
     a: '/admin/periodos',
-    texto: 'Semestres',
+    texto: 'Periodos',
     icono: CalendarRange,
     roles: ['ADMIN', 'DIRECTOR'],
     soloLateral: true,

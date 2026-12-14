@@ -24,13 +24,13 @@ export function AvisoSinPeriodo({ puedeCargar }: { puedeCargar: boolean }) {
       <CalendarX2 aria-hidden className="size-6 shrink-0 text-observado" />
       <div className="min-w-0 flex-1">
         <h2 id="titulo-sin-periodo" className="text-[17px]">
-          No hay un semestre cargado para hoy
+          No hay un periodo cargado para hoy
         </h2>
         <p className="mt-1 text-[14px] text-texto-2">
-          Las cifras del semestre quedan en cero hasta que dirección cargue sus fechas.
+          Las cifras del periodo quedan en cero hasta que dirección cargue sus fechas.
         </p>
       </div>
-      {puedeCargar && <BotonEnlace to="/admin/periodos">Cargar semestres</BotonEnlace>}
+      {puedeCargar && <BotonEnlace to="/admin/periodos">Cargar periodos</BotonEnlace>}
     </section>
   );
 }

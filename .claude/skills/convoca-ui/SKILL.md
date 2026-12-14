@@ -225,25 +225,27 @@ que dicen qué pasó y qué hacer. Sin jerga técnica, sin inglés, sin códigos
 
 **Glosario**: una palabra por cosa en toda la interfaz, aunque el código diga otra:
 
-| Se dice                | Nunca                          | Qué es (en el código)                                  |
-| ---------------------- | ------------------------------ | ------------------------------------------------------ |
-| trámite (el)           | solicitud, pedido, expediente  | `solicitud`: lo que se llena y se firma                |
-| tipo de trámite        | trámite (para el tipo)         | `tipoTramite`: permiso, visita técnica, movilidad…     |
-| permiso                | autorización                   | lo que da un trámite aprobado para ir a un evento      |
-| evento                 | convocatoria, actividad        | `evento`: hackatón, congreso, concurso de la cartelera |
-| cartelera              | catálogo, agenda               | la lista de eventos                                    |
-| semestre               | periodo, ciclo (para el lapso) | `periodo`: 26A, 26B                                    |
-| ciclo                  | semestre (para el nivel)       | el ciclo de estudios del estudiante (1.º a 10.º)       |
-| estudiante             | alumno, usuario                | `ESTUDIANTE`                                           |
-| cuenta                 | usuario, perfil                | `usuario`: el acceso de una persona                    |
-| padrón                 | lista, nómina                  | `padron`: estudiantes de la escuela                    |
-| bandeja                | pendientes, inbox              | lo que espera tu firma                                 |
-| firma / firmar         | aprobación (para el acto)      | `aprobacion`: la decisión de un paso                   |
-| paso                   | nivel, etapa                   | `nivel` de la cadena de firmas                         |
-| cadena de firmas       | flujo, workflow                | los pasos de un tipo de trámite                        |
-| observar / observación | devolver, rechazar parcial     | `OBSERVAR`: vuelve al estudiante para corregir         |
-| aviso                  | notificación                   | `aviso` (la campana)                                   |
-| código (de trámite)    | ID, número                     | `codigo`                                               |
+| Se dice                | Nunca                         | Qué es (en el código)                                  |
+| ---------------------- | ----------------------------- | ------------------------------------------------------ |
+| trámite (el)           | solicitud, pedido, expediente | `solicitud`: lo que se llena y se firma                |
+| tipo de trámite        | trámite (para el tipo)        | `tipoTramite`: permiso, visita técnica, movilidad…     |
+| permiso                | autorización                  | lo que da un trámite aprobado para ir a un evento      |
+| evento                 | convocatoria, actividad       | `evento`: hackatón, congreso, concurso de la cartelera |
+| cartelera              | catálogo, agenda              | la lista de eventos                                    |
+| periodo                | semestre, ciclo (el lapso)    | `periodo`: 26A, 26B, el tramo del año                  |
+| semestre               | ciclo, nivel                  | `ciclo`: el nivel del estudiante (1.º a 10.º semestre) |
+| estudiante             | alumno, usuario               | `ESTUDIANTE`                                           |
+| cuenta                 | usuario, perfil               | `usuario`: el acceso de una persona                    |
+| padrón                 | lista, nómina                 | `padron`: estudiantes de la escuela                    |
+| bandeja                | pendientes, inbox             | lo que espera tu firma                                 |
+| firma / firmar         | aprobación (para el acto)     | `aprobacion`: la decisión de un paso                   |
+| paso                   | nivel, etapa                  | `nivel` de la cadena de firmas                         |
+| cadena de firmas       | flujo, workflow               | los pasos de un tipo de trámite                        |
+| observar / observación | devolver, rechazar parcial    | `OBSERVAR`: vuelve al estudiante para corregir         |
+| aviso                  | notificación                  | `aviso` (la campana)                                   |
+| código (de trámite)    | ID, número                    | `codigo`                                               |
+
+Así lo dice la UNDAC: «periodo 26A» y «noveno semestre» (cuadros de mérito de e-UNDAC).
 
 Los estados de un trámite van en masculino (Enviado, Observado, Aprobado, Rechazado, Cerrado):
 hablan del trámite.

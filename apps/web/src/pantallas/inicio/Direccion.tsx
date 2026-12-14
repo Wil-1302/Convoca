@@ -29,12 +29,12 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
       {!datos.semestre && <AvisoSinPeriodo puedeCargar />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Participación · ${datos.semestre?.codigo ?? 'sin semestre'}`}
+          etiqueta={`Participación · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.participantes}
           unidad={`de ${datos.estudiantes} estudiantes`}
           frase={
             datos.participantes === 0
-              ? 'Ningún estudiante fue todavía a un evento con permiso este semestre.'
+              ? 'Ningún estudiante fue todavía a un evento con permiso este periodo.'
               : `El ${porcentaje(datos.participantes, datos.estudiantes)} de la escuela fue a al menos un evento con permiso aprobado.`
           }
           lateral={
@@ -54,20 +54,20 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
         <Aparece orden={1}>
           <Pieza
             id="pieza-ciclos"
-            etiqueta="Participación por ciclo"
-            frase="Qué parte de cada ciclo fue a un evento este semestre (entre paréntesis, cuántos estudiantes tiene)."
+            etiqueta="Participación por semestre"
+            frase="Qué parte de cada semestre fue a un evento este periodo (entre paréntesis, cuántos estudiantes tiene)."
           >
             {datos.porCiclo.length === 0 ? (
               <Vacio
                 ilustracion="personas"
-                titulo="Sin estudiantes con ciclo"
+                titulo="Nadie tiene su semestre registrado"
                 className="border-borde py-6"
               >
-                Cuando los estudiantes tengan su ciclo registrado, verás cómo participa cada uno.
+                Cuando los estudiantes tengan su semestre registrado, verás cómo participa cada uno.
               </Vacio>
             ) : (
               <Barras
-                titulo="Participación por ciclo"
+                titulo="Participación por semestre"
                 datos={datos.porCiclo.map((c) => ({
                   clave: String(c.ciclo),
                   // Con cuantos estudiantes: un 100 % de un ciclo de 1 no es lo mismo.
@@ -83,13 +83,13 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           <Pieza
             id="pieza-meses"
             etiqueta="Eventos por mes"
-            frase={`${plural(eventos, 'evento verificado', 'eventos verificados')} en el semestre.`}
+            frase={`${plural(eventos, 'evento verificado', 'eventos verificados')} en el periodo.`}
             enlace={{ a: '/cartelera', texto: 'Ver la cartelera' }}
           >
             {eventos === 0 ? (
               <Vacio
                 ilustracion="calendario"
-                titulo="Sin eventos este semestre"
+                titulo="Sin eventos este periodo"
                 className="border-borde py-6"
               >
                 Los eventos que verifiques aparecerán aquí, mes a mes.
@@ -142,7 +142,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
             etiqueta="Apoyo económico aprobado"
             frase={
               presupuesto === null
-                ? 'Lo que aprobó la última firma de cada apoyo. Aún no se carga el presupuesto de este semestre.'
+                ? 'Lo que aprobó la última firma de cada apoyo. Aún no se carga el presupuesto de este periodo.'
                 : `Lo que aprobó la última firma de cada apoyo: ${porcentaje(aprobado, presupuesto)} del presupuesto de ${enSoles(presupuesto)}.`
             }
           >

@@ -41,17 +41,17 @@ reticula, capas translucidas, movimiento) es el de toda la app: ver la skill `co
 cada minuto. Todo sale de consultas reales (`modulos/tableros/tableros.service.ts`); con pocos
 datos, cada pieza muestra su estado vacio.
 
-| Tablero      | Roles                      | Dato principal                     | Piezas                                                                                                 |
-| ------------ | -------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `estudiante` | ESTUDIANTE                 | Eventos del semestre con permiso   | Proximos cierres (cuenta regresiva), tus tramites (mini linea), linea del semestre, insignias, ranking |
-| `firmante`   | DOCENTE, TUTOR, SECRETARIA | Solicitudes que esperan tu firma   | Pendientes con semaforo, tiempo de respuesta (90 dias), decisiones de la semana, ranking               |
-| `direccion`  | DIRECTOR, DECANO, ADMIN    | Estudiantes con al menos un evento | Participacion por ciclo, eventos por mes, donde se atascan, apoyo economico, ranking                   |
-| `comunidad`  | el resto (PROMOTOR)        | Eventos verificados del semestre   | Proximos cierres, eventos por mes, ranking                                                             |
+| Tablero      | Roles                      | Dato principal                     | Piezas                                                                                                |
+| ------------ | -------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `estudiante` | ESTUDIANTE                 | Eventos del periodo con permiso    | Proximos cierres (cuenta regresiva), tus tramites (mini linea), linea del periodo, insignias, ranking |
+| `firmante`   | DOCENTE, TUTOR, SECRETARIA | Solicitudes que esperan tu firma   | Pendientes con semaforo, tiempo de respuesta (90 dias), decisiones de la semana, ranking              |
+| `direccion`  | DIRECTOR, DECANO, ADMIN    | Estudiantes con al menos un evento | Participacion por ciclo, eventos por mes, donde se atascan, apoyo economico, ranking                  |
+| `comunidad`  | el resto (PROMOTOR)        | Eventos verificados del periodo    | Proximos cierres, eventos por mes, ranking                                                            |
 
 Definiciones:
 
 - **Participacion**: figurar en `participantes` de una solicitud APROBADA, EN_CURSO o CERRADA ligada
-  a un evento; una por estudiante y evento, en el semestre en que empieza el evento.
+  a un evento; una por estudiante y evento, en el periodo en que empieza el evento.
 - **Semestre**: enero–julio es el I, agosto–diciembre el II (`semestreDe`).
 - **Promocion**: los 4 primeros digitos del codigo de alumno. El ranking es entre promociones
   (parte de cada una que participo), nunca entre personas.
@@ -60,9 +60,9 @@ Definiciones:
 - **Tiempo de respuesta**: desde la firma anterior (o el envio) hasta la decision; se excluyen las
   decisiones que siguen a una observacion, porque el momento del reenvio no queda en `aprobaciones`.
 - **Apoyo aprobado**: `monto_aprobado` si se fijo, si no el solicitado, de las solicitudes de
-  tramites con monto aprobadas o mas alla y enviadas en el semestre.
+  tramites con monto aprobadas o mas alla y enviadas en el periodo.
 - **Insignias**: primer hackaton o concurso, primer congreso, taller o feria, y tres eventos en un
-  mismo semestre (`calcularInsignias`).
+  mismo periodo (`calcularInsignias`).
 
 Los graficos son SVG hecho a mano en `src/ui/mando/` (sin libreria).
 

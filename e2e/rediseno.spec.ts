@@ -291,7 +291,7 @@ async function etapa4(page: Page, sacar: Sacar) {
   await sacar('eventos-por-verificar');
 
   await page.goto('/admin/periodos');
-  await expect(page.getByRole('heading', { name: 'Semestres académicos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Periodos académicos' })).toBeVisible();
   await sacar('periodos');
 
   await como(page, 'secretaria');
@@ -416,7 +416,7 @@ async function etapaFinal(page: Page, sacar: Sacar) {
     'Dirección',
   );
   await ir('/admin/padron', '42-padron', 'Padrón', 'Dirección');
-  await ir('/admin/periodos', '43-semestres', 'Semestres', 'Dirección');
+  await ir('/admin/periodos', '43-periodos', 'Periodos', 'Dirección');
 
   await como(page, 'admin');
   await ir('/admin/usuarios', '50-cuentas', 'Cuentas', 'Administración');

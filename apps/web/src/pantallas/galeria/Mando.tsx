@@ -161,7 +161,7 @@ export function PiezasMando() {
             <Semaforo luz="rojo" conTexto />
           </div>
         </Muestra>
-        <Muestra ancha nombre="LineaTemporal" nota="El semestre con el marcador de hoy.">
+        <Muestra ancha nombre="LineaTemporal" nota="El periodo con el marcador de hoy.">
           <LineaTemporal semestre={SEMESTRE} eventos={TABLERO_ESTUDIANTE.eventos} />
         </Muestra>
         <Muestra

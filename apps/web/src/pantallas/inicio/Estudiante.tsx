@@ -116,12 +116,12 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
       {!datos.semestre && <AvisoSinPeriodo puedeCargar={false} />}
       <Aparece>
         <DatoPrincipal
-          etiqueta={`Eventos con permiso · ${datos.semestre?.codigo ?? 'sin semestre'}`}
+          etiqueta={`Eventos con permiso · ${datos.semestre?.codigo ?? 'sin periodo'}`}
           valor={datos.participaciones}
           unidad={datos.participaciones === 1 ? 'evento' : 'eventos'}
           frase={
             datos.participaciones === 0
-              ? 'Todavía no vas a ningún evento con permiso este semestre. Mira los cierres de abajo.'
+              ? 'Todavía no vas a ningún evento con permiso este periodo. Mira los cierres de abajo.'
               : 'Fuiste (o vas) con permiso aprobado. Cada uno cuenta para tus insignias y tu promoción.'
           }
           lateral={
@@ -167,15 +167,15 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
             id="pieza-semestre"
             etiqueta={
               datos.semestre
-                ? `Eventos del semestre ${datos.semestre.codigo}`
-                : 'Eventos del semestre'
+                ? `Eventos del periodo ${datos.semestre.codigo}`
+                : 'Eventos del periodo'
             }
             enlace={{ a: '/cartelera', texto: 'Ir a la cartelera' }}
           >
             {!datos.semestre || datos.eventos.length === 0 ? (
               <Vacio
                 ilustracion="calendario"
-                titulo="Este semestre aún no tiene eventos"
+                titulo="Este periodo aún no tiene eventos"
                 className="border-borde py-6"
                 accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
               >

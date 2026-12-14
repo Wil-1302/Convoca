@@ -259,7 +259,7 @@ export function Bandeja() {
             No hay nada esperando tu firma.
           </Vacio>
         </Muestra>
-        <Muestra nombre="AvisoSinPeriodo" nota="Tableros sin un semestre cargado para hoy.">
+        <Muestra nombre="AvisoSinPeriodo" nota="Tableros sin un periodo cargado para hoy.">
           <div className="flex flex-col gap-3">
             <AvisoSinPeriodo puedeCargar />
             <AvisoSinPeriodo puedeCargar={false} />

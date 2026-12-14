@@ -161,7 +161,7 @@ export const TRAMITES: DefinicionTramite[] = [
     codigo: 'MOVILIDAD',
     nombre: 'Movilidad estudiantil',
     descripcion:
-      'Postulación para cursar un semestre en otra universidad nacional o extranjera con convalidación de cursos.',
+      'Postulación para cursar un periodo académico en otra universidad nacional o extranjera con convalidación de cursos.',
     requiereEvento: false,
     pideFechas: false,
     esGrupal: false,
@@ -180,7 +180,7 @@ export const TRAMITES: DefinicionTramite[] = [
         ['NACIONAL', 'Nacional'],
         ['INTERNACIONAL', 'Internacional'],
       ]),
-      seleccion('semestre', 'Semestre de movilidad', [
+      seleccion('semestre', 'Periodo de movilidad', [
         ['27A', '27A (marzo a julio)'],
         ['27B', '27B (agosto a diciembre)'],
       ]),

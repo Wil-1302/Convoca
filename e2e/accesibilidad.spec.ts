@@ -154,7 +154,7 @@ for (const escritorio of [false, true]) {
     await revisar(director, '/', 'Inicio', fallas);
     await revisar(director, '/bandeja?ver=eventos', 'Bandeja', fallas);
     await revisar(director, '/admin/padron', 'Padrón', fallas);
-    await revisar(director, '/admin/periodos', 'Semestres', fallas);
+    await revisar(director, '/admin/periodos', 'Periodos', fallas);
     await director.context().close();
 
     const admin = await nuevaPagina(browser, escritorio);
