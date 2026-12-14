@@ -148,7 +148,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   await sacar('elegir-tipo');
 
   // El tramite pide un evento: se busca entre todos antes de crear el borrador.
-  await page.getByRole('button', { name: /Permiso para participar en hackaton/ }).click();
+  await page.getByRole('button', { name: /Permiso para participar en hackatón/ }).click();
   await page.getByRole('combobox').fill('andina');
   await page.getByRole('option', { name: /Hackaton Andina/ }).click();
   await sacar('elegir-evento');
@@ -187,7 +187,7 @@ async function etapa3(page: Page, sacar: Sacar) {
   await siguiente.click();
   await expect(page.getByText(/Paso 3 de 4/)).toBeVisible();
   await page
-    .getByLabel('Constancia de inscripcion en el evento')
+    .getByLabel('Constancia de inscripción en el evento')
     .setInputFiles(fileURLToPath(new URL('../apps/web/public/og-convoca.png', import.meta.url)));
   await expect(page.getByRole('img', { name: /Vista previa de og-convoca/ })).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
@@ -265,8 +265,8 @@ async function etapa4(page: Page, sacar: Sacar) {
 
   await page.getByRole('button', { name: 'Observar' }).click();
   const dialogoObservar = page.getByRole('dialog', { name: /Observar/ });
-  await dialogoObservar.getByLabel('Justificacion del apoyo solicitado').check();
-  await dialogoObservar.getByLabel('Cotizacion o proforma').check();
+  await dialogoObservar.getByLabel('Por qué necesitas el apoyo').check();
+  await dialogoObservar.getByLabel('Cotización o proforma').check();
   await dialogoObservar
     .getByLabel('Comentario')
     .fill('La cotización debe estar firmada y la justificación decir para qué fecha es.');

@@ -71,11 +71,11 @@ test('guion de la v1', async ({ browser }) => {
     await sacar(estudiante, '01c-evento');
     // Los tramites que se piden desde el evento vienen de la API (tipos_tramite.tipos_evento).
     await estudiante.getByRole('button', { name: 'Hacer un trámite' }).click();
-    await expect(estudiante.getByRole('link', { name: /Apoyo economico/ })).toBeVisible();
+    await expect(estudiante.getByRole('link', { name: /Apoyo económico/ })).toBeVisible();
     await expect(estudiante.getByRole('link', { name: /congreso/i })).toHaveCount(0);
     await sacar(estudiante, '01d-tramites-del-evento');
     await estudiante
-      .getByRole('link', { name: /Permiso para participar en hackaton o concurso/ })
+      .getByRole('link', { name: /Permiso para participar en hackatón o concurso/ })
       .click();
     await expect(estudiante).toHaveURL(/\/tramites\/\d+$/);
     urlTramite = estudiante.url();
@@ -129,7 +129,7 @@ test('guion de la v1', async ({ browser }) => {
 
     // Paso 03, Documentos: se sube con su avance y queda su vista previa.
     await expect(estudiante.getByText(/Paso 3 de 4/)).toBeVisible();
-    await estudiante.getByLabel('Constancia de inscripcion en el evento').setInputFiles({
+    await estudiante.getByLabel('Constancia de inscripción en el evento').setInputFiles({
       name: 'constancia-los-condores.pdf',
       mimeType: 'application/pdf',
       buffer: PDF,
@@ -169,7 +169,7 @@ test('guion de la v1', async ({ browser }) => {
     await dialogo.getByLabel('Comentario').fill('Indiquen el reto en el que compiten.');
     await dialogo.getByRole('button', { name: 'Enviar observación' }).click();
     await expect(dialogo.getByText(/Marca al menos un campo/)).toBeVisible();
-    await dialogo.getByLabel('Reto o categoria en la que compiten').check();
+    await dialogo.getByLabel('Reto o categoría en la que compiten').check();
     await sacar(tutora, '04c-observar-campos');
     await dialogo.getByRole('button', { name: 'Enviar observación' }).click();
     await expect(tutora.getByRole('status')).toContainText(`Observaste el trámite ${codigo}`);
@@ -190,7 +190,7 @@ test('guion de la v1', async ({ browser }) => {
     // El campo marcado, nombrado en el aviso y resaltado en lo que pidio.
     await expect(
       estudiante.getByRole('region', { name: /pidió correcciones/ }).getByRole('listitem'),
-    ).toHaveText(['Reto o categoria en la que compiten']);
+    ).toHaveText(['Reto o categoría en la que compiten']);
     await expect(estudiante.locator('[data-observado]')).toContainText('Por corregir');
     await sacar(estudiante, '05b-observada');
 
@@ -207,11 +207,11 @@ test('guion de la v1', async ({ browser }) => {
     await expect(estudiante.getByText(/Paso 1 de 4/)).toBeVisible();
     await expect(estudiante.locator('[data-observado]')).toHaveCount(1);
     await expect(estudiante.locator('[data-observado]')).toContainText(
-      'Reto o categoria en la que compiten',
+      'Reto o categoría en la que compiten',
     );
     await expect(estudiante.getByLabel('Docente responsable')).toHaveValue(/\d+/);
     await estudiante
-      .getByLabel('Reto o categoria en la que compiten')
+      .getByLabel('Reto o categoría en la que compiten')
       .fill('Trazabilidad del mineral');
     const siguiente = estudiante.getByRole('button', { name: 'Siguiente' });
     for (const paso of ['2', '3', '4']) {
