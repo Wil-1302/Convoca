@@ -5,6 +5,9 @@ import { desconectarSemilla, sembrarTramites } from '../../prisma/seed.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
+/** El año que viene: fechas que siempre quedan en el futuro, corra cuando corra. */
+const PROXIMO = new Date().getUTCFullYear() + 1;
+
 const app = appDePruebas();
 
 type Persona =
@@ -28,7 +31,7 @@ function datosDeEjemplo(campos: Campo[]): Record<string, unknown> {
   for (const campo of campos) {
     if (campo.tipo === 'texto') datos[campo.clave] = `Ejemplo de ${campo.etiqueta}`;
     if (campo.tipo === 'numero') datos[campo.clave] = 3;
-    if (campo.tipo === 'fecha') datos[campo.clave] = '2027-01-15';
+    if (campo.tipo === 'fecha') datos[campo.clave] = `${PROXIMO}-01-15`;
     if (campo.tipo === 'seleccion') datos[campo.clave] = campo.opciones?.[0]?.valor;
     if (campo.tipo === 'booleano') datos[campo.clave] = true;
   }
@@ -94,8 +97,8 @@ beforeAll(async () => {
         descripcion: '-',
         organizador: '-',
         modalidad: 'VIRTUAL',
-        fechaInicio: new Date('2027-03-10T13:00:00Z'),
-        fechaFin: new Date('2027-03-11T13:00:00Z'),
+        fechaInicio: new Date(`${PROXIMO}-03-10T13:00:00Z`),
+        fechaFin: new Date(`${PROXIMO}-03-11T13:00:00Z`),
         estado,
       },
     });

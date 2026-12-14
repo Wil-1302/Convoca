@@ -478,6 +478,12 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
   });
   const inicio = hackaton.fechaInicio;
   const fin = hackaton.fechaFin;
+  // El miercoles pasado (entre 1 y 7 dias atras): la justificacion es de ese dia y las dos
+  // se enviaron esa manana, 09:00 en Lima. Relativo a hoy, como la hackaton.
+  const { inicio: proximoMiercoles } = fechasDeLaHackaton();
+  const miercolesPasado = new Date(proximoMiercoles.getTime() - 14 * DIA_MS);
+  const diaPasado = new Date(`${fechaLima(miercolesPasado)}T00:00:00Z`);
+  const enviada = new Date(miercolesPasado.getTime() + HORA_MS);
 
   const solicitudes = [
     {
@@ -502,8 +508,8 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       tramite: 'JUSTIFICACION',
       eventoId: null,
       docenteResponsableId: idDe(usuarios, RolUsuario.DOCENTE),
-      fechaSalida: new Date('2026-12-02T00:00:00Z'),
-      fechaRetorno: new Date('2026-12-02T00:00:00Z'),
+      fechaSalida: diaPasado,
+      fechaRetorno: diaPasado,
       datos: {
         motivo: 'SALUD',
         detalle: 'Cita medica programada',
@@ -520,8 +526,8 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       solicitanteId: estudianteId,
       estado: 'ENVIADA' as const,
       pasoActual: 1,
-      enviadaEn: new Date('2026-12-01T14:00:00Z'),
-      pasoIniciadoEn: new Date('2026-12-01T14:00:00Z'),
+      enviadaEn: enviada,
+      pasoIniciadoEn: enviada,
     };
     const { id } = await prisma.solicitud.upsert({
       where: { codigo: solicitud.codigo },
@@ -577,8 +583,10 @@ async function sembrarEventoImportado(): Promise<void> {
     select: { id: true },
   });
   const ref = 'semilla-hackaton-clima-2027';
+  const { inicio: miercoles } = fechasDeLaHackaton();
+  const viernes = new Date(miercoles.getTime() - 13 * HORA_MS + 30 * DIA_MS);
   const datos = {
-    titulo: 'Global Climate Data Hackathon 2027',
+    titulo: 'Global Climate Data Hackathon',
     tipo: TipoEvento.HACKATON,
     descripcion:
       'Hackaton en linea para construir herramientas abiertas con datos climaticos publicos. Equipos de hasta 4 personas.',
@@ -587,10 +595,11 @@ async function sembrarEventoImportado(): Promise<void> {
     sede: null,
     ciudad: null,
     pais: 'Internacional',
-    // Viernes 15 a domingo 17 de enero de 2027
-    fechaInicio: new Date('2027-01-15T14:00:00Z'),
-    fechaFin: new Date('2027-01-17T23:00:00Z'),
-    inscripcionCierra: new Date('2027-01-10T04:59:59Z'),
+    // Del viernes 09:00 al domingo 18:00 (Lima), cuatro semanas despues de la hackaton de
+    // prueba; la inscripcion cierra el sabado anterior a las 23:59:59.
+    fechaInicio: new Date(viernes.getTime() + 14 * HORA_MS),
+    fechaFin: new Date(viernes.getTime() + 2 * DIA_MS + 23 * HORA_MS),
+    inscripcionCierra: new Date(viernes.getTime() - 5 * DIA_MS + 5 * HORA_MS - 1000),
     costo: 0,
     moneda: 'USD',
     urlOficial: 'https://example.org/climate-data-hackathon-2027',

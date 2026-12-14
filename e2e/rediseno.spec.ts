@@ -4,6 +4,9 @@ import { expect, request, test, type Page } from '@playwright/test';
 import { apoyoEnviado, diasDeLaHackaton, entrar, recorrer } from './apoyo';
 import { CONTRASENA } from './entorno';
 
+/** El año que viene: fechas que siempre quedan en el futuro, corra cuando corra. */
+const PROXIMO = new Date().getUTCFullYear() + 1;
+
 /**
  * Capturas de cada etapa del rediseno en docs/rediseno/<etapa>/, a 360 y 1280 px. Solo corre
  * con CAPTURAS_REDISENO=<etapa> (ver `make capturas-rediseno`), con la semilla demo para que
@@ -50,14 +53,14 @@ async function etapa1(page: Page, sacar: Sacar) {
 const SUGERENCIA = {
   origen: 'un afiche',
   valores: {
-    titulo: 'Hackatón Ríos Limpios Pasco 2027',
+    titulo: `Hackatón Ríos Limpios Pasco ${PROXIMO}`,
     tipo: 'HACKATON',
     modalidad: 'PRESENCIAL',
     organizador: 'Colectivo Datos del Centro',
     descripcion: 'Dos días para construir herramientas que midan la calidad del agua de los ríos.',
-    fechaInicio: '2027-02-12T08:00',
-    fechaFin: '2027-02-13T18:00',
-    inscripcionCierra: '2027-02-05T23:59',
+    fechaInicio: `${PROXIMO}-02-12T08:00`,
+    fechaFin: `${PROXIMO}-02-13T18:00`,
+    inscripcionCierra: `${PROXIMO}-02-05T23:59`,
     sede: 'Auditorio de la UNDAC',
     ciudad: 'Cerro de Pasco',
   },

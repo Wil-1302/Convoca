@@ -9,6 +9,9 @@ import type { Correo } from '../../src/lib/correo.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
+/** El año que viene: fechas que siempre quedan en el futuro, corra cuando corra. */
+const PROXIMO = new Date().getUTCFullYear() + 1;
+
 // MinIO en memoria (como en documentos.test.ts): portadas sin almacen de objetos real.
 const almacen = vi.hoisted(() => new Map<string, Buffer>());
 vi.mock('../../src/lib/clientes.js', () => ({
@@ -70,9 +73,9 @@ const cuerpoBase = {
   modalidad: 'PRESENCIAL',
   sede: 'Auditorio',
   ciudad: 'Cerro de Pasco',
-  fechaInicio: '2027-03-10T13:00:00Z',
-  fechaFin: '2027-03-11T23:00:00Z',
-  inscripcionCierra: '2027-03-01T04:59:59Z',
+  fechaInicio: `${PROXIMO}-03-10T13:00:00Z`,
+  fechaFin: `${PROXIMO}-03-11T23:00:00Z`,
+  inscripcionCierra: `${PROXIMO}-03-01T04:59:59Z`,
 };
 
 function crearPorApi(persona: Persona, cambios: Record<string, unknown> = {}): request.Test {
@@ -97,8 +100,8 @@ async function insertar(datos: Partial<Prisma.EventoUncheckedCreateInput>): Prom
       descripcion: '-',
       organizador: 'Org',
       modalidad: 'PRESENCIAL',
-      fechaInicio: new Date('2027-03-10T13:00:00Z'),
-      fechaFin: new Date('2027-03-11T23:00:00Z'),
+      fechaInicio: new Date(`${PROXIMO}-03-10T13:00:00Z`),
+      fechaFin: new Date(`${PROXIMO}-03-11T23:00:00Z`),
       estado: 'VERIFICADO',
       ...datos,
     },
@@ -146,8 +149,8 @@ describe('GET /api/eventos: filtros', () => {
         costo: null,
         requiereViaje: true,
         otorgaCertificado: true,
-        fechaInicio: new Date('2027-03-01T13:00:00Z'),
-        fechaFin: new Date('2027-03-02T23:00:00Z'),
+        fechaInicio: new Date(`${PROXIMO}-03-01T13:00:00Z`),
+        fechaFin: new Date(`${PROXIMO}-03-02T23:00:00Z`),
       },
       ['ia'],
     );
@@ -160,8 +163,8 @@ describe('GET /api/eventos: filtros', () => {
         costo: 150,
         requiereViaje: true,
         otorgaCertificado: true,
-        fechaInicio: new Date('2027-04-10T13:00:00Z'),
-        fechaFin: new Date('2027-04-12T23:00:00Z'),
+        fechaInicio: new Date(`${PROXIMO}-04-10T13:00:00Z`),
+        fechaFin: new Date(`${PROXIMO}-04-12T23:00:00Z`),
       },
       ['investigacion'],
     );
@@ -174,8 +177,8 @@ describe('GET /api/eventos: filtros', () => {
         costo: 0,
         requiereViaje: false,
         otorgaCertificado: false,
-        fechaInicio: new Date('2027-05-01T13:00:00Z'),
-        fechaFin: new Date('2027-05-01T23:00:00Z'),
+        fechaInicio: new Date(`${PROXIMO}-05-01T13:00:00Z`),
+        fechaFin: new Date(`${PROXIMO}-05-01T23:00:00Z`),
       },
       ['ia', 'software'],
     );
@@ -188,8 +191,8 @@ describe('GET /api/eventos: filtros', () => {
         costo: 50,
         requiereViaje: false,
         otorgaCertificado: true,
-        fechaInicio: new Date('2027-06-15T13:00:00Z'),
-        fechaFin: new Date('2027-06-16T23:00:00Z'),
+        fechaInicio: new Date(`${PROXIMO}-06-15T13:00:00Z`),
+        fechaFin: new Date(`${PROXIMO}-06-16T23:00:00Z`),
       },
       ['software'],
     );
@@ -199,15 +202,15 @@ describe('GET /api/eventos: filtros', () => {
       modalidad: 'VIRTUAL',
       estado: 'PENDIENTE',
       creadoPorId: personas.estudiante.id,
-      fechaInicio: new Date('2027-03-05T13:00:00Z'),
-      fechaFin: new Date('2027-03-05T23:00:00Z'),
+      fechaInicio: new Date(`${PROXIMO}-03-05T13:00:00Z`),
+      fechaFin: new Date(`${PROXIMO}-03-05T23:00:00Z`),
     });
     await insertar({
       titulo: 'E6 Rechazado',
       estado: 'RECHAZADO',
       creadoPorId: personas.estudiante2.id,
-      fechaInicio: new Date('2027-07-01T13:00:00Z'),
-      fechaFin: new Date('2027-07-01T23:00:00Z'),
+      fechaInicio: new Date(`${PROXIMO}-07-01T13:00:00Z`),
+      fechaFin: new Date(`${PROXIMO}-07-01T23:00:00Z`),
     });
   });
 
@@ -230,8 +233,8 @@ describe('GET /api/eventos: filtros', () => {
     ['etiqueta=IA', ['E1', 'E3']], // se normaliza igual que al guardar
     ['requiereViaje=true', ['E1', 'E2']],
     ['otorgaCertificado=false', ['E3']],
-    ['desde=2027-05-01', ['E3', 'E4']], // termina ese dia o despues
-    ['hasta=2027-04-10', ['E1', 'E2']], // empieza ese dia o antes
+    [`desde=${PROXIMO}-05-01`, ['E3', 'E4']], // termina ese dia o despues
+    [`hasta=${PROXIMO}-04-10`, ['E1', 'E2']], // empieza ese dia o antes
     ['q=andina', ['E1', 'E4']], // titulo u organizador, sin mayusculas
   ])('filtro %s', async (consulta, esperado) => {
     expect(await titulos(consulta)).toEqual(esperado);
@@ -265,11 +268,19 @@ describe('GET /api/eventos: filtros', () => {
   });
 
   it('valida los filtros con zod', async () => {
-    for (const consulta of ['tipo=FIESTA', 'gratuito=quizas', 'desde=2027-13-01', 'limite=0']) {
+    for (const consulta of [
+      'tipo=FIESTA',
+      'gratuito=quizas',
+      `desde=${PROXIMO}-13-01`,
+      'limite=0',
+    ]) {
       const res = await pedir('get', `/api/eventos?${consulta}`);
       expect(res.status, consulta).toBe(400);
     }
-    const alReves = await pedir('get', '/api/eventos?desde=2027-05-01&hasta=2027-04-01');
+    const alReves = await pedir(
+      'get',
+      `/api/eventos?desde=${PROXIMO}-05-01&hasta=${PROXIMO}-04-01`,
+    );
     expect(alReves.status).toBe(400);
   });
 });
@@ -291,8 +302,9 @@ describe('GET /api/eventos: paginado por cursor', () => {
     await prepararPersonas();
     // 23 eventos con fechas repetidas a proposito (empates) y algunos sin cierre.
     for (let i = 0; i < 23; i++) {
-      const fechaInicio = new Date(Date.UTC(2027, 2, 1 + (i % 6), 13));
-      const inscripcionCierra = i % 4 === 0 ? null : new Date(Date.UTC(2027, 1, 20 + (i % 3), 5));
+      const fechaInicio = new Date(Date.UTC(PROXIMO, 2, 1 + (i % 6), 13));
+      const inscripcionCierra =
+        i % 4 === 0 ? null : new Date(Date.UTC(PROXIMO, 1, 20 + (i % 3), 5));
       const id = await insertar({
         titulo: `P${i}`,
         fechaInicio,
@@ -341,8 +353,8 @@ describe('GET /api/eventos: paginado por cursor', () => {
     // Nuevo evento que cae ANTES del cursor: no debe aparecer ni desplazar nada.
     const nuevoId = await insertar({
       titulo: 'Nuevo',
-      fechaInicio: new Date('2027-01-01T13:00:00Z'),
-      fechaFin: new Date('2027-01-02T13:00:00Z'),
+      fechaInicio: new Date(`${PROXIMO}-01-01T13:00:00Z`),
+      fechaFin: new Date(`${PROXIMO}-01-02T13:00:00Z`),
     });
     const segunda = await pedir(
       'get',
@@ -690,13 +702,15 @@ describe('reglas de negocio', () => {
 
   describe('4. fechas: fechaFin >= fechaInicio e inscripcionCierra <= fechaInicio', () => {
     it('falla si fechaFin es anterior a fechaInicio', async () => {
-      const res = await crearPorApi('promotor', { fechaFin: '2027-03-09T00:00:00Z' });
+      const res = await crearPorApi('promotor', { fechaFin: `${PROXIMO}-03-09T00:00:00Z` });
       expect(res.status).toBe(400);
       expect(res.body.error.detalles).toEqual([expect.objectContaining({ campo: 'fechaFin' })]);
     });
 
     it('falla si inscripcionCierra es posterior a fechaInicio', async () => {
-      const res = await crearPorApi('promotor', { inscripcionCierra: '2027-03-10T13:00:01Z' });
+      const res = await crearPorApi('promotor', {
+        inscripcionCierra: `${PROXIMO}-03-10T13:00:01Z`,
+      });
       expect(res.status).toBe(400);
       expect(res.body.error.detalles).toEqual([
         expect.objectContaining({ campo: 'inscripcionCierra' }),
@@ -706,7 +720,7 @@ describe('reglas de negocio', () => {
     it('en un PATCH parcial se revisa contra lo ya guardado', async () => {
       const id = await crearId('estudiante');
       const res = await pedir('patch', `/api/eventos/${id}`, 'estudiante').send({
-        fechaFin: '2027-03-01T00:00:00Z', // anterior al fechaInicio guardado
+        fechaFin: `${PROXIMO}-03-01T00:00:00Z`, // anterior al fechaInicio guardado
       });
       expect(res.status).toBe(400);
       expect(res.body.error.codigo).toBe('VALIDACION');
@@ -760,7 +774,7 @@ describe('reglas de negocio', () => {
       await pedir('delete', `/api/eventos/${id}/inscribirse`, 'estudiante2'); // cancelado
 
       const res = await pedir('patch', `/api/eventos/${id}`, 'director').send({
-        fechaInicio: '2027-03-10T15:00:00Z',
+        fechaInicio: `${PROXIMO}-03-10T15:00:00Z`,
         sede: 'Auditorio', // mismo valor: no cuenta como cambio
       });
       expect(res.status).toBe(200);
@@ -774,9 +788,9 @@ describe('reglas de negocio', () => {
       });
       expect(registro).toMatchObject({
         usuarioId: personas.director.id,
-        antes: { fechaInicio: '2027-03-10T13:00:00.000Z' },
+        antes: { fechaInicio: `${PROXIMO}-03-10T13:00:00.000Z` },
         despues: {
-          fechaInicio: '2027-03-10T15:00:00.000Z',
+          fechaInicio: `${PROXIMO}-03-10T15:00:00.000Z`,
           camposModificados: ['fechaInicio'],
           inscritosAvisados: 1,
         },
@@ -790,7 +804,7 @@ describe('reglas de negocio', () => {
         enviadaEn: null, // en cola
         titulo: 'Cambio en "Hackaton de prueba"',
       });
-      expect(avisos[0]?.cuerpo).toMatch(/Inicio: .*2027.* -> .*2027/);
+      expect(avisos[0]?.cuerpo).toMatch(new RegExp(`Inicio: .*${PROXIMO}.* -> .*${PROXIMO}`));
     });
 
     it('cambiar la sede tambien avisa', async () => {
@@ -975,7 +989,7 @@ describe('portadas, calendario y vista previa', () => {
       'attachment; filename="congreso-de-sistemas.ics"',
     );
     expect(res.text).toContain('SUMMARY:Congreso\\, de\\; Sistemas');
-    expect(res.text).toContain('DTSTART:20270310T130000Z');
+    expect(res.text).toContain(`DTSTART:${PROXIMO}0310T130000Z`);
     expect(res.text).toContain(`URL:http://convoca.test/eventos/${id}`);
     expect(res.text).toMatch(/\r\n$/);
 

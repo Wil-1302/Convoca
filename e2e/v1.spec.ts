@@ -3,6 +3,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { apoyoEnviado, apiComo, diasDeLaHackaton, nuevaPagina } from './apoyo';
 import { CONTRASENA } from './entorno';
 
+/** El año que viene: fechas que siempre quedan en el futuro, corra cuando corra. */
+const PROXIMO = new Date().getUTCFullYear() + 1;
+
 /**
  * Guion de la v1, de punta a punta y a 360 px (sirve tambien como demo):
  *   1. El estudiante entra y llega a su tablero ("Tu temporada"); va a la cartelera, la
@@ -288,15 +291,15 @@ test('guion de la v1', async ({ browser }) => {
   await test.step('7. un estudiante publica un evento y dirección lo verifica', async () => {
     await menu(estudiante, 'Cartelera').click();
     await estudiante.getByRole('link', { name: 'Publicar un evento' }).click();
-    await estudiante.getByLabel('Nombre del evento').fill('Datatón Regional Pasco 2027');
+    await estudiante.getByLabel('Nombre del evento').fill(`Datatón Regional Pasco ${PROXIMO}`);
     await estudiante.getByLabel('Tipo').selectOption({ label: 'Hackatón' });
     await estudiante.getByLabel('Modalidad').selectOption({ label: 'Presencial' });
     await estudiante.getByLabel('Quién lo organiza').fill('Gobierno Regional de Pasco');
     await estudiante
       .getByLabel('De qué se trata')
       .fill('Dos días para construir soluciones con datos abiertos de la región.');
-    await estudiante.getByLabel('Empieza').fill('2027-02-12T09:00');
-    await estudiante.getByLabel('Termina').fill('2027-02-13T18:00');
+    await estudiante.getByLabel('Empieza').fill(`${PROXIMO}-02-12T09:00`);
+    await estudiante.getByLabel('Termina').fill(`${PROXIMO}-02-13T18:00`);
     await estudiante.getByLabel('Sede').fill('Auditorio de la UNDAC');
     await estudiante.getByLabel('Ciudad').fill('Cerro de Pasco');
     await sacar(estudiante, '07a-publicar-evento');
