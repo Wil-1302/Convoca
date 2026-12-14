@@ -9,7 +9,8 @@
  *
  * Datos por variables: DIRECTOR_EMAIL, DIRECTOR_NOMBRES, DIRECTOR_APELLIDOS y ADMIN_EMAIL,
  * ADMIN_NOMBRES, ADMIN_APELLIDOS. Si los dos correos son el mismo, se crea una sola cuenta con
- * los dos roles. Las contrasenas nunca van en una variable ni en un archivo: se piden por la
+ * los dos roles. Con DIRECTOR_EMAIL vacio no se crea el DIRECTOR: el ADMIN lo crea despues desde
+ * «Cuentas» con una contrasena asignada que esa persona cambia al entrar. Las contrasenas nunca van en una variable ni en un archivo: se piden por la
  * terminal (sin eco) o, si la entrada no es una terminal, se leen de stdin, una por linea y
  * en este orden: la del DIRECTOR y luego la del ADMIN (solo las de las cuentas que se crean).
  *
@@ -130,6 +131,10 @@ async function crearCuentasIniciales(prisma: PrismaClient): Promise<void> {
     const existente = await vigenteCon(prisma, rol);
     if (existente) {
       console.log(`  ${prefijo}: ya existe (${existente}); no se crea otro`);
+      continue;
+    }
+    if (prefijo === 'DIRECTOR' && !process.env.DIRECTOR_EMAIL?.trim()) {
+      console.log('  DIRECTOR: sin DIRECTOR_EMAIL; se crea despues desde «Cuentas»');
       continue;
     }
     const cuenta = leerCuenta(prefijo);
