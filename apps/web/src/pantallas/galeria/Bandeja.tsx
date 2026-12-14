@@ -195,6 +195,13 @@ export function Bandeja() {
               clases={{ clases: 6, cursos: 3 }}
               monto="Pide S/ 800.00"
             />
+            <Rotulo>Sin horario cargado</Rotulo>
+            <ResumenSolicitud
+              quien="Bruno Salazar Inga"
+              que="Justificación de inasistencia"
+              cuando="2 dic. 2026"
+              clases={{ clases: 0, cursos: 0, sinHorario: 1 }}
+            />
             <Rotulo>Calculando las clases</Rotulo>
             <ResumenSolicitud
               quien="Bruno Salazar Inga"

@@ -208,7 +208,13 @@ export function BandejaDetalle() {
           que={detalle.tipo.nombre}
           evento={detalle.evento?.titulo ?? null}
           cuando={cuando}
-          clases={clases.data?.total ?? (clases.isError ? { clases: 0, cursos: 0 } : undefined)}
+          clases={
+            clases.data
+              ? { ...clases.data.total, sinHorario: clases.data.sinHorario }
+              : clases.isError
+                ? { clases: 0, cursos: 0 }
+                : undefined
+          }
           monto={detalle.montoSolicitado ? `Pide ${precio(detalle.montoSolicitado, 'PEN')}` : null}
         />
 

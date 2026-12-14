@@ -23,6 +23,13 @@ import {
   type DatosDelPadron,
   type VerificarCodigo,
 } from './cuentas.schema.js';
+import { cerradoEnDemo } from '../../lib/demo.js';
+
+// La demo no crea cuentas ni recupera contrasenas: no envia correos y sus cuentas son fijas.
+const SIN_CUENTAS_NUEVAS =
+  'En la demo no se crean cuentas: entra con una de las cuentas de prueba.';
+const SIN_RECUPERACION =
+  'En la demo no se cambian contraseñas: pide la de las cuentas de prueba a quien te la compartió.';
 
 /**
  * Registro de estudiantes con su correo institucional y recuperacion de contrasena. El
@@ -228,6 +235,7 @@ async function filaParaRegistro(correo: string) {
 }
 
 export async function pedirCodigoRegistro(correo: string): Promise<CodigoEnviado> {
+  cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   await filaParaRegistro(correo);
   return emitirCodigo(correo, 'REGISTRO');
 }
@@ -241,6 +249,7 @@ const datosDelPadron = (fila: Awaited<ReturnType<typeof filaParaRegistro>>): Dat
 
 /** Paso 2: el codigo es correcto. No lo consume; devuelve el nombre que viene del padron. */
 export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<DatosDelPadron> {
+  cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   const fila = await filaParaRegistro(datos.correo);
   await comprobarCodigo(datos, 'REGISTRO');
   await prisma.codigoVerificacion.updateMany({
@@ -258,6 +267,7 @@ export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<D
 export async function completarRegistro(
   datos: CompletarRegistro,
 ): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
+  cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   const fila = await filaParaRegistro(datos.correo);
   const codigo = await comprobarCodigo(datos, 'REGISTRO');
   const passwordHash = await hashPassword(datos.password);
@@ -319,6 +329,7 @@ export async function completarRegistro(
  * tienen cuenta. Solo se envia el codigo a una cuenta activa.
  */
 export async function pedirCodigoRecuperacion(correo: string): Promise<CodigoEnviado> {
+  cerradoEnDemo(SIN_RECUPERACION);
   const usuario = await prisma.usuario.findUnique({
     where: { email: correo },
     select: { activo: true },
@@ -373,6 +384,7 @@ export async function enviarBienvenida(persona: {
 
 /** Cambia la contrasena con el codigo y cierra todas las sesiones abiertas de esa cuenta. */
 export async function cambiarContrasena(datos: CambiarContrasena): Promise<void> {
+  cerradoEnDemo(SIN_RECUPERACION);
   const codigo = await comprobarCodigo(datos, 'RECUPERACION');
   const usuario = await prisma.usuario.findUnique({
     where: { email: datos.correo },

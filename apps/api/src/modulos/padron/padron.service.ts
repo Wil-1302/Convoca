@@ -24,6 +24,11 @@ import type {
   ResultadoImportar,
   ResultadoQuitar,
 } from './padron.schema.js';
+import { cerradoEnDemo } from '../../lib/demo.js';
+
+// La demo lleva solo estudiantes inventados: no se sube un padron (seria el real).
+const SIN_PADRON_REAL =
+  'En la demo no se carga el padrón: tiene solo estudiantes inventados. Puedes agregar uno a mano.';
 
 /**
  * Padron de estudiantes: solo quien esta aqui puede crear su cuenta. Del padron se guarda
@@ -102,6 +107,7 @@ export async function listarPadron({ q, anio, estado }: ListarPadronQuery): Prom
 
 /** Lee un archivo (PDF de e-UNDAC, .xlsx o .csv) en memoria; no lo guarda. */
 export async function leerArchivo(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
+  cerradoEnDemo(SIN_PADRON_REAL);
   return leerArchivoPadron(datos, nombre);
 }
 
@@ -144,6 +150,7 @@ export async function revisarFilas(
  * cliente mando una fila con conflicto), no se guarda ninguna.
  */
 export async function importarFilas(filas: FilaPadron[]): Promise<ResultadoImportar> {
+  cerradoEnDemo(SIN_PADRON_REAL);
   try {
     return await transaccion(async (tx) => {
       // Un import a la vez: dos admins confirmando a la vez no pueden duplicar a nadie.

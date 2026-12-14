@@ -79,6 +79,7 @@ export async function clasesAfectadas(
       hasta: null,
       participantes: conCuenta.map((u) => ({ usuario: u, clases: [] })),
       sinCuenta,
+      sinHorario: 0,
       total: { clases: 0, cursos: 0 },
     };
   }
@@ -143,6 +144,7 @@ export async function clasesAfectadas(
       clases: propias,
     })),
     sinCuenta,
+    sinHorario: conCuenta.filter((u) => deParticipante(u.id).length === 0).length,
     total: { clases: clases.length, cursos: new Set(clases.map((c) => c.curso.id)).size },
   };
 }

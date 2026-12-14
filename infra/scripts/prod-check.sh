@@ -6,7 +6,8 @@
 # Comprueba: /api/salud, que la web carga (y sin React de desarrollo), la redireccion a
 # HTTPS, la carga inicial y que el DIRECTOR inicial entra, que la API rechaza peticiones sin
 # token, que la semilla de pruebas se niega a correr, que Postgres, Redis, MinIO y la API no
-# son alcanzables desde el host, y un respaldo restaurado sobre una base limpia.
+# son alcanzables desde el host, un respaldo restaurado sobre una base limpia y, al final,
+# el modo demo (CONVOCA_DEMO=true): datos inventados, registro y padron cerrados, sin SMTP.
 #
 # Variables: PRODCHECK_HTTP (18080) y PRODCHECK_HTTPS (18443), puertos del host.
 #            PRODCHECK_CONSERVAR=1 no baja nada al terminar (para inspeccionar).
@@ -179,6 +180,14 @@ semilla_se_niega() {
   if salida="$(dc run --rm -T herramientas npx prisma db seed 2>&1)"; then return 1; fi
   contiene "$salida" 'no se ejecuta en produccion'
 }
+semilla_demo_se_niega() {
+  local salida
+  if salida="$(dc run --rm -T herramientas npx tsx --conditions=convoca-fuente prisma/seed-demo.ts 2>&1)"; then
+    return 1
+  fi
+  contiene "$salida" 'solo corre con CONVOCA_DEMO=true'
+}
+ajustes_demo() { contiene "$(pedir "$URL/api/ajustes")" "^\{\"data\":\{\"demo\":$1\}\}$"; }
 no_root() { [[ "$(docker exec "$(dc ps -q "$1")" id -u)" != 0 ]]; }
 
 # Puerto abierto desde el host: true si se puede conectar.
@@ -223,6 +232,8 @@ comprobar "la API rechaza sin token: GET /api/solicitudes/mias da 401" \
 comprobar "la API rechaza un token falso: GET /api/bandeja da 401" \
   test "$(http_estado -H 'Authorization: Bearer x.y.z' "$URL/api/bandeja")" = 401
 comprobar "la semilla de pruebas se niega a correr en produccion" semilla_se_niega
+comprobar "la semilla demo se niega a correr fuera de la demo" semilla_demo_se_niega
+comprobar "/api/ajustes dice que no es la demo" ajustes_demo false
 comprobar "postgres no es alcanzable desde el host (5432)" inalcanzable postgres 5432
 comprobar "redis no es alcanzable desde el host (6379)" inalcanzable redis 6379
 comprobar "minio no es alcanzable desde el host (9000)" inalcanzable minio 9000
@@ -263,6 +274,49 @@ comprobar "restaurado: el archivo de MinIO volvio con el mismo contenido" \
   test "$(mc_sh "mc cat local/$MINIO_BUCKET/$MARCA")" = "$CONTENIDO"
 comprobar "restaurado: el DIRECTOR entra de nuevo" entra_director
 comprobar "restaurado: /api/salud ok" salud_ok
+
+# --- Modo demo: la misma instalacion con CONVOCA_DEMO=true -----------------------------
+paso "Modo demo (CONVOCA_DEMO=true, sin correos, datos inventados)"
+DEMO_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' "$CONVOCA_ENV")"
+sed -i \
+  -e "s/^CONVOCA_DEMO=.*/CONVOCA_DEMO=true/" \
+  -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
+  -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
+  "$CONVOCA_ENV"
+dc up -d --wait >/dev/null 2>&1
+"$RAIZ/infra/scripts/demo.sh" >/dev/null
+
+demo_entra() { # cuenta rol
+  local token
+  token="$(token_de "$1@convoca.test" "$DEMO_PASSWORD")"
+  [[ -n "$token" ]] && contiene "$(pedir -H "Authorization: Bearer $token" "$URL/api/auth/yo")" "\"$2\""
+}
+registro_cerrado() {
+  contiene "$(pedir -H 'Content-Type: application/json' -d '{"correo":"alguien@undac.edu.pe"}' \
+    "$URL/api/auth/registro/codigo")" '"codigo":"CERRADO_EN_DEMO"'
+}
+padron_cerrado() {
+  local token
+  token="$(token_de admin@convoca.test "$DEMO_PASSWORD")"
+  contiene "$(pedir -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+    -d '{"filas":[{"apellidoPaterno":"Quispe","nombres":"Ana","anioIngreso":2024}]}' \
+    "$URL/api/padron/importar")" '"codigo":"CERRADO_EN_DEMO"'
+}
+sin_datos_reales() {
+  test "$(psql_c "select count(*) from usuarios where email like '%@undac.edu.pe'")/$(psql_c "select count(*) from padron_estudiantes where correo like '%@undac.edu.pe'")" = 0/0
+}
+comprobar "demo: /api/ajustes dice que es la demo (la web muestra la franja)" ajustes_demo true
+comprobar "demo: la API arranca sin SMTP (CORREO_MODO=ninguno)" salud_ok
+comprobar "demo: el estudiante entra con DEMO_PASSWORD" demo_entra estudiante ESTUDIANTE
+comprobar "demo: el admin entra con DEMO_PASSWORD" demo_entra admin ADMIN
+comprobar "demo: la contrasena del README no sirve" \
+  test "$(http_estado -H 'Content-Type: application/json' \
+    -d '{"email":"estudiante@convoca.test","password":"Convoca2026!"}' "$URL/api/auth/login")" = 401
+comprobar "demo: el registro esta cerrado" registro_cerrado
+comprobar "demo: no se carga un padron" padron_cerrado
+comprobar "demo: ningun correo ni padron institucional (@undac.edu.pe)" sin_datos_reales
+comprobar "demo: hay eventos y tramites inventados" \
+  test "$(psql_c "select (select count(*) from eventos) > 10 and (select count(*) from solicitudes) > 20")" = t
 
 echo
 if ((fallas > 0)); then

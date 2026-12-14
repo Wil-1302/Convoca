@@ -4,6 +4,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { etapaDelEnlace } from './cuentas/enlace';
 import { cuentas } from '../api/endpoints';
 import { useSesion } from '../session/useSesion';
+import { useAjustes } from '../api/consultas';
+import { CerradoEnDemo } from './cuentas/CerradoEnDemo';
 import { MarcoAcceso } from './cuentas/MarcoAcceso';
 import { PasoCodigo, PasoCorreo, PasoCuenta } from './cuentas/PasosCuenta';
 
@@ -22,6 +24,7 @@ type Etapa =
  * ?correo= (y &paso=codigo si el correo lleva el codigo): abre con eso puesto.
  */
 export function Registro() {
+  const demo = useAjustes().data?.demo === true;
   const { usuario, adoptar } = useSesion();
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
@@ -31,6 +34,17 @@ export function Registro() {
   );
 
   if (usuario) return <Navigate to="/" replace />;
+  if (demo) {
+    return (
+      <MarcoAcceso
+        antetitulo="Estudiantes de la escuela"
+        titulo="Crea tu cuenta"
+        bajada="Con tu correo institucional. Solo para estudiantes del padrón de la EFPISC."
+      >
+        <CerradoEnDemo que="registro" />
+      </MarcoAcceso>
+    );
+  }
 
   return (
     <MarcoAcceso

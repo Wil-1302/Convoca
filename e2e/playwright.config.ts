@@ -7,6 +7,7 @@ import {
   PUERTO_ESTATICO_E2E,
   PUERTO_WEB_E2E,
   URL_BD_E2E,
+  URL_EXTERNA,
 } from './entorno';
 
 /**
@@ -31,7 +32,9 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list']],
   use: {
-    baseURL: `http://localhost:${PUERTO_WEB_E2E}`,
+    baseURL: URL_EXTERNA ?? `http://localhost:${PUERTO_WEB_E2E}`,
+    // La demo local usa un certificado autofirmado.
+    ignoreHTTPSErrors: URL_EXTERNA !== undefined,
     locale: 'es-PE',
     timezoneId: 'America/Lima',
     trace: 'retain-on-failure',
@@ -61,43 +64,46 @@ export default defineConfig({
         ]
       : []),
   ],
-  webServer: [
-    {
-      command:
-        'npx tsx e2e/preparar-bd.ts && npx tsx --conditions=convoca-fuente --env-file=.env apps/api/src/index.ts',
-      cwd: '..',
-      url: `http://localhost:${PUERTO_API_E2E}/api/salud`,
-      reuseExistingServer: false,
-      timeout: 120_000,
-      stdout: 'pipe',
-      env: {
-        DATABASE_URL: URL_BD_E2E,
-        API_PORT: String(PUERTO_API_E2E),
-        VENCER_PASOS_OPCIONALES: 'false',
-        CORREO_MODO: 'consola',
-        CORREO_BUZON: BUZON_E2E,
-        WEB_URL_PUBLICA: `http://localhost:${PUERTO_WEB_E2E}`,
-      },
-    },
-    {
-      command: `npm run --workspace @convoca/web dev -- --port ${PUERTO_WEB_E2E} --strictPort`,
-      cwd: '..',
-      url: `http://localhost:${PUERTO_WEB_E2E}/entrar`,
-      reuseExistingServer: false,
-      timeout: 60_000,
-      env: { API_PORT: String(PUERTO_API_E2E), WEB_PORT: String(PUERTO_WEB_E2E) },
-    },
-    ...(CELULAR
-      ? [
-          {
-            command: `npm run --workspace @convoca/web build && npx tsx e2e/servidor-estatico.ts ${PUERTO_ESTATICO_E2E} ${PUERTO_API_E2E}`,
-            cwd: '..',
-            url: `http://localhost:${PUERTO_ESTATICO_E2E}/entrar`,
-            reuseExistingServer: false,
-            timeout: 180_000,
-            env: { NODE_ENV: 'production' },
+  webServer: URL_EXTERNA
+    ? []
+    : [
+        {
+          command:
+            'npx tsx e2e/preparar-bd.ts && npx tsx --conditions=convoca-fuente --env-file=.env apps/api/src/index.ts',
+          cwd: '..',
+          url: `http://localhost:${PUERTO_API_E2E}/api/salud`,
+          reuseExistingServer: false,
+          timeout: 120_000,
+          stdout: 'pipe',
+          env: {
+            DATABASE_URL: URL_BD_E2E,
+            API_PORT: String(PUERTO_API_E2E),
+            VENCER_PASOS_OPCIONALES: 'false',
+            CONVOCA_DEMO: 'false',
+            CORREO_MODO: 'consola',
+            CORREO_BUZON: BUZON_E2E,
+            WEB_URL_PUBLICA: `http://localhost:${PUERTO_WEB_E2E}`,
           },
-        ]
-      : []),
-  ],
+        },
+        {
+          command: `npm run --workspace @convoca/web dev -- --port ${PUERTO_WEB_E2E} --strictPort`,
+          cwd: '..',
+          url: `http://localhost:${PUERTO_WEB_E2E}/entrar`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+          env: { API_PORT: String(PUERTO_API_E2E), WEB_PORT: String(PUERTO_WEB_E2E) },
+        },
+        ...(CELULAR
+          ? [
+              {
+                command: `npm run --workspace @convoca/web build && npx tsx e2e/servidor-estatico.ts ${PUERTO_ESTATICO_E2E} ${PUERTO_API_E2E}`,
+                cwd: '..',
+                url: `http://localhost:${PUERTO_ESTATICO_E2E}/entrar`,
+                reuseExistingServer: false,
+                timeout: 180_000,
+                env: { NODE_ENV: 'production' },
+              },
+            ]
+          : []),
+      ],
 });

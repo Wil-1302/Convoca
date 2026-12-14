@@ -49,7 +49,8 @@ export function ResumenSolicitud({
   /** "del 14 al 16 dic." o la fecha del evento; null si no hay fechas. */
   cuando: string | null;
   /** Clases y cursos que se pierden; undefined mientras se calculan. */
-  clases: { clases: number; cursos: number } | undefined;
+  /** sinHorario: participantes de quienes no hay horario (no se sabe que pierden). */
+  clases: { clases: number; cursos: number; sinHorario?: number } | undefined;
   /** El monto que pide, ya formateado, si el tramite lleva monto. */
   monto?: string | null;
 }) {
@@ -80,6 +81,8 @@ export function ResumenSolicitud({
       <Dato etiqueta="Clases que pierde">
         {clases === undefined ? (
           <Bloque className="h-5 w-20" />
+        ) : clases.clases === 0 && (clases.sinHorario ?? 0) > 0 ? (
+          <span className="text-texto-2">Sin horario cargado</span>
         ) : clases.clases === 0 ? (
           <span>Ninguna</span>
         ) : (

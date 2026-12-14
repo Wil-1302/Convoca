@@ -19,6 +19,7 @@ import type {
   EditarUsuario,
 } from '@convoca/compartido';
 import {
+  ajustes,
   administracion,
   avisos,
   padron,
@@ -36,6 +37,7 @@ import {
 } from './endpoints';
 
 export const claves = {
+  ajustes: ['ajustes'] as const,
   cartelera: (filtros: FiltrosCartelera) => ['eventos', 'cartelera', filtros] as const,
   evento: (id: number) => ['eventos', id] as const,
   tiposTramite: ['tipos-tramite'] as const,
@@ -53,6 +55,16 @@ export const claves = {
   padron: (filtros: FiltrosPadron) => ['padron', filtros] as const,
   usuariosAdmin: (filtros: FiltrosUsuarios) => ['usuarios', 'admin', filtros] as const,
 };
+
+/** Si esta instalacion es la demo. Sin reintentos ni recarga: si falla, no es la demo. */
+export function useAjustes() {
+  return useQuery({
+    queryKey: claves.ajustes,
+    queryFn: ajustes.leer,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
 
 // --- Eventos ---------------------------------------------------------------------
 

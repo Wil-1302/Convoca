@@ -14,6 +14,7 @@ const valido = {
   MINIO_BUCKET: 'convoca',
   JWT_SECRET: 'x'.repeat(32),
   VENCER_PASOS_OPCIONALES: 'true',
+  CONVOCA_DEMO: 'false',
   CORREO_MODO: 'consola',
   WEB_URL_PUBLICA: 'http://localhost:5173',
 };
@@ -67,5 +68,16 @@ describe('parsearEnv', () => {
     expect(
       parsearEnv({ ...produccion, WEB_URL_PUBLICA: 'https://convoca.pe' }).WEB_URL_PUBLICA,
     ).toBe('https://convoca.pe');
+  });
+
+  it('la demo va sin correos, y sin correos solo la demo', () => {
+    const demo = { ...valido, NODE_ENV: 'production', WEB_URL_PUBLICA: 'https://demo.pe' };
+    expect(
+      parsearEnv({ ...demo, CONVOCA_DEMO: 'true', CORREO_MODO: 'ninguno', SMTP_HOST: '' }),
+    ).toMatchObject({ CONVOCA_DEMO: true, CORREO_MODO: 'ninguno', SMTP_HOST: undefined });
+    expect(() => parsearEnv({ ...demo, CONVOCA_DEMO: 'true', CORREO_MODO: 'smtp' })).toThrow(
+      EnvInvalidoError,
+    );
+    expect(() => parsearEnv({ ...valido, CORREO_MODO: 'ninguno' })).toThrow(EnvInvalidoError);
   });
 });

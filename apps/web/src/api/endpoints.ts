@@ -4,6 +4,7 @@
  * hooks de consultas.ts.
  */
 import type {
+  Ajustes,
   Bandeja,
   EditarEventoEntrada,
   PendientesBandeja,
@@ -82,6 +83,11 @@ function consulta(parametros: Record<string, string | number | boolean | undefin
   const texto = busqueda.toString();
   return texto ? `?${texto}` : '';
 }
+
+/** Lo que la web sabe de esta instalacion antes de entrar (p. ej. si es la demo). */
+export const ajustes = {
+  leer: () => api<Ajustes>('/ajustes'),
+};
 
 export const auth = {
   login: (credenciales: Login) =>

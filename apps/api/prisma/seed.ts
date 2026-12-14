@@ -27,7 +27,10 @@ import { cargarFuentes, cargarTramites } from './catalogo.js';
 import { normalizarEtiqueta } from '@convoca/compartido';
 import { fechaLima } from '../src/dominio/tiempo-lima.js';
 
-if (process.env.NODE_ENV === 'production') {
+// En produccion solo corre la demo (CONVOCA_DEMO=true), con su propia contrasena.
+const DEMO_EN_PRODUCCION =
+  process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO === 'true';
+if (process.env.NODE_ENV === 'production' && !DEMO_EN_PRODUCCION) {
   console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
   process.exit(1);
 }
@@ -42,10 +45,33 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 /** Para la semilla demo (seed-demo.ts), que corre despues de esta y usa la misma conexion. */
 export { prisma as prismaSemilla };
 
-export const PASSWORD_PRUEBAS = 'Convoca2026!';
+/**
+ * La contrasena de las cuentas sembradas. En desarrollo y tests, la de siempre (esta en el
+ * README). En la demo de produccion, DEMO_PASSWORD: nunca la del README, nunca escrita aqui.
+ */
+export const PASSWORD_PRUEBAS = contrasenaDeLaSemilla();
+/** Para los mensajes de la consola: la de produccion no se escribe nunca. */
+export const PASSWORD_A_LA_VISTA = DEMO_EN_PRODUCCION ? 'la de DEMO_PASSWORD' : PASSWORD_PRUEBAS;
+
+function contrasenaDeLaSemilla(): string {
+  if (!DEMO_EN_PRODUCCION) return 'Convoca2026!';
+  const contrasena = process.env.DEMO_PASSWORD ?? '';
+  if (contrasena.length < 12 || contrasena === 'Convoca2026!') {
+    console.error('La demo en produccion necesita DEMO_PASSWORD: 12 caracteres o mas, propia.');
+    process.exit(1);
+  }
+  return contrasena;
+}
 const PERIODO_ACTUAL = '26B';
 const CICLO_ACTUAL = 7;
 export const INICIO_VIGENCIA = new Date('2026-01-01');
+
+/** El texto sin tildes ni dieresis (la ñ se queda): asi estaban los titulos sembrados antes. */
+export const sinTildes = (texto: string): string =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0301\u0308]/gu, '')
+    .normalize('NFC');
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const HORA_MS = 60 * 60 * 1000;
@@ -95,7 +121,7 @@ interface DefinicionUsuario {
 const ESTUDIANTE_DE_PRUEBA: DefinicionUsuario = {
   rol: RolUsuario.ESTUDIANTE,
   nombres: 'Luis Alberto',
-  apellidos: 'Quispe Huaman',
+  apellidos: 'Quispe Huamán',
   codigoAlumno: '2021100045',
   ciclo: CICLO_ACTUAL,
   telefono: '987654321',
@@ -109,7 +135,7 @@ const USUARIOS: DefinicionUsuario[] = [
     telefono: '987654322',
   },
   { rol: RolUsuario.DOCENTE, nombres: 'Jorge Luis', apellidos: 'Espinoza Rojas' },
-  { rol: RolUsuario.TUTOR, nombres: 'Maria Elena', apellidos: 'Cardenas Soto' },
+  { rol: RolUsuario.TUTOR, nombres: 'María Elena', apellidos: 'Cárdenas Soto' },
   // Segundo tutor: no es docente responsable de ninguna solicitud sembrada, sirve para
   // comprobar que un tutor solo firma las solicitudes donde es el responsable.
   {
@@ -118,8 +144,8 @@ const USUARIOS: DefinicionUsuario[] = [
     nombres: 'Pedro Pablo',
     apellidos: 'Huaringa Lazo',
   },
-  { rol: RolUsuario.DIRECTOR, nombres: 'Raul Antonio', apellidos: 'Meza Villanueva' },
-  { rol: RolUsuario.DECANO, nombres: 'Victor Hugo', apellidos: 'Palacios Rios' },
+  { rol: RolUsuario.DIRECTOR, nombres: 'Raúl Antonio', apellidos: 'Meza Villanueva' },
+  { rol: RolUsuario.DECANO, nombres: 'Víctor Hugo', apellidos: 'Palacios Ríos' },
   { rol: RolUsuario.SECRETARIA, nombres: 'Rosa Isabel', apellidos: 'Galarza Ponce' },
   { rol: RolUsuario.ADMIN, nombres: 'Administrador', apellidos: 'Convoca' },
 ];
@@ -162,7 +188,7 @@ async function sembrarUsuarios(
     // El mapa por rol apunta al usuario principal de cada rol.
     if (!persona.email) ids.set(rol, usuario.id);
   }
-  console.log(`  usuarios: ${lista.length} (contrasena: ${PASSWORD_PRUEBAS})`);
+  console.log(`  usuarios: ${lista.length} (contrasena: ${PASSWORD_A_LA_VISTA})`);
   return ids;
 }
 
@@ -190,7 +216,7 @@ interface DefinicionCurso {
 const CURSOS: DefinicionCurso[] = [
   {
     codigo: 'SIS-701',
-    nombre: 'Ingenieria de Software II',
+    nombre: 'Ingeniería de Software II',
     creditos: 4,
     docente: RolUsuario.DOCENTE,
     horarios: [
@@ -282,9 +308,9 @@ async function matricularEnTodo(estudianteId: number): Promise<void> {
 // crea la API (normalizarEtiqueta de @convoca/compartido).
 const ETIQUETAS = [
   { nombre: 'Inteligencia Artificial', color: '#7c3aed' },
-  { nombre: 'Mineria', color: '#b45309' },
+  { nombre: 'Minería', color: '#b45309' },
   { nombre: 'Desarrollo de Software', color: '#2563eb' },
-  { nombre: 'Investigacion', color: '#059669' },
+  { nombre: 'Investigación', color: '#059669' },
 ];
 
 async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> {
@@ -311,11 +337,11 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
   const { inicio, fin, cierre } = fechasDeLaHackaton();
   const eventos = [
     {
-      titulo: 'Hackaton Andina de Innovacion Minera 2026',
+      titulo: 'Hackatón Andina de Innovación Minera 2026',
       tipo: TipoEvento.HACKATON,
       descripcion:
-        'Hackaton de 48 horas para proponer soluciones digitales a problemas de seguridad, trazabilidad y medio ambiente en la mineria de la sierra central.',
-      organizador: 'Consorcio Tecnologico de la Sierra Central',
+        'Hackatón de 48 horas para proponer soluciones digitales a problemas de seguridad, trazabilidad y medio ambiente en la minería de la sierra central.',
+      organizador: 'Consorcio Tecnológico de la Sierra Central',
       modalidad: ModalidadEvento.PRESENCIAL,
       sede: 'Centro de Convenciones de Huancayo',
       ciudad: 'Huancayo',
@@ -326,20 +352,20 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       costo: 0,
       urlOficial: 'https://example.org/hackaton-andina-2026',
       otorgaCertificado: true,
-      premio: 'S/ 10 000 para el primer puesto y pasantia en empresa auspiciadora',
+      premio: 'S/ 10 000 para el primer puesto y pasantía en empresa auspiciadora',
       requisitos:
         'Equipos de 3 a 5 estudiantes de pregrado.\nAl menos un integrante de sexto semestre o más.\nLaptop propia y DNI vigente.',
       requiereViaje: true,
       estado: EstadoEvento.VERIFICADO,
       verificadoPorId: idDe(usuarios, RolUsuario.DIRECTOR),
-      etiquetas: ['Mineria', 'Inteligencia Artificial', 'Desarrollo de Software'],
+      etiquetas: ['Minería', 'Inteligencia Artificial', 'Desarrollo de Software'],
     },
     {
-      titulo: 'Congreso Peruano de Estudiantes de Computacion e Informatica 2026',
+      titulo: 'Congreso Peruano de Estudiantes de Computación e Informática 2026',
       tipo: TipoEvento.CONGRESO,
       descripcion:
-        'Encuentro nacional de estudiantes con ponencias, posters y talleres sobre ingenieria de software, ciencia de datos e investigacion aplicada.',
-      organizador: 'Red Peruana de Escuelas de Computacion',
+        'Encuentro nacional de estudiantes con ponencias, pósteres y talleres sobre ingeniería de software, ciencia de datos e investigación aplicada.',
+      organizador: 'Red Peruana de Escuelas de Computación',
       modalidad: ModalidadEvento.HIBRIDO,
       sede: 'Auditorio central',
       ciudad: 'Arequipa',
@@ -354,14 +380,15 @@ async function sembrarEventos(usuarios: Map<RolUsuario, number>): Promise<void> 
       requiereViaje: true,
       estado: EstadoEvento.PENDIENTE,
       verificadoPorId: null,
-      etiquetas: ['Investigacion', 'Desarrollo de Software'],
+      etiquetas: ['Investigación', 'Desarrollo de Software'],
     },
   ];
 
   for (const { etiquetas: nombres, ...evento } of eventos) {
-    const datos = { ...evento, pais: 'Peru', moneda: 'PEN', creadoPorId: promotorId };
+    const datos = { ...evento, pais: 'Perú', moneda: 'PEN', creadoPorId: promotorId };
+    // Por su titulo, o por el mismo sin tildes: el de bases sembradas antes, que se corrige.
     const existente = await prisma.evento.findFirst({
-      where: { titulo: evento.titulo, fuenteId: null },
+      where: { titulo: { in: [evento.titulo, sinTildes(evento.titulo)] }, fuenteId: null },
       select: { id: true },
     });
     const { id } = existente
@@ -512,7 +539,7 @@ async function sembrarSolicitudes(usuarios: Map<RolUsuario, number>): Promise<vo
       fechaRetorno: diaPasado,
       datos: {
         motivo: 'SALUD',
-        detalle: 'Cita medica programada',
+        detalle: 'Cita médica programada',
       },
       adjuntos: ['sustento'],
     },
@@ -589,7 +616,7 @@ async function sembrarEventoImportado(): Promise<void> {
     titulo: 'Global Climate Data Hackathon',
     tipo: TipoEvento.HACKATON,
     descripcion:
-      'Hackaton en linea para construir herramientas abiertas con datos climaticos publicos. Equipos de hasta 4 personas.',
+      'Hackatón en línea para construir herramientas abiertas con datos climáticos públicos. Equipos de hasta 4 personas.',
     organizador: 'Open Climate Collective',
     modalidad: ModalidadEvento.VIRTUAL,
     sede: null,

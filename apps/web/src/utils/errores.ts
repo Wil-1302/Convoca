@@ -38,6 +38,7 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   DEMASIADOS_CODIGOS: null,
   CORREO_NO_ENVIADO: null,
   USUARIO_INVALIDO: 'Esa cuenta no existe o está desactivada.',
+  CERRADO_EN_DEMO: null,
   // Archivos
   ARCHIVO_INVALIDO: null,
   ARCHIVO_VACIO: 'Ese archivo está vacío.',

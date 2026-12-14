@@ -106,6 +106,7 @@ const CLASES: ClasesAfectadas = {
     },
   ],
   sinCuenta: 1,
+  sinHorario: 0,
   total: { clases: 3, cursos: 2 },
 };
 
@@ -320,6 +321,16 @@ export function Tramites() {
                   ...CLASES,
                   participantes: [],
                   sinCuenta: 0,
+                  sinHorario: 0,
+                  total: { clases: 0, cursos: 0 },
+                }}
+              />
+              <AgendaClases
+                datos={{
+                  ...CLASES,
+                  participantes: CLASES.participantes.slice(0, 1),
+                  sinCuenta: 0,
+                  sinHorario: 1,
                   total: { clases: 0, cursos: 0 },
                 }}
               />

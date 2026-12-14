@@ -458,6 +458,25 @@ describe('GET /api/solicitudes/:id/clases-afectadas', () => {
       horaFin: '10:00',
     });
     expect(clases.total).toEqual({ clases: 2, cursos: 1 });
+    expect(clases.sinHorario).toBe(0);
+  });
+
+  it('sin matricula ni cursos que dicte: sin horario, que no es «ninguna clase»', async () => {
+    const id = await hackatonLista();
+    const donde = { usuarioId: personas.estudiante.id, estado: 'ACTIVA' as const };
+    const matriculas = await prisma.matricula.findMany({ where: donde, select: { id: true } });
+    await prisma.matricula.updateMany({ where: donde, data: { estado: 'RETIRADA' } });
+    try {
+      const clases = (await pedir('get', `/api/solicitudes/${id}/clases-afectadas`, 'estudiante'))
+        .body.data as ClasesAfectadas;
+      expect(clases.total).toEqual({ clases: 0, cursos: 0 });
+      expect(clases.sinHorario).toBe(1);
+    } finally {
+      await prisma.matricula.updateMany({
+        where: { id: { in: matriculas.map((m) => m.id) } },
+        data: { estado: 'ACTIVA' },
+      });
+    }
   });
 
   it('sin fechas de la solicitud usa las del evento', async () => {

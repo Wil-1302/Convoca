@@ -24,7 +24,13 @@ export const PUERTO_API_E2E = 4100;
 export const PUERTO_WEB_E2E = 5174;
 /** La web compilada (servidor-estatico.ts), para el perfil del celular barato. */
 export const PUERTO_ESTATICO_E2E = 5175;
-export const CONTRASENA = 'Convoca2026!';
+/**
+ * Contra una instalacion ya levantada (p. ej. la demo: E2E_URL=https://localhost:8443) en lugar
+ * de levantar API y web propias. Con su contrasena (E2E_CONTRASENA, la DEMO_PASSWORD). Solo
+ * para el guion v1: escribe datos en esa instalacion.
+ */
+export const URL_EXTERNA = process.env.E2E_URL;
+export const CONTRASENA = process.env.E2E_CONTRASENA ?? 'Convoca2026!';
 
 /** El ancho de la mayoria de los Android baratos (no el de 375 de los iPhone). */
 export const ANCHO_MOVIL = 360;

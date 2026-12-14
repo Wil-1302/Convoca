@@ -126,11 +126,11 @@ test('primera carga en el celular barato', async ({ browser }) => {
   });
   expect(login.ok()).toBe(true);
   const enCartelera = await medir(cartelera, '/cartelera', (p) =>
-    p.getByRole('link', { name: /Hackaton Andina/ }).first(),
+    p.getByRole('link', { name: /Hackatón Andina/ }).first(),
   );
   // Y la segunda vez, con el JS y las fuentes ya en cache.
   const segunda = await medir(cartelera, '/cartelera', (p) =>
-    p.getByRole('link', { name: /Hackaton Andina/ }).first(),
+    p.getByRole('link', { name: /Hackatón Andina/ }).first(),
   );
   await cartelera.context().close();
 

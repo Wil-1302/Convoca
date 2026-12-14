@@ -65,12 +65,12 @@ test('guion de la v1', async ({ browser }) => {
     await sacar(estudiante, '01a-cartelera');
     await estudiante.getByRole('radio', { name: 'Presencial' }).click();
     await estudiante.getByRole('searchbox', { name: 'Buscar eventos' }).fill('andina');
-    const tarjeta = estudiante.getByRole('link', { name: /Hackaton Andina/ });
+    const tarjeta = estudiante.getByRole('link', { name: /Hackatón Andina/ });
     await expect(tarjeta).toBeVisible();
     await expect(estudiante.getByRole('link', { name: /Climate Data/ })).toHaveCount(0);
     await sacar(estudiante, '01b-cartelera-filtrada');
     await tarjeta.click();
-    await expect(estudiante.getByRole('heading', { level: 1 })).toContainText('Hackaton Andina');
+    await expect(estudiante.getByRole('heading', { level: 1 })).toContainText('Hackatón Andina');
     await sacar(estudiante, '01c-evento');
     // Los tramites que se piden desde el evento vienen de la API (tipos_tramite.tipos_evento).
     await estudiante.getByRole('button', { name: 'Hacer un trámite' }).click();
@@ -87,12 +87,12 @@ test('guion de la v1', async ({ browser }) => {
   await test.step('2. llena por pasos, sale, vuelve: el borrador sigue ahí; adjunta y envía', async () => {
     // Paso 01, Datos: el evento ya viene puesto desde la ficha.
     await expect(estudiante.getByText(/Paso 1 de 4/)).toBeVisible();
-    await expect(estudiante.getByText('Hackaton Andina', { exact: false }).first()).toBeVisible();
+    await expect(estudiante.getByText('Hackatón Andina', { exact: false }).first()).toBeVisible();
     await estudiante.getByLabel('Nombre del equipo').fill('Los Cóndores');
     await estudiante.getByLabel('Nombre del equipo').blur();
     await estudiante
       .getByLabel('Docente responsable')
-      .selectOption({ label: 'Maria Elena Cardenas Soto' });
+      .selectOption({ label: 'María Elena Cárdenas Soto' });
     const { desde, hasta } = diasDeLaHackaton();
     await estudiante.getByLabel('Desde (salida)').fill(desde);
     await estudiante.getByLabel('Hasta (retorno)').fill(hasta);

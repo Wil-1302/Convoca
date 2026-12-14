@@ -1,5 +1,5 @@
 import type { ClasesAfectadas } from '@convoca/compartido';
-import { CalendarX2, UserRoundX } from 'lucide-react';
+import { CalendarOff, CalendarX2, UserRoundX } from 'lucide-react';
 import { diaDeAgenda, nombre, plural } from '../utils/formato';
 
 interface Entrada {
@@ -63,6 +63,31 @@ export function AgendaClases({ datos }: { datos: ClasesAfectadas }) {
       </p>
     );
   }
+  const sinHorario = datos.sinHorario > 0 && (
+    <p className="flex items-start gap-2 text-[13px] text-texto-2">
+      <CalendarOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {datos.sinHorario === 1
+        ? 'De 1 participante todavía no tenemos el horario: sus clases no se cuentan aquí.'
+        : `De ${datos.sinHorario} participantes todavía no tenemos el horario: sus clases no se cuentan aquí.`}
+    </p>
+  );
+
+  if (
+    total.clases === 0 &&
+    datos.sinHorario > 0 &&
+    datos.sinHorario === datos.participantes.length
+  ) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="flex items-start gap-2 text-[14px]">
+          <CalendarOff aria-hidden className="mt-0.5 size-4 shrink-0 text-observado" />
+          Todavía no tenemos el horario de clases: no sabemos qué clases se pierden. Revísalo con
+          los docentes de cada curso.
+        </p>
+        {pendientes}
+      </div>
+    );
+  }
   if (total.clases === 0) {
     return (
       <div className="flex flex-col gap-2">
@@ -70,6 +95,7 @@ export function AgendaClases({ datos }: { datos: ClasesAfectadas }) {
           <CalendarX2 aria-hidden className="size-4 text-apoyo" />
           No se pierde ninguna clase en esas fechas.
         </p>
+        {sinHorario}
         {pendientes}
       </div>
     );
@@ -112,6 +138,7 @@ export function AgendaClases({ datos }: { datos: ClasesAfectadas }) {
           </li>
         ))}
       </ol>
+      {sinHorario}
       {pendientes}
     </div>
   );
