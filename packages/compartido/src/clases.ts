@@ -22,6 +22,11 @@ export interface ClasesAfectadas<TFecha = string> {
    * crean (y se cuentan desde entonces, porque se calculan al pedirlas).
    */
   sinCuenta: number;
+  /**
+   * Participantes con cuenta de quienes no hay ningun horario (ni matricula ni curso que
+   * dicten): de ellos no se sabe que clases pierden, que no es lo mismo que ninguna.
+   */
+  sinHorario: number;
   /** Totales para el resumen ("se pierden 14 clases de 5 cursos"). */
   total: { clases: number; cursos: number };
 }
