@@ -41,9 +41,12 @@ const etiquetas = z
   .max(15)
   .transform((lista) => [...new Set(lista)]);
 
-/** Lo que completa el estudiante (el nombre viene del padron y no se edita). */
+/**
+ * Lo que completa quien se registra (el nombre viene del padron y no se edita). El semestre
+ * solo lo pide a un estudiante: a un docente no se le pide (y si llega, se ignora).
+ */
 export const perfilEstudianteSchema = z.object({
-  ciclo: z.number().int().min(1).max(10),
+  ciclo: z.number().int().min(1).max(10).nullable().default(null),
   telefono: z
     .string()
     .trim()
@@ -70,6 +73,12 @@ export interface DatosDelPadron {
   /** Solo estudiantes. */
   anioIngreso: number | null;
 }
+
+/** Los roles con que nace la cuenta de quien se registra desde el padron. */
+export const ROLES_AL_REGISTRARSE: Record<TipoPadron, readonly RolUsuario[]> = {
+  ESTUDIANTE: [RolUsuario.ESTUDIANTE],
+  DOCENTE: [RolUsuario.DOCENTE, RolUsuario.TUTOR],
+};
 
 export interface CodigoEnviado {
   /** Cuando vence (ISO). */

@@ -4,6 +4,7 @@ import {
   esCorreoInstitucional,
   ESCUELA,
   ROL_DE_PERSONA,
+  ROLES_AL_REGISTRARSE,
 } from '@convoca/compartido';
 import { env } from '../../config/env.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
@@ -262,8 +263,8 @@ export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<D
 }
 
 /**
- * Paso 3: crea la cuenta (rol ESTUDIANTE, nombre del padron, perfil que completa el
- * estudiante), pasa su fila del padron a REGISTRADO, le pone la cuenta a las solicitudes en
+ * Paso 3: crea la cuenta (ESTUDIANTE, o DOCENTE y TUTOR si es docente; nombre del padron,
+ * perfil que completa la persona), pasa su fila del padron a REGISTRADO, le pone la cuenta a las solicitudes en
  * las que ya figuraba (participantes con su padron_id) y consume el codigo; todo o nada.
  */
 export async function completarRegistro(
@@ -271,6 +272,10 @@ export async function completarRegistro(
 ): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
   cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   const fila = await filaParaRegistro(datos.correo);
+  const estudiante = fila.tipo === 'ESTUDIANTE';
+  if (estudiante && datos.ciclo === null) {
+    throw AppError.solicitudInvalida('Elige el semestre que cursas');
+  }
   const codigo = await comprobarCodigo(datos, 'REGISTRO');
   const passwordHash = await hashPassword(datos.password);
   const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
@@ -290,11 +295,14 @@ export async function completarRegistro(
         apellidos,
         passwordHash,
         activo: true,
-        ciclo: datos.ciclo,
+        // A un docente solo se le piden celular e intereses.
+        ciclo: estudiante ? datos.ciclo : null,
         telefono: datos.telefono,
         intereses: datos.intereses,
-        tecnologias: datos.tecnologias,
-        roles: { create: { rol: 'ESTUDIANTE', vigenteDesde: hoy } },
+        tecnologias: estudiante ? datos.tecnologias : [],
+        roles: {
+          create: ROLES_AL_REGISTRARSE[fila.tipo].map((rol) => ({ rol, vigenteDesde: hoy })),
+        },
       },
       select: { id: true },
     });

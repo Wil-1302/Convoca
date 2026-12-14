@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Boton } from '../../ui/Boton';
+import { cx } from '../../ui/cx';
 import { Campo, EntradaTexto, Selector } from '../../ui/Campos';
 import { EntradaClave } from '../../ui/EntradaClave';
 import { EntradaCodigo } from '../../ui/EntradaCodigo';
@@ -283,21 +284,28 @@ const coinciden = {
   opciones: { path: ['repetir'], error: 'Las contraseñas no coinciden' },
 };
 
-const cuentaSchema = z
-  .object({
-    password: contrasenaSchema,
-    repetir: z.string(),
-    ciclo: z.number({ error: 'Elige tu semestre' }).int().min(1).max(10),
-    telefono: z
-      .string()
-      .trim()
-      .regex(/^(9\d{8})?$/, 'Un celular de 9 dígitos que empieza con 9'),
-  })
-  .refine(coinciden.check, coinciden.opciones);
+/** El semestre solo se le pide a un estudiante: un docente no tiene ese campo. */
+const cuentaSchema = (estudiante: boolean) =>
+  z
+    .object({
+      password: contrasenaSchema,
+      repetir: z.string(),
+      ciclo: (estudiante
+        ? z.number({ error: 'Elige tu semestre' }).int().min(1).max(10)
+        : z.unknown().transform(() => null)
+      ).nullable(),
+      telefono: z
+        .string()
+        .trim()
+        .regex(/^(9\d{8})?$/, 'Un celular de 9 dígitos que empieza con 9'),
+    })
+    .refine(coinciden.check, coinciden.opciones);
+type EsquemaCuenta = ReturnType<typeof cuentaSchema>;
 
 export interface PerfilNuevo {
   password: string;
-  ciclo: number;
+  /** null para un docente. */
+  ciclo: number | null;
   telefono: string | null;
   intereses: string[];
   tecnologias: string[];
@@ -313,18 +321,25 @@ export function PasoCuenta({
   const [error, setError] = useState<unknown>(null);
   const [intereses, setIntereses] = useState<string[]>([]);
   const [tecnologias, setTecnologias] = useState<string[]>([]);
+  const estudiante = datos.tipo === 'ESTUDIANTE';
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<z.input<typeof cuentaSchema>, unknown, z.output<typeof cuentaSchema>>({
-    resolver: zodResolver(cuentaSchema),
+  } = useForm<z.input<EsquemaCuenta>, unknown, z.output<EsquemaCuenta>>({
+    resolver: zodResolver(cuentaSchema(estudiante)),
     defaultValues: { password: '', repetir: '', telefono: '' },
   });
   const enviar = handleSubmit(async ({ password, ciclo, telefono }) => {
     setError(null);
     try {
-      await onCrear({ password, ciclo, telefono: telefono || null, intereses, tecnologias });
+      await onCrear({
+        password,
+        ciclo: estudiante && typeof ciclo === 'number' ? ciclo : null,
+        telefono: telefono || null,
+        intereses,
+        tecnologias: estudiante ? tecnologias : [],
+      });
     } catch (e) {
       setError(e);
     }
@@ -341,8 +356,15 @@ export function PasoCuenta({
           {datos.nombres} {datos.apellidos}
         </p>
         <p className="text-[14px] text-texto-2">
-          <span className="font-cifra break-all">{datos.correo}</span> · ingreso{' '}
-          <span className="font-cifra">{datos.anioIngreso}</span>
+          <span className="font-cifra break-all">{datos.correo}</span>
+          {datos.anioIngreso === null ? (
+            ' · docente'
+          ) : (
+            <>
+              {' '}
+              · ingreso <span className="font-cifra">{datos.anioIngreso}</span>
+            </>
+          )}
         </p>
         <p className="text-[13px] text-texto-2">
           Si tu nombre está mal escrito, pide a dirección que lo corrija en el padrón.
@@ -376,27 +398,29 @@ export function PasoCuenta({
           />
         )}
       </Campo>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Semestre que cursas" obligatorio error={errors.ciclo?.message}>
-          {({ id, describedBy, invalido }) => (
-            <Selector
-              id={id}
-              aria-describedby={describedBy}
-              invalido={invalido}
-              defaultValue=""
-              {...register('ciclo', { valueAsNumber: true })}
-            >
-              <option value="" disabled>
-                Elige…
-              </option>
-              {Array.from({ length: 10 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {i + 1}.º semestre
+      <div className={cx('grid gap-4', estudiante && 'sm:grid-cols-2')}>
+        {estudiante && (
+          <Campo etiqueta="Semestre que cursas" obligatorio error={errors.ciclo?.message}>
+            {({ id, describedBy, invalido }) => (
+              <Selector
+                id={id}
+                aria-describedby={describedBy}
+                invalido={invalido}
+                defaultValue=""
+                {...register('ciclo', { valueAsNumber: true })}
+              >
+                <option value="" disabled>
+                  Elige…
                 </option>
-              ))}
-            </Selector>
-          )}
-        </Campo>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {i + 1}.º semestre
+                  </option>
+                ))}
+              </Selector>
+            )}
+          </Campo>
+        )}
         <Campo etiqueta="Celular" error={errors.telefono?.message}>
           {({ id, describedBy, invalido }) => (
             <EntradaTexto
@@ -418,12 +442,14 @@ export function PasoCuenta({
         onCambiar={setIntereses}
         sugerencias={SUGERENCIAS_INTERESES}
       />
-      <EntradaEtiquetas
-        etiqueta="Tecnologías"
-        valor={tecnologias}
-        onCambiar={setTecnologias}
-        sugerencias={SUGERENCIAS_TECNOLOGIAS}
-      />
+      {estudiante && (
+        <EntradaEtiquetas
+          etiqueta="Tecnologías"
+          valor={tecnologias}
+          onCambiar={setTecnologias}
+          sugerencias={SUGERENCIAS_TECNOLOGIAS}
+        />
+      )}
       <ErrorEnLinea error={error} />
       <Boton type="submit" variante="principal" icono={UserPlus} ancho disabled={isSubmitting}>
         {isSubmitting ? 'Creando tu cuenta…' : 'Crear mi cuenta'}

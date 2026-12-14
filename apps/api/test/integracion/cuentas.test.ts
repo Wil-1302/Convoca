@@ -168,6 +168,58 @@ describe('registro de estudiantes con el padron', () => {
     expect((await registrar('rquispem@undac.edu.pe', codigo)).status).toBe(409);
   });
 
+  it('un estudiante sin semestre no crea su cuenta', async () => {
+    await enPadron('sinsemestre@undac.edu.pe');
+    await pedir('sinsemestre@undac.edu.pe');
+    const codigo = ultimoCodigo('sinsemestre@undac.edu.pe');
+    const res = await registrar('sinsemestre@undac.edu.pe', codigo, { ciclo: null });
+    expect(res.status).toBe(400);
+    expect(error(res).mensaje).toBe('Elige el semestre que cursas');
+    // El codigo sigue valiendo: corrige y crea su cuenta.
+    expect((await registrar('sinsemestre@undac.edu.pe', codigo)).status).toBe(201);
+  });
+
+  it('un docente del padron se registra igual y nace con DOCENTE y TUTOR, sin semestre', async () => {
+    const fila = await prisma.padronEstudiante.create({
+      data: {
+        tipo: 'DOCENTE',
+        apellidoPaterno: 'Salazar',
+        apellidoMaterno: 'Inga',
+        nombres: 'Bruno',
+        correo: 'bsalazari@undac.edu.pe',
+        anioIngreso: null,
+      },
+    });
+    expect((await pedir('bsalazari@undac.edu.pe')).status).toBe(200);
+    const codigo = ultimoCodigo('bsalazari@undac.edu.pe');
+    const ver = await verificar('bsalazari@undac.edu.pe', codigo);
+    expect(ver.body).toEqual({
+      data: {
+        nombres: 'Bruno',
+        apellidos: 'Salazar Inga',
+        correo: 'bsalazari@undac.edu.pe',
+        tipo: 'DOCENTE',
+        anioIngreso: null,
+      },
+    });
+    // Lo que no se le pide (semestre, tecnologias) se ignora si llega.
+    const reg = await registrar('bsalazari@undac.edu.pe', codigo, { ciclo: 5 });
+    expect(reg.status).toBe(201);
+    const { usuario } = (reg.body as { data: { usuario: { roles: { rol: string }[] } } }).data;
+    expect(usuario.roles.map((r) => r.rol).sort()).toEqual(['DOCENTE', 'TUTOR']);
+    const guardado = await prisma.padronEstudiante.findUniqueOrThrow({
+      where: { id: fila.id },
+      select: {
+        estado: true,
+        usuario: { select: { ciclo: true, telefono: true, intereses: true, tecnologias: true } },
+      },
+    });
+    expect(guardado).toEqual({
+      estado: 'REGISTRADO',
+      usuario: { ciclo: null, telefono: '987000111', intereses: ['Robótica'], tecnologias: [] },
+    });
+  });
+
   it('el codigo admite 5 intentos; despues ni el correcto sirve', async () => {
     await enPadron('intentos@undac.edu.pe');
     await pedir('intentos@undac.edu.pe');
