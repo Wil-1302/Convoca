@@ -142,6 +142,12 @@ persona_recibe_app() {
     grep -qi '^vary: User-Agent' <<<"$h"
 }
 imagen_generica() { [[ "$(http_estado "$URL/og-convoca.png")" == 200 ]]; }
+se_instala() { # el manifiesto llega como JSON de manifiesto y sus iconos existen
+  contiene "$(curl -sk -o /dev/null -w '%{content_type}' --max-time 10 "$URL/manifest.webmanifest")" \
+    '^application/manifest\+json' &&
+    contiene "$(pedir "$URL/manifest.webmanifest")" '"display": "standalone"' &&
+    [[ "$(http_estado "$URL/icono-512.png")" == 200 && "$(http_estado "$URL/apple-touch-icon.png")" == 200 ]]
+}
 calendario_ics() {
   contiene "$(pedir "$URL/api/eventos/$EVENTO_ID/calendario.ics")" 'BEGIN:VEVENT'
 }
@@ -208,6 +214,7 @@ comprobar "el DIRECTOR publica un evento" publicar_evento
 comprobar "el bot de WhatsApp recibe Open Graph de /eventos/:id (titulo, cierre, imagen)" vista_previa_bot
 comprobar "una persona recibe la app en /eventos/:id (con Vary: User-Agent)" persona_recibe_app
 comprobar "la imagen generica de vista previa existe" imagen_generica
+comprobar "la app se puede instalar (manifiesto con su tipo e iconos)" se_instala
 comprobar "el evento se descarga como .ics" calendario_ics
 comprobar "una contrasena incorrecta da 401" contrasena_incorrecta_401
 comprobar "la carga inicial es idempotente (no crea otro DIRECTOR ni otro ADMIN)" inicial_idempotente

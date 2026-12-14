@@ -1,14 +1,21 @@
-import { Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Suspense, useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { ConSesion } from './layout/Rutas';
 import { Marco } from './layout/Marco';
 import { Entrar } from './pantallas/Entrar';
-import { PANTALLAS, RUTAS } from './rutas';
+import { PANTALLAS, RUTAS, tituloDeRuta } from './rutas';
 import { PantallaCargando } from './ui/PantallaCargando';
 
 const NoEncontrada = PANTALLAS.noEncontrada.Componente;
 
 export function Aplicacion() {
+  const { pathname } = useLocation();
+  // Cada pantalla con su titulo de pestaña («Bandeja · Convoca»): se lee en el historial, en
+  // las pestañas y es lo primero que anuncia un lector de pantalla al llegar.
+  useEffect(() => {
+    document.title = tituloDeRuta(pathname);
+  }, [pathname]);
+
   return (
     <Routes>
       <Route path="/entrar" element={<Entrar />} />

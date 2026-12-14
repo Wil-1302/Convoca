@@ -41,6 +41,27 @@ export const PANTALLAS = {
 
 export type NombrePantalla = keyof typeof PANTALLAS;
 
+/** El titulo de la pestaña de cada pantalla, con las palabras del glosario (skill convoca-ui). */
+const TITULOS: Record<NombrePantalla | 'entrar', string> = {
+  entrar: 'Entrar',
+  inicio: 'Inicio',
+  cartelera: 'Cartelera',
+  eventoNuevo: 'Publicar evento',
+  evento: 'Evento',
+  tramites: 'Mis trámites',
+  tramiteNuevo: 'Nuevo trámite',
+  tramite: 'Trámite',
+  bandeja: 'Bandeja',
+  bandejaDetalle: 'Trámite por firmar',
+  padron: 'Padrón',
+  usuarios: 'Cuentas',
+  periodos: 'Semestres',
+  registro: 'Crear cuenta',
+  recuperar: 'Recuperar contraseña',
+  galeria: 'Galería',
+  noEncontrada: 'Página no encontrada',
+};
+
 /** Cada ruta con su pantalla, en el orden en que se buscan (la primera que calza gana). */
 export const RUTAS: readonly { ruta: string; pantalla: NombrePantalla; publica?: boolean }[] = [
   { ruta: '/registro', pantalla: 'registro', publica: true },
@@ -59,6 +80,15 @@ export const RUTAS: readonly { ruta: string; pantalla: NombrePantalla; publica?:
   { ruta: '/admin/usuarios', pantalla: 'usuarios' },
   { ruta: '/admin/periodos', pantalla: 'periodos' },
 ];
+
+/** «Bandeja · Convoca»: el titulo de la pestaña para esta ruta. */
+export function tituloDeRuta(pathname: string): string {
+  const pantalla =
+    pathname === '/entrar'
+      ? 'entrar'
+      : (RUTAS.find((r) => matchPath(r.ruta, pathname))?.pantalla ?? 'noEncontrada');
+  return `${TITULOS[pantalla]} · Convoca`;
+}
 
 /** Pide ya el JavaScript de la pantalla de esta ruta (sin esperar a que se dibuje). */
 export function precargarRuta(pathname: string): void {
