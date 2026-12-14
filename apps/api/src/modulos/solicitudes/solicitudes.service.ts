@@ -219,7 +219,11 @@ async function validarDatos(
           ? 0
           : await tx.documento.count({ where: { id: { in: archivos }, solicitudId } });
       if (propios !== new Set(archivos).size) {
-        throw new AppError(400, 'ARCHIVO_INVALIDO', 'Un archivo no pertenece a esta solicitud');
+        throw new AppError(
+          400,
+          'ARCHIVO_INVALIDO',
+          'Uno de los archivos no es de este trámite: vuelve a subirlo.',
+        );
       }
     }
   }

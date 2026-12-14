@@ -310,7 +310,7 @@ describe('permite(esDuenoDe, esAprobadorDe) sobre solicitudes', () => {
     expect(res.status).toBe(esperado);
     if (esperado === 403) {
       expect(res.body).toEqual({
-        error: { codigo: 'PROHIBIDO', mensaje: 'No tienes permiso para esta accion' },
+        error: { codigo: 'PROHIBIDO', mensaje: 'No tienes permiso para hacer esto' },
       });
     } else {
       expect(res.body.data.id).toBe(solicitudes[solicitud]);
