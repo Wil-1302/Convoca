@@ -11,8 +11,11 @@ import { BUZON_E2E } from './entorno';
  *      correo repetido y confirma.
  *   2. Una estudiante de ese padron crea su cuenta con el codigo que le llega por correo y
  *      entra; despues sale y vuelve a entrar con su contrasena.
- *   3. El admin la ve "Con cuenta", crea una cuenta de personal y esa persona elige su
- *      contrasena con "Olvidé mi contraseña".
+ *   3. El admin importa un docente desde un CSV sin año de ingreso; el docente crea su cuenta
+ *      con el codigo (sin semestre) y entra con DOCENTE y TUTOR.
+ *   4. El admin la ve "Con cuenta" y crea una cuenta de personal con una contrasena generada,
+ *      que se muestra una sola vez; esa persona entra con ella y tiene que cambiarla antes de
+ *      hacer cualquier otra cosa.
  * Las capturas quedan en e2e/capturas/.
  */
 
@@ -48,6 +51,8 @@ const CSV = Buffer.from(
   'Apellido paterno;Apellido materno;Nombres;Correo institucional;Año de ingreso\n' +
     'Ñaupari;Ríos;Iván;;2022\n',
 );
+// Un docente inventado: la plantilla sin la columna del año.
+const DOCENTES = Buffer.from('Apellido paterno,Apellido materno,Nombres\nSalazar,Inga,Bruno\n');
 
 test('padron: el admin importa, una estudiante se registra y entra', async ({ browser }) => {
   const admin = await nuevaPagina(browser);
@@ -80,7 +85,7 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     await ventana.getByRole('radio', { name: /Todas/ }).click();
     await expect(ventana.getByText('apellido compuesto: revisa el correo')).toBeVisible();
     await ventana.getByRole('button', { name: 'Importar 5' }).click();
-    await expect(admin.getByRole('status')).toContainText('Se importaron 5 estudiantes');
+    await expect(admin.getByRole('status')).toContainText('Se importaron 5 personas');
     await expect(admin.getByText('rcondorih@undac.edu.pe')).toBeVisible();
     await expect(admin.getByText('ldelacruzs@undac.edu.pe')).toBeVisible();
     await expect(admin.getByText('inauparir@undac.edu.pe')).toBeVisible();
@@ -126,46 +131,93 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     await expect(estudiante.getByText(/Centro de mando/)).toBeVisible();
   });
 
-  await test.step('3. el admin la ve con cuenta y crea una cuenta de personal', async () => {
-    await admin.reload();
+  await test.step('3. un docente del padrón crea su cuenta con el código', async () => {
+    await admin.getByRole('button', { name: 'Importar archivos' }).first().click();
+    const ventana = admin.getByRole('dialog', { name: 'Importar al padrón' });
+    await ventana.getByRole('radio', { name: 'Docentes' }).click();
+    await ventana
+      .locator('input[type=file]')
+      .setInputFiles([{ name: 'docentes.csv', mimeType: 'text/csv', buffer: DOCENTES }]);
+    await expect(ventana.getByText('bsalazari@undac.edu.pe')).toBeVisible();
+    await ventana.getByRole('button', { name: 'Importar 1' }).click();
+    await expect(admin.getByRole('status')).toContainText('Se importó 1 persona');
+    await admin.getByRole('radio', { name: /Docentes 1/ }).click();
+    const fila = admin.getByRole('listitem').filter({ hasText: 'bsalazari@undac.edu.pe' });
+    await expect(fila.getByText('Docente', { exact: true })).toBeVisible();
+    await sacar(admin, 'padron-03-docentes');
+
+    const docente = await nuevaPagina(browser);
+    await docente.goto('/registro');
+    await docente.getByLabel('Correo institucional').fill('bsalazari@undac.edu.pe');
+    await docente.getByRole('button', { name: 'Enviarme un código' }).click();
+    await expect(docente.getByText(/Te enviamos un código de 6 dígitos/)).toBeVisible();
+    await docente.getByLabel('Código').fill(codigoPara('bsalazari@undac.edu.pe'));
+    await docente.getByRole('button', { name: 'Continuar' }).click();
+    await expect(docente.getByText('Bruno Salazar Inga')).toBeVisible();
+    // Al docente no se le pide el semestre.
+    await expect(docente.getByLabel('Semestre que cursas')).toHaveCount(0);
+    await docente.getByLabel('Contraseña', { exact: true }).fill('clave-del-docente');
+    await docente.getByLabel('Repite la contraseña').fill('clave-del-docente');
+    await sacar(docente, 'registro-04-docente');
+    await docente.getByRole('button', { name: 'Crear mi cuenta' }).click();
+    await expect(docente.getByText(/Centro de mando/)).toBeVisible();
+    // Nace con DOCENTE y TUTOR: firma, asi que tiene bandeja.
+    await expect(menu(docente, 'Bandeja')).toBeVisible();
+  });
+
+  await test.step('4. el admin crea una cuenta de personal con contraseña asignada', async () => {
+    await menu(admin, 'Padrón').click();
+    await admin.getByRole('radio', { name: /Estudiantes/ }).click();
     const fila = admin.getByRole('listitem').filter({ hasText: 'rcondorih@undac.edu.pe' });
     await expect(fila.getByText('Con cuenta')).toBeVisible();
 
     await menu(admin, 'Cuentas').click();
     await admin.getByRole('button', { name: 'Crear cuenta de personal' }).click();
     const ventana = admin.getByRole('dialog', { name: 'Crear cuenta de personal' });
-    await ventana.getByLabel('Correo').fill('nueva.docente@convoca.test');
+    await ventana.getByLabel('Correo').fill('nueva.secretaria@convoca.test');
     await ventana.getByLabel('Nombres').fill('Marta');
     await ventana.getByLabel('Apellidos').fill('Yauri Poma');
-    await ventana.getByLabel('Rol').selectOption('DOCENTE');
-    await ventana.getByRole('button', { name: 'Crear y enviar el correo' }).click();
-    await expect(admin.getByRole('status')).toContainText(
-      'Enviamos a nueva.docente@convoca.test un código',
-    );
-    const nueva = admin.getByRole('listitem').filter({ hasText: 'nueva.docente@convoca.test' });
-    await nueva.getByLabel(/Agregar un rol/).selectOption('TUTOR');
-    await expect(nueva.getByRole('button', { name: 'Quitar el rol Tutor' })).toBeVisible();
-    await sacar(admin, 'usuarios-01-lista');
-  });
+    await ventana.getByRole('checkbox', { name: 'Secretaría' }).check();
+    await ventana.getByRole('checkbox', { name: 'Promotor' }).check();
+    await ventana.getByRole('button', { name: 'Generar' }).click();
+    const asignada = await ventana.getByLabel('Contraseña').inputValue();
+    expect(asignada).toMatch(/^[A-Za-z0-9]{14}$/);
+    await ventana.getByRole('button', { name: 'Crear la cuenta' }).click();
+    const aviso = admin.getByRole('status').filter({ hasText: 'Cuenta creada para' });
+    await expect(aviso).toContainText('nueva.secretaria@convoca.test');
+    await expect(aviso).toContainText(asignada);
+    await sacar(admin, 'usuarios-01-contrasena-asignada');
+    await aviso.getByRole('button', { name: 'Listo, ya la tengo' }).click();
+    // Se mostro una sola vez.
+    await expect(admin.getByText(asignada)).toHaveCount(0);
+    const nueva = admin.getByRole('listitem').filter({ hasText: 'nueva.secretaria@convoca.test' });
+    await expect(nueva.getByRole('button', { name: 'Quitar el rol Secretaría' })).toBeVisible();
+    await sacar(admin, 'usuarios-02-lista');
 
-  await test.step('4. la docente elige su contraseña con el código de bienvenida', async () => {
-    // El correo llego al crear la cuenta: no pide otro (lo anularia), sigue con el que tiene.
-    const bienvenida = codigoPara('nueva.docente@convoca.test');
-    const docente = await nuevaPagina(browser);
-    await docente.goto('/entrar');
-    await docente.getByRole('link', { name: 'Olvidé mi contraseña' }).click();
-    await docente.getByLabel('Correo institucional').fill('nueva.docente@convoca.test');
-    await docente.getByRole('button', { name: 'Ya tengo un código' }).click();
-    await expect(docente.getByText(/Escribe el código de 6 dígitos que te llegó/)).toBeVisible();
-    await docente.getByLabel('Código').fill(bienvenida);
-    await docente.getByLabel('Contraseña nueva').fill('clave-de-la-docente');
-    await docente.getByLabel('Repite la contraseña').fill('clave-de-la-docente');
-    await docente.getByRole('button', { name: 'Guardar la contraseña' }).click();
-    await expect(docente.getByRole('heading', { name: 'Tu contraseña cambió' })).toBeVisible();
-    await docente.getByRole('link', { name: 'Entrar', exact: true }).click();
-    await docente.getByLabel('Correo').fill('nueva.docente@convoca.test');
-    await docente.getByLabel('Contraseña', { exact: true }).fill('clave-de-la-docente');
-    await docente.getByRole('button', { name: 'Entrar' }).click();
-    await expect(docente.getByText(/Centro de mando/)).toBeVisible();
+    // Entra con la asignada: antes de cualquier cosa, la cambia.
+    const secretaria = await nuevaPagina(browser);
+    await secretaria.goto('/tramites');
+    await secretaria.getByLabel('Correo').fill('nueva.secretaria@convoca.test');
+    await secretaria.getByLabel('Contraseña', { exact: true }).fill(asignada);
+    await secretaria.getByRole('button', { name: 'Entrar' }).click();
+    await expect(secretaria.getByRole('heading', { name: 'Elige tu contraseña' })).toBeVisible();
+    await sacar(secretaria, 'primer-ingreso-01');
+    await secretaria.getByLabel('La contraseña que te dieron').fill(asignada);
+    await secretaria.getByLabel('Contraseña nueva', { exact: true }).fill('clave-de-la-secretaria');
+    await secretaria.getByLabel('Repite la contraseña nueva').fill('clave-de-la-secretaria');
+    await secretaria.getByRole('button', { name: 'Guardar y entrar' }).click();
+    // Sigue a donde iba.
+    await expect(secretaria.getByRole('heading', { name: 'Mis trámites' })).toBeVisible();
+
+    // Y desde Mi cuenta la cambia otra vez, con la actual.
+    await secretaria.getByRole('link', { name: 'Mi cuenta' }).first().click();
+    await secretaria.getByLabel('Contraseña actual').fill('clave-de-la-secretaria');
+    await secretaria
+      .getByLabel('Contraseña nueva', { exact: true })
+      .fill('otra-clave-de-la-secretaria');
+    await secretaria.getByLabel('Repite la contraseña nueva').fill('otra-clave-de-la-secretaria');
+    await secretaria.getByRole('button', { name: 'Cambiar mi contraseña' }).click();
+    await expect(secretaria.getByRole('status')).toContainText('cambiaste tu contraseña');
+    await sacar(secretaria, 'mi-cuenta-01');
   });
 });
