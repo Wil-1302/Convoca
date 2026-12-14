@@ -25,3 +25,15 @@ export interface ClasesAfectadas<TFecha = string> {
   /** Totales para el resumen ("se pierden 14 clases de 5 cursos"). */
   total: { clases: number; cursos: number };
 }
+
+/**
+ * Si la solicitud muestra el panel de clases que se pierden: solo cuando el tipo tiene fechas
+ * (pide salida y retorno) o la solicitud va a un evento (sus fechas dan el rango). Un tipo sin
+ * fechas no pierde clases que calcular, asi que no se muestra ni el aviso de que faltan.
+ */
+export function muestraClasesAfectadas(
+  tipo: { pideFechas: boolean },
+  solicitud: { evento: unknown },
+): boolean {
+  return tipo.pideFechas || solicitud.evento != null;
+}

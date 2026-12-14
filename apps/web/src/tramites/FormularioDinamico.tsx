@@ -1,8 +1,9 @@
-import type {
-  Campo as CampoTramite,
-  DetalleSolicitud,
-  DocumentoSolicitud,
-  EditarSolicitud,
+import {
+  muestraClasesAfectadas,
+  type Campo as CampoTramite,
+  type DetalleSolicitud,
+  type DocumentoSolicitud,
+  type EditarSolicitud,
 } from '@convoca/compartido';
 import { AlertCircle, ArrowLeft, ArrowRight, PenLine, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
@@ -745,9 +746,11 @@ export function FormularioDinamico({
           <Participantes detalle={detalle} editable={false} />
         </Bloque>
       )}
-      <Bloque titulo="Clases que se van a perder">
-        <ClasesAfectadas solicitudId={detalle.id} />
-      </Bloque>
+      {muestraClasesAfectadas(detalle.tipo, detalle) && (
+        <Bloque titulo="Clases que se van a perder">
+          <ClasesAfectadas solicitudId={detalle.id} />
+        </Bloque>
+      )}
       {detalle.evento && (
         <p className="text-[13px] text-texto-2">
           Evento del {fechaCorta(detalle.evento.fechaInicio)} al{' '}

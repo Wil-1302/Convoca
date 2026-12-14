@@ -1,4 +1,4 @@
-import { NOMBRES_ROL, type DetalleSolicitud } from '@convoca/compartido';
+import { NOMBRES_ROL, muestraClasesAfectadas, type DetalleSolicitud } from '@convoca/compartido';
 import { ArrowLeft, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -233,7 +233,7 @@ export function Tramite() {
                 etiquetas={etiquetasDe(detalle.tipo)}
               />
             </Panel>
-            {!llenando && (
+            {!llenando && muestraClasesAfectadas(detalle.tipo, detalle) && (
               <Panel titulo="Clases que se pierden">
                 <ClasesAfectadas solicitudId={detalle.id} />
               </Panel>
