@@ -107,7 +107,7 @@ describe('agregar desde el padron a quien no tiene cuenta', () => {
     expect(buzon[0]?.para).toBe(fila.correo);
     expect(buzon[0]?.texto).toMatch(/Te agregaron al trámite de Visita/);
     expect(buzon[0]?.texto).toContain('crea tu');
-    expect(buzon[0]?.texto).toContain('cuenta para seguirla');
+    expect(buzon[0]?.texto).toContain('cuenta para seguirlo');
     // El boton lleva a crear la cuenta, con el correo ya puesto.
     expect(buzon[0]?.boton.texto).toBe('Crear mi cuenta');
     expect(buzon[0]?.boton.url).toBe(
