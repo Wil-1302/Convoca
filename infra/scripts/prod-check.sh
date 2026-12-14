@@ -45,6 +45,9 @@ limpiar() {
   fi
   paso "Bajando todo (contenedores y volumenes de $CONVOCA_PROYECTO)"
   dc --profile tareas down -v --remove-orphans >/dev/null 2>&1 || true
+  # Cada corrida reconstruye las imagenes: las de la corrida anterior quedan sin etiqueta
+  # (1,6 GB cada una de herramientas). Se borran solo las de Convoca, como en desplegar.sh.
+  docker image prune -f --filter label=convoca.proyecto=convoca >/dev/null 2>&1 || true
   rm -rf "$TRABAJO"
   exit "$estado"
 }
