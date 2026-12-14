@@ -23,8 +23,9 @@ export function SesionProveedor({ children }: { children: ReactNode }) {
   useEffect(() => {
     alPerderSesion(perder);
     let vigente = true;
+    // La renovacion trae el perfil: una sola peticion al abrir (si no lo trae, se pide).
     void recuperarSesion()
-      .then(() => auth.yo())
+      .then((perfil) => perfil ?? auth.yo())
       .then((perfil) => {
         if (vigente) setUsuario(perfil);
       })

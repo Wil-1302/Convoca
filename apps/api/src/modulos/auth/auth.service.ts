@@ -12,6 +12,7 @@ import {
   firmarAccessToken,
   generarRefreshToken,
   hashToken,
+  verificarAccessToken,
 } from '../../lib/tokens.js';
 import type {
   Login,
@@ -237,7 +238,16 @@ const camposRegistro = {
  * tiene o lo tuvo: se revoca esa familia, asi que tanto el atacante como el usuario
  * legitimo deben volver a iniciar sesion en ese dispositivo. Las demas sesiones siguen.
  */
-export async function renovarSesion(refreshToken: string | undefined): Promise<SesionEmitida> {
+export async function renovarSesion(
+  refreshToken: string | undefined,
+): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
+  const par = await rotarRefresh(refreshToken);
+  // El perfil va con la renovacion: al abrir la app, la web no tiene que pedirlo aparte
+  // (en un celular con datos moviles cada peticion en cadena son 2 s mas).
+  return { ...par, usuario: await obtenerPerfil(await verificarAccessToken(par.accessToken)) };
+}
+
+async function rotarRefresh(refreshToken: string | undefined): Promise<SesionEmitida> {
   if (!refreshToken) throw AppError.noAutenticado('No hay sesion para renovar');
   const hash = hashToken(refreshToken);
 

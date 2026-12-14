@@ -211,6 +211,8 @@ describe('POST /api/auth/refresh', () => {
       .get('/api/auth/yo')
       .set('Authorization', `Bearer ${res.body.data.accessToken as string}`);
     expect(yo.body.data.id).toBe(usuario.id);
+    // El perfil viene con la renovacion: la web no tiene que pedir /yo al abrir.
+    expect(res.body.data.usuario).toEqual(yo.body.data);
 
     const anterior = await prisma.tokenRefresh.findUniqueOrThrow({
       where: { hash: hashToken(inicial) },
