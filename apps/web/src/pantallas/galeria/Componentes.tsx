@@ -399,6 +399,13 @@ export function Componentes() {
               Ir a la bandeja
             </BotonEnlace>
             <MarcaOrigen evento={{ fuente: null, estado: 'VERIFICADO' }} />
+            <MarcaOrigen
+              evento={{
+                fuente: null,
+                estado: 'VERIFICADO',
+                verificadoPor: { id: 1, nombres: 'Carmen', apellidos: 'Rojas Villanueva' },
+              }}
+            />
             <MarcaOrigen evento={{ fuente: 'Devpost', estado: 'VERIFICADO' }} />
             <MarcaOrigen evento={{ fuente: null, estado: 'PENDIENTE' }} />
             <Cargando etiqueta="Cargando un bloque">

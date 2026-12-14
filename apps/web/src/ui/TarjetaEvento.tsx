@@ -1,21 +1,30 @@
-import type { EventoResumen } from '@convoca/compartido';
+import type { EventoResumen, PersonaBreve } from '@convoca/compartido';
 import { BadgeCheck, Globe2, Hourglass, MapPin, MonitorSmartphone } from 'lucide-react';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { lugarCorto } from '../utils/eventos';
-import { partesFecha, precio, rangoFechas } from '../utils/formato';
+import { nombre, partesFecha, precio, rangoFechas } from '../utils/formato';
 import { MODALIDADES, TIPOS_EVENTO } from './catalogos';
 import { cx } from './cx';
 import { MarcaCierre } from './MarcaCierre';
 import { PortadaEvento } from './PortadaEvento';
 
-/** De donde viene el evento: verificado por la escuela, importado, o aun sin verificar. */
-export function MarcaOrigen({ evento }: { evento: Pick<EventoResumen, 'fuente' | 'estado'> }) {
+/**
+ * De donde viene el evento: verificado por la escuela, importado, o aun sin verificar. En la
+ * ficha, con `verificadoPor`, dice quien lo verifico.
+ */
+export function MarcaOrigen({
+  evento,
+}: {
+  evento: Pick<EventoResumen, 'fuente' | 'estado'> & { verificadoPor?: PersonaBreve | null };
+}) {
+  const quien = evento.estado === 'VERIFICADO' ? evento.verificadoPor : null;
   if (evento.fuente) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[13px] text-texto-2">
         <Globe2 aria-hidden className="size-4 text-texto-3" />
         Importado de {evento.fuente}
+        {quien && ` · verificado por ${nombre(quien)}`}
       </span>
     );
   }
@@ -23,7 +32,7 @@ export function MarcaOrigen({ evento }: { evento: Pick<EventoResumen, 'fuente' |
     return (
       <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-apoyo">
         <BadgeCheck aria-hidden className="size-4" />
-        Verificado por dirección
+        {quien ? `Verificado por ${nombre(quien)}` : 'Verificado por dirección'}
       </span>
     );
   }

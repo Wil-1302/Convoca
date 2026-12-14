@@ -455,7 +455,15 @@ describe('crear, ver, editar, verificar y rechazar', () => {
       expect(res.body.data).toMatchObject({
         estado: 'VERIFICADO',
         verificadoPorId: personas.docente.id,
+        verificadoPor: {
+          id: personas.docente.id,
+          nombres: expect.any(String),
+          apellidos: expect.any(String),
+        },
       });
+      // Y lo ve cualquiera en la ficha: "Verificado por ...".
+      const ficha = await request(app).get(`/api/eventos/${id}`);
+      expect(ficha.body.data.verificadoPor).toMatchObject({ id: personas.docente.id });
 
       const otraVez = await pedir('post', `/api/eventos/${id}/verificar`, 'director');
       expect(otraVez.status).toBe(409);

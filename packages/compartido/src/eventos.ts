@@ -264,6 +264,11 @@ export interface FichaEvento<TFecha = string> extends EventoResumen<TFecha> {
   requisitos: string | null;
   creadoPorId: number | null;
   verificadoPorId: number | null;
+  /**
+   * Quien lo verifico, para mostrar "Verificado por ...". null si no esta verificado o si lo
+   * verifico la fuente confiable de la que vino (autoVerificar).
+   */
+  verificadoPor: PersonaBreve | null;
   motivoRechazo: string | null;
   /** Estudiantes (rol ESTUDIANTE vigente) con una inscripcion no cancelada: solo el numero. */
   estudiantesInscritos: number;
