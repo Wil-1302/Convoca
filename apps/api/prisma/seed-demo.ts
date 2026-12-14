@@ -531,10 +531,11 @@ const PLANES: Plan[] = [
   { tramite: 'VISITA_TECNICA', guion: 'A', evento: null, integrantes: 4, espera: 1.2 },
   { tramite: 'MOVILIDAD', guion: 'OA', evento: null, integrantes: 0, espera: 6.5 },
   { tramite: 'APOYO_ECONOMICO', guion: 'A', evento: 10, integrantes: 2, espera: 3.5 },
-  // Enviadas: nadie firmo todavia (semaforo verde, ambar y rojo para tutor@)
+  // Enviadas: nadie firmo todavia (semaforo verde, ambar y rojo para tutor@; el semaforo cuenta
+  // dias habiles, asi que 10 dias corridos siempre son 6 o mas habiles: rojo)
   { tramite: 'HACKATON', guion: '', evento: 10, integrantes: 2, espera: 0.2 },
   { tramite: 'HACKATON', guion: '', evento: 12, integrantes: 1, espera: 1.6 },
-  { tramite: 'CONGRESO', guion: '', evento: 11, integrantes: 0, espera: 5 },
+  { tramite: 'CONGRESO', guion: '', evento: 11, integrantes: 0, espera: 10 },
   { tramite: 'PRACTICAS', guion: '', evento: null, integrantes: 0, espera: 2.2 },
   { tramite: 'JUSTIFICACION', guion: '', evento: null, integrantes: 0, espera: 0.8 },
   { tramite: 'JUSTIFICACION', guion: '', evento: null, integrantes: 0, espera: 4.5 },

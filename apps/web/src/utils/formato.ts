@@ -141,3 +141,7 @@ const fAgenda = formateador({ weekday: 'short', day: 'numeric', month: 'short' }
 /** Encabezado de un dia en la agenda de clases: "lun 14 dic". */
 export const diaDeAgenda = (dia: string): string =>
   fAgenda.format(desdeDia(dia)).replace(/[.,]/g, '');
+
+/** "3 días hábiles"; con 0, que recién llegó. */
+export const diasEnTexto = (dias: number): string =>
+  dias === 0 ? 'Recién llegó' : dias === 1 ? '1 día hábil' : `${dias} días hábiles`;

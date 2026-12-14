@@ -106,9 +106,31 @@ export const decisionSchema = z
 export type DecisionEntrada = z.input<typeof decisionSchema>;
 export type DecisionSolicitud = z.infer<typeof decisionSchema>;
 
-/** Cuantos dias completos lleva esperando (desde `esperaDesde` hasta `ahora`). */
+const DIA_MS = 86_400_000;
+/** Lima esta en UTC-5 todo el anio (sin horario de verano). */
+const DESFASE_LIMA_MS = 5 * 3_600_000;
+
+/** Numero de dia (desde 1970-01-01) de la fecha de Lima en que cae `instante`. */
+const diaLima = (instante: Date): number =>
+  Math.floor((instante.getTime() - DESFASE_LIMA_MS) / DIA_MS);
+
+/** 1970-01-01 fue jueves: con este corrimiento, 0 = lunes ... 6 = domingo. */
+const esHabil = (dia: number): boolean => (((dia + 3) % 7) + 7) % 7 < 5;
+
+/**
+ * Cuantos dias habiles (lunes a viernes, hora de Lima) lleva esperando: los dias habiles
+ * despues del dia en que llego, hasta hoy inclusive. Llego el viernes: el lunes lleva 1. Los
+ * feriados todavia no se descuentan.
+ */
 export function diasDeEspera(esperaDesde: Date, ahora: Date): number {
-  return Math.max(0, Math.floor((ahora.getTime() - esperaDesde.getTime()) / 86_400_000));
+  const desde = diaLima(esperaDesde);
+  const hasta = diaLima(ahora);
+  if (hasta <= desde) return 0;
+  const total = hasta - desde;
+  const semanas = Math.floor(total / 7);
+  let habiles = semanas * 5;
+  for (let d = desde + semanas * 7 + 1; d <= hasta; d++) if (esHabil(d)) habiles++;
+  return habiles;
 }
 
 /** Lo que espera mi firma, para el contador de la navegacion. */

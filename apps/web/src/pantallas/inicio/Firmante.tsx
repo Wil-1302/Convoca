@@ -1,4 +1,4 @@
-import type { TableroFirmante as Datos } from '@convoca/compartido';
+import { diasDeEspera, type TableroFirmante as Datos } from '@convoca/compartido';
 import { ChevronRight, Inbox } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BotonEnlace } from '../../ui/Boton';
@@ -9,7 +9,7 @@ import { Pieza } from '../../ui/mando/Pieza';
 import { PiezaRanking } from '../../ui/mando/Ranking';
 import { Semaforo } from '../../ui/mando/Semaforo';
 import { Vacio } from '../../ui/Vacio';
-import { duracionHoras, haceCuanto, plural } from '../../utils/formato';
+import { diasEnTexto, duracionHoras, plural } from '../../utils/formato';
 import { Rejilla } from './comunes';
 
 const fDia = new Intl.DateTimeFormat('es-PE', { weekday: 'short', timeZone: 'America/Lima' });
@@ -36,7 +36,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
             datos.pendientes.length === 0
               ? 'Estás al día: nada espera tu decisión.'
               : vencidas > 0
-                ? `${plural(vencidas, 'ya pasó', 'ya pasaron')} su plazo. Empieza por las rojas.`
+                ? `${plural(vencidas, 'lleva', 'llevan')} 6 días hábiles o más. Empieza por las rojas.`
                 : 'Todas dentro de plazo.'
           }
           lateral={
@@ -54,9 +54,9 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
         <Aparece orden={1} className="md:row-span-2">
           <Pieza
             id="pieza-pendientes"
-            etiqueta="Por días de espera"
+            etiqueta="Por días hábiles de espera"
             enlace={{ a: '/bandeja', texto: 'Ver la bandeja' }}
-            frase="Verde: a tiempo · ámbar: pasó la mitad del plazo · rojo: vencido."
+            frase="De lunes a viernes. Verde: hasta 2 · ámbar: de 3 a 5 · rojo: 6 o más."
           >
             {datos.pendientes.length === 0 ? (
               <Vacio
@@ -81,7 +81,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
                       </span>
                       <span className="flex flex-col items-end">
                         <span className="font-cifra text-[13px] tabular-nums">
-                          {haceCuanto(p.esperaDesde).replace('hace ', '')}
+                          {diasEnTexto(diasDeEspera(new Date(p.esperaDesde), new Date()))}
                         </span>
                         <span className="font-cifra text-[11px] text-texto-3">{p.codigo}</span>
                       </span>

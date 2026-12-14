@@ -224,7 +224,7 @@ describe('cifras', () => {
 
   it('firmante: pendientes con semaforo, tiempo de respuesta y la semana', async () => {
     const t = await tableroFirmante({ id: director.id, roles: ['DIRECTOR'] }, AHORA);
-    // Enviada el lunes 12 a mediodia: lleva 3 dias completos, ambar.
+    // Enviada el lunes 12 a mediodia: el jueves 15 lleva 3 dias habiles, ambar.
     expect(t.pendientes.map((p) => [p.codigo, p.semaforo])).toEqual([
       ['PRUEBA-2026-000005', 'ambar'],
     ]);

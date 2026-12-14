@@ -3,6 +3,7 @@
  * contratos de respuesta y las reglas puras que api y web comparten (meses del periodo, semaforo
  * de espera, insignias). Sin reloj propio: toda fecha entra por parametro.
  */
+import { diasDeEspera } from './aprobaciones.js';
 import type { EstadoSolicitud, ModalidadEvento, RolUsuario, TipoEvento } from './enums.js';
 
 // ---------------------------------------------------------------------------
@@ -77,11 +78,11 @@ export function promocionDe(codigoAlumno: string | null): string | null {
 export type Semaforo = 'verde' | 'ambar' | 'rojo';
 
 /**
- * Por dias completos de espera: verde hasta 2, ambar de 3 a 5 y rojo desde 6. Lo usan la
+ * Por dias habiles de espera (`diasDeEspera`): verde hasta 2, ambar de 3 a 5 y rojo desde 6. Lo usan la
  * bandeja y el tablero de quien firma, asi que los dos dicen lo mismo.
  */
 export function semaforoDeEspera(esperaDesde: Date, ahora: Date): Semaforo {
-  const dias = Math.max(0, Math.floor((ahora.getTime() - esperaDesde.getTime()) / 86_400_000));
+  const dias = diasDeEspera(esperaDesde, ahora);
   if (dias >= 6) return 'rojo';
   return dias >= 3 ? 'ambar' : 'verde';
 }

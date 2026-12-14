@@ -3,6 +3,7 @@ import {
   calcularInsignias,
   mesesDe,
   promocionDe,
+  diasDeEspera,
   semaforoDeEspera,
   tableroDe,
   type Participacion,
@@ -50,15 +51,40 @@ describe('promocionDe', () => {
 });
 
 describe('semaforoDeEspera', () => {
-  const desde = new Date('2026-12-01T10:00:00Z');
+  // Martes 1 de diciembre, 10:00 en Lima.
+  const desde = new Date('2026-12-01T15:00:00Z');
   const a = (iso: string) => new Date(iso);
 
-  it('por dias completos: verde hasta 2, ambar de 3 a 5, rojo desde 6', () => {
-    expect(semaforoDeEspera(desde, a('2026-12-01T10:00:00Z'))).toBe('verde');
-    expect(semaforoDeEspera(desde, a('2026-12-04T09:59:00Z'))).toBe('verde'); // 2 dias y algo
-    expect(semaforoDeEspera(desde, a('2026-12-04T10:00:00Z'))).toBe('ambar'); // 3
-    expect(semaforoDeEspera(desde, a('2026-12-07T09:59:00Z'))).toBe('ambar'); // 5 y algo
-    expect(semaforoDeEspera(desde, a('2026-12-07T10:00:00Z'))).toBe('rojo'); // 6
+  it('por dias habiles: verde hasta 2, ambar de 3 a 5, rojo desde 6', () => {
+    expect(semaforoDeEspera(desde, a('2026-12-01T23:00:00Z'))).toBe('verde'); // mismo dia
+    expect(semaforoDeEspera(desde, a('2026-12-03T20:00:00Z'))).toBe('verde'); // jue: 2
+    expect(semaforoDeEspera(desde, a('2026-12-04T14:00:00Z'))).toBe('ambar'); // vie: 3
+    expect(semaforoDeEspera(desde, a('2026-12-06T20:00:00Z'))).toBe('ambar'); // dom: sigue 3
+    expect(semaforoDeEspera(desde, a('2026-12-08T14:00:00Z'))).toBe('ambar'); // mar: 5
+    expect(semaforoDeEspera(desde, a('2026-12-09T14:00:00Z'))).toBe('rojo'); // mie: 6
+  });
+});
+
+describe('diasDeEspera', () => {
+  const lima = (fecha: string, hora = '12:00') => new Date(`${fecha}T${hora}:00-05:00`);
+
+  it('cuenta lunes a viernes despues del dia en que llego, en hora de Lima', () => {
+    expect(diasDeEspera(lima('2026-12-11'), lima('2026-12-11', '23:59'))).toBe(0); // vie
+    expect(diasDeEspera(lima('2026-12-11'), lima('2026-12-12'))).toBe(0); // sab
+    expect(diasDeEspera(lima('2026-12-11'), lima('2026-12-13'))).toBe(0); // dom
+    expect(diasDeEspera(lima('2026-12-11'), lima('2026-12-14', '00:01'))).toBe(1); // lun
+    expect(diasDeEspera(lima('2026-12-12'), lima('2026-12-14'))).toBe(1); // llego sabado
+    expect(diasDeEspera(lima('2026-12-07'), lima('2026-12-21'))).toBe(10); // dos semanas
+    expect(diasDeEspera(lima('2026-12-07'), lima('2026-12-27'))).toBe(14); // casi tres
+  });
+
+  it('el dia cambia a medianoche de Lima, no de UTC', () => {
+    // Lunes 23:30 en Lima ya es martes en UTC: sigue siendo el mismo dia.
+    expect(diasDeEspera(lima('2026-12-14', '08:00'), lima('2026-12-14', '23:30'))).toBe(0);
+  });
+
+  it('nunca negativo', () => {
+    expect(diasDeEspera(lima('2026-12-14'), lima('2026-12-10'))).toBe(0);
   });
 });
 

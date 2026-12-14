@@ -1,16 +1,14 @@
 import type { Semaforo as Luz } from '@convoca/compartido';
+import { diasEnTexto } from '../../utils/formato';
 import { cx } from '../cx';
 
-/** Por dias de espera (semaforoDeEspera): verde hasta 2, ambar de 3 a 5, rojo desde 6. */
+/** Por dias habiles de espera (semaforoDeEspera): verde hasta 2, ambar de 3 a 5, rojo desde 6. */
 const LUCES: Record<Luz, { clase: string; texto: string }> = {
-  verde: { clase: 'bg-aprobado', texto: 'Espera hasta 2 días' },
-  ambar: { clase: 'bg-observado', texto: 'Espera de 3 a 5 días' },
+  verde: { clase: 'bg-aprobado', texto: 'Espera hasta 2 días hábiles' },
+  ambar: { clase: 'bg-observado', texto: 'Espera de 3 a 5 días hábiles' },
   // Lleva una semana: pide atencion, asi que late (sin brillo).
-  rojo: { clase: 'bg-rechazado text-rechazado latido', texto: 'Espera 6 días o más' },
+  rojo: { clase: 'bg-rechazado text-rechazado latido', texto: 'Espera 6 días hábiles o más' },
 };
-
-const diasEnTexto = (dias: number): string =>
-  dias === 0 ? 'Llegó hoy' : dias === 1 ? '1 día' : `${dias} días`;
 
 /**
  * Semaforo de espera: color + texto, nunca solo el color. Con `dias`, la cifra al lado
