@@ -337,10 +337,12 @@ make prod-logs               # logs de todo
 make prod-down               # detiene todo (conserva los datos)
 ```
 
-## Demo en el servidor del grupo
+## Piloto en el servidor del grupo
 
-La demo corre en el servidor del curso (`192.168.254.23`, usuario `will`). Ese servidor no es
-como el de esta guia, y por eso tiene su propio camino:
+El servidor del curso (`192.168.254.23`, usuario `will`) empezo con la demo de datos inventados
+y desde diciembre de 2026 lleva **el piloto con los estudiantes y docentes reales de la
+EFPISC** (`CONVOCA_DEMO=false`, registro abierto, codigos por correo con Gmail), en la misma
+URL del tunel. Ese servidor no es como el de esta guia, y por eso tiene su propio camino:
 
 - **Docker sin root** (rootless, socket `/run/user/<uid>/docker.sock`; `comun.sh` lo detecta),
   sin `sudo`, y solo los **puertos 8100 a 8199**.
@@ -349,9 +351,14 @@ como el de esta guia, y por eso tiene su propio camino:
 - Sin dominio. La URL publica la da un **tunel rapido de Cloudflare**
   (`https://<algo>.trycloudflare.com`), que cambia cada vez que el contenedor del tunel arranca.
 - Politicas del servidor: prohibido escanear la red (los puertos se revisan con `docker ps`,
-  nunca desde afuera) y prohibido publicar datos personales ajenos. Solo va la demo con datos
-  inventados: nada del padron real (`Padrón_Estudiantes/` tampoco entra a ninguna imagen,
-  `.dockerignore`).
+  nunca desde afuera) y prohibido publicar datos personales ajenos. El padron real del piloto
+  se carga **llamando a la API como ADMIN** desde la laptop: los archivos no se copian al
+  servidor y nunca entran al repositorio ni a una imagen (`Padrón_Estudiantes/` esta en
+  `.gitignore` y `.dockerignore`). Solo lo ven las cuentas ADMIN y DIRECTOR.
+- **cloudflared no se reinicia ni se recrea nunca**: cada arranque del tunel rapido da otra
+  URL. `grupo-servidor.sh` levanta todo lo demas por nombre (`up` de un servicio no toca a los
+  que dependen de el) y comprueba al final que el contenedor del tunel sigue siendo el mismo y
+  arrancado a la misma hora. Nunca `dcg down`, `dcg up` sin servicios ni `--remove-orphans`.
 
 ### Desplegar o actualizar (desde la laptop)
 
@@ -367,11 +374,50 @@ variables y `infra/scripts`) y corre alla `infra/scripts/grupo-servidor.sh`, que
 - la primera vez crea `~/convoca/.env.produccion` **en el servidor** (secretos nuevos que no
   salen de ahi; modo demo, `CORREO_MODO=ninguno`, `CONVOCA_COMPOSE_EXTRA=compose.grupo.yml`)
   y, ya levantado, carga la semilla demo;
+- con `CONVOCA_DEMO=false` se niega a seguir si falta el correo (`grupo-correo.sh`);
 - habilita el Docker del usuario al arranque (`systemctl --user enable docker`; linger ya esta
   activo), para que la demo vuelva sola tras un reinicio;
-- levanta todo y muestra las URL (`grupo-tunel.sh`).
+- levanta todo menos cloudflared (solo lo arranca si no estaba corriendo) y muestra las URL
+  (`grupo-tunel.sh`).
 
-La contrasena de las cuentas demo es `DEMO_PASSWORD` de `~/convoca/.env.produccion`.
+### Correo del piloto (Gmail)
+
+Los codigos de registro y de «Olvidé mi contraseña» salen de una cuenta de Gmail por
+`smtp.gmail.com:587` con una **contrasena de aplicacion** (Google: Seguridad > Verificacion en
+dos pasos > Contrasenas de aplicaciones). La cuenta y la clave las escribe quien administra el
+servidor, en su terminal y sin que se vean:
+
+```bash
+ssh -t -i ~/.ssh/convoca_grupo will@192.168.254.23 '~/convoca/infra/scripts/grupo-correo.sh'
+```
+
+Escribe `SMTP_*` y `AGREGADOR_CONTACTO` en `~/convoca/.env.produccion`; la API los toma al
+recrearse (`make grupo-desplegar`, o en el servidor `dcg up -d --wait api`).
+
+### Como se paso de la demo al piloto (una vez)
+
+1. Correo: `grupo-correo.sh` (arriba). En `.env.produccion`: `CONVOCA_DEMO=false`,
+   `CORREO_MODO=smtp`, `ADMIN_EMAIL=admin@convoca.test` (con nombre y apellidos) y
+   `DIRECTOR_EMAIL` vacio.
+2. Borrar los datos de la demo, **solo los volumenes de Convoca** y despues de leer sus
+   nombres (`docker volume ls`): se paran y quitan los contenedores `postgres`, `redis` y
+   `minio` (`dcg stop` + `dcg rm -f` con esos nombres) y se borran
+   `convoca-prod_postgres_datos`, `convoca-prod_redis_datos` y `convoca-prod_minio_datos`. La
+   red `tunel` y cloudflared no se tocan.
+3. `make grupo-desplegar` (migraciones en la base vacia, API y nginx).
+4. Carga inicial sin DIRECTOR: `dcg run --rm -T herramientas npm run --silent db:inicial`, con la
+   contrasena del ADMIN por stdin. El ADMIN conservo la que tenia en la demo (`DEMO_PASSWORD`).
+5. `dcg run --rm agregador` para que la cartelera tenga eventos reales.
+6. Padron: desde la laptop, como ADMIN, `POST /api/padron/leer` con cada archivo y
+   `POST /api/padron/importar` con las filas de la vista previa (los cinco cuadros de merito y
+   `Padrón_Estudiantes/docentes.csv` con `tipo=DOCENTE`). Dos correos repetidos se resolvieron
+   a mano en la vista previa: el mas antiguo conserva el correo base y el mas reciente suma una
+   letra mas del apellido materno.
+7. El DIRECTOR se crea desde «Cuentas» (personal administrativo, roles DIRECTOR, DOCENTE y
+   TUTOR) con una contrasena asignada que cambia al entrar; su fila del padron de docentes
+   queda «Con cuenta». Decanato, secretaria y promotores se crean igual cuando haga falta.
+
+Nadie mas tiene cuenta al empezar: estudiantes y docentes crean la suya en `/registro`.
 
 ### Que cambia `compose.grupo.yml`
 
@@ -403,10 +449,12 @@ docker stats --no-stream       # memoria de cada contenedor
 dcg run --rm agregador         # importar convocatorias externas a mano
 ```
 
-`WEB_URL_PUBLICA` solo arma los enlaces de los correos, y la demo no envia correos: si queda
-vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
+`WEB_URL_PUBLICA` arma los enlaces de los correos: `grupo-tunel.sh` la mantiene al dia (y
+recrea solo la API si cambio).
 
-### Pendiente en el servidor del grupo (puede esperar)
+### Pendiente en el servidor del grupo
+
+- **Respaldos**: con datos reales ya no puede esperar mucho (ver abajo).
 
 - **Adelgazar la imagen `herramientas`**: hoy es la etapa `build` completa (todas las
   dependencias de desarrollo y el codigo), la mas pesada de cargar por SSH. Bastaria con el
@@ -415,8 +463,6 @@ vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
   `RESPALDO_DIR=~/convoca/respaldos`) y **traerlos a la laptop** (`rsync` desde la laptop).
   `instalar-cron.sh` escribe en `/etc/cron.d` y necesita root: aqui no sirve tal cual.
 - **El agregador en el crontab del usuario** (cada 6 horas, `dcg run --rm agregador`).
-  `AGREGADOR_CONTACTO` es `demo@convoca.test`: antes de agendarlo, poner un correo
-  institucional que alguien lea.
 - **Tunel con nombre y URL fija**: necesita una cuenta de Cloudflare y un dominio en ella
   (`cloudflared tunnel create`, el token en `.env.produccion` y `tunnel run`). Mientras tanto la
   URL cambia cada vez que cloudflared se reinicia (incluido un reinicio del servidor):

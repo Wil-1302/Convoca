@@ -118,5 +118,5 @@ demo-local: ## Levanta la demo en esta maquina como ira al servidor (https://<IP
 demo-local-down: ## Baja la demo local (conserva sus datos; ARGS=-v los borra)
 	docker compose -f compose.prod.yml --env-file .env.demo -p convoca-demo --profile tareas down $(ARGS)
 
-grupo-desplegar: ## Construye aqui y despliega la demo en el servidor del grupo (docs/despliegue.md)
+grupo-desplegar: ## Construye aqui y despliega en el servidor del grupo (nunca reinicia el tunel) (docs/despliegue.md)
 	infra/scripts/grupo-desplegar.sh

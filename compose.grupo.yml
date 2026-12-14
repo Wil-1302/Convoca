@@ -1,9 +1,9 @@
-# La demo en el servidor del grupo (192.168.254.23). Se usa ENCIMA de compose.prod.yml:
+# Convoca en el servidor del grupo (192.168.254.23): la demo o el piloto. Se usa ENCIMA de compose.prod.yml:
 #
 #   docker compose -f compose.prod.yml -f compose.grupo.yml --env-file .env.produccion ...
 #
 # (infra/scripts/comun.sh lo agrega solo si .env.produccion tiene CONVOCA_COMPOSE_EXTRA).
-# Guia: docs/despliegue.md, "Demo en el servidor del grupo".
+# Guia: docs/despliegue.md, "Piloto en el servidor del grupo".
 #
 # Lo que cambia respecto de compose.prod.yml:
 # - Docker sin root y solo los puertos 8100-8199: nginx publica UNICAMENTE 8180 (HTTPS
