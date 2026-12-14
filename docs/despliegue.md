@@ -337,6 +337,92 @@ make prod-logs               # logs de todo
 make prod-down               # detiene todo (conserva los datos)
 ```
 
+## Demo en el servidor del grupo
+
+La demo corre en el servidor del curso (`192.168.254.23`, usuario `will`). Ese servidor no es
+como el de esta guia, y por eso tiene su propio camino:
+
+- **Docker sin root** (rootless, socket `/run/user/<uid>/docker.sock`; `comun.sh` lo detecta),
+  sin `sudo`, y solo los **puertos 8100 a 8199**.
+- **RAM compartida y justa** (unos 7 GB en total, menos de 3 libres): **ahi no se construye**.
+  Las imagenes se construyen en la laptop y se cargan por SSH.
+- Sin dominio. La URL publica la da un **tunel rapido de Cloudflare**
+  (`https://<algo>.trycloudflare.com`), que cambia cada vez que el contenedor del tunel arranca.
+- Politicas del servidor: prohibido escanear la red (los puertos se revisan con `docker ps`,
+  nunca desde afuera) y prohibido publicar datos personales ajenos. Solo va la demo con datos
+  inventados: nada del padron real (`Padrón_Estudiantes/` tampoco entra a ninguna imagen,
+  `.dockerignore`).
+
+### Desplegar o actualizar (desde la laptop)
+
+```bash
+make grupo-desplegar         # con todo commiteado: las imagenes llevan el commit como version
+```
+
+`infra/scripts/grupo-desplegar.sh` construye `convoca/{api,web,agregador,herramientas}:<commit>`,
+carga en el servidor las que le falten (`docker save | ssh docker load`), copia a `~/convoca`
+solo la configuracion y los scripts (`compose.prod.yml`, `compose.grupo.yml`, el ejemplo de
+variables y `infra/scripts`) y corre alla `infra/scripts/grupo-servidor.sh`, que:
+
+- la primera vez crea `~/convoca/.env.produccion` **en el servidor** (secretos nuevos que no
+  salen de ahi; modo demo, `CORREO_MODO=ninguno`, `CONVOCA_COMPOSE_EXTRA=compose.grupo.yml`)
+  y, ya levantado, carga la semilla demo;
+- habilita el Docker del usuario al arranque (`systemctl --user enable docker`; linger ya esta
+  activo), para que la demo vuelva sola tras un reinicio;
+- levanta todo y muestra las URL (`grupo-tunel.sh`).
+
+La contrasena de las cuentas demo es `DEMO_PASSWORD` de `~/convoca/.env.produccion`.
+
+### Que cambia `compose.grupo.yml`
+
+- nginx publica **solo `8180`**, en HTTPS con certificado autofirmado (red local). Un pedido
+  HTTP a ese puerto se redirige a HTTPS en el mismo puerto.
+- `cloudflared` (`cloudflare/cloudflared`, version fija) abre el tunel. Habla **HTTP** con nginx
+  por la red `tunel`, que solo comparten los dos, al puerto 8081 de nginx. Ese puerto no se
+  publica y nginx solo se lo atiende a la IP fija de cloudflared (`TUNEL_IP`); a cualquier otro
+  le responde 403. Solo en ese servidor nginx cree `CF-Connecting-IP` (la IP real del cliente,
+  para el limite de peticiones y la auditoria) y le dice a la API `X-Forwarded-Proto: https`.
+  En el resto, nginx reemplaza la cabecera con el protocolo real: nadie puede colar la suya.
+- Limites de memoria en cada contenedor. Lo que queda corriendo suma 1,25 GB de tope (postgres
+  y minio 320 MB, api 384 MB con heap de Node de 256 MB, redis y cloudflared 96 MB, nginx
+  64 MB); las tareas de una vez tienen su propio tope (herramientas 768 MB, migraciones 384 MB,
+  agregador 256 MB).
+- Sin certbot, y sin construir nada (`build: !reset`, `pull_policy: never`).
+
+### Operar en el servidor
+
+```bash
+ssh -i ~/.ssh/convoca_grupo will@192.168.254.23
+cd ~/convoca
+infra/scripts/grupo-tunel.sh   # URL actual del tunel; si cambio, actualiza WEB_URL_PUBLICA
+alias dcg='docker compose -f compose.prod.yml -f compose.grupo.yml --env-file .env.produccion'
+dcg ps                         # estado y puertos publicados (solo nginx, 8180)
+dcg logs -f --tail=100 api
+docker stats --no-stream       # memoria de cada contenedor
+dcg run --rm agregador         # importar convocatorias externas a mano
+```
+
+`WEB_URL_PUBLICA` solo arma los enlaces de los correos, y la demo no envia correos: si queda
+vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
+
+### Pendiente en el servidor del grupo (puede esperar)
+
+- **Adelgazar la imagen `herramientas`**: hoy es la etapa `build` completa (todas las
+  dependencias de desarrollo y el codigo), la mas pesada de cargar por SSH. Bastaria con el
+  CLI de Prisma, tsx y `prisma/`.
+- **Respaldos automaticos** con `respaldo.sh` (cron del usuario: `crontab -e`, sin `sudo`, con
+  `RESPALDO_DIR=~/convoca/respaldos`) y **traerlos a la laptop** (`rsync` desde la laptop).
+  `instalar-cron.sh` escribe en `/etc/cron.d` y necesita root: aqui no sirve tal cual.
+- **El agregador en el crontab del usuario** (cada 6 horas, `dcg run --rm agregador`).
+  `AGREGADOR_CONTACTO` es `demo@convoca.test`: antes de agendarlo, poner un correo
+  institucional que alguien lea.
+- **Tunel con nombre y URL fija**: necesita una cuenta de Cloudflare y un dominio en ella
+  (`cloudflared tunnel create`, el token en `.env.produccion` y `tunnel run`). Mientras tanto la
+  URL cambia cada vez que cloudflared se reinicia (incluido un reinicio del servidor):
+  `grupo-tunel.sh` dice la nueva. Un tunel rapido no tiene garantia de disponibilidad.
+- Borrar del servidor las imagenes de versiones anteriores tras cada despliegue (el disco
+  sobra, pero crece).
+
 ## Probar en local antes de desplegar
 
 ```bash

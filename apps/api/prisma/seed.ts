@@ -31,7 +31,10 @@ import { fechaLima } from '../src/dominio/tiempo-lima.js';
 const DEMO_EN_PRODUCCION =
   process.env.NODE_ENV === 'production' && process.env.CONVOCA_DEMO === 'true';
 if (process.env.NODE_ENV === 'production' && !DEMO_EN_PRODUCCION) {
-  console.error('La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion.');
+  console.error(
+    'La semilla crea usuarios con contrasena conocida: no se ejecuta en produccion ' +
+      '(salvo la demo, con CONVOCA_DEMO=true).',
+  );
   process.exit(1);
 }
 

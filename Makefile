@@ -7,7 +7,7 @@ API     := npm run --workspace @convoca/api
 
 .PHONY: capturas-rediseno rendimiento celular help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
         prod-secretos prod-up prod-inicial prod-demo prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check \
-        demo-local demo-local-down
+        demo-local demo-local-down grupo-desplegar
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -117,3 +117,6 @@ demo-local: ## Levanta la demo en esta maquina como ira al servidor (https://<IP
 
 demo-local-down: ## Baja la demo local (conserva sus datos; ARGS=-v los borra)
 	docker compose -f compose.prod.yml --env-file .env.demo -p convoca-demo --profile tareas down $(ARGS)
+
+grupo-desplegar: ## Construye aqui y despliega la demo en el servidor del grupo (docs/despliegue.md)
+	infra/scripts/grupo-desplegar.sh

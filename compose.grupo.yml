@@ -1,0 +1,95 @@
+# La demo en el servidor del grupo (192.168.254.23). Se usa ENCIMA de compose.prod.yml:
+#
+#   docker compose -f compose.prod.yml -f compose.grupo.yml --env-file .env.produccion ...
+#
+# (infra/scripts/comun.sh lo agrega solo si .env.produccion tiene CONVOCA_COMPOSE_EXTRA).
+# Guia: docs/despliegue.md, "Demo en el servidor del grupo".
+#
+# Lo que cambia respecto de compose.prod.yml:
+# - Docker sin root y solo los puertos 8100-8199: nginx publica UNICAMENTE 8180 (HTTPS
+#   autofirmado, para la red local). El 80/443 de compose.prod.yml desaparece.
+# - Un tunel rapido de Cloudflare (cloudflared) da la URL publica https://*.trycloudflare.com.
+#   cloudflared habla HTTP con nginx por la red "tunel", que solo comparten los dos, a un
+#   puerto (8081) que nginx solo le atiende a la IP fija de cloudflared (TUNEL_IP).
+# - Las imagenes de Convoca se construyen en la laptop y llegan por SSH (docker load): aqui no
+#   se construye nada (build: !reset, pull_policy: never).
+# - Sin certbot (no hay dominio: el certificado de la red local es autofirmado).
+# - Limites de memoria en todo: la RAM del servidor es compartida. Lo que queda corriendo
+#   suma 1,25 GB de tope; las tareas de una vez (migraciones, semilla, agregador) son aparte.
+
+x-sin-construir: &sin-construir
+  build: !reset null
+  pull_policy: never
+
+services:
+  postgres:
+    mem_limit: 320m
+
+  redis:
+    mem_limit: 96m
+
+  minio:
+    mem_limit: 320m
+
+  minio-init:
+    mem_limit: 64m
+
+  migraciones:
+    <<: *sin-construir
+    mem_limit: 384m
+
+  api:
+    <<: *sin-construir
+    mem_limit: 384m
+    environment:
+      # El heap de Node por debajo del limite del contenedor: que recoja basura antes de que
+      # el kernel lo mate.
+      NODE_OPTIONS: --max-old-space-size=256
+
+  nginx:
+    <<: *sin-construir
+    mem_limit: 64m
+    ports: !override
+      - '8180:8443'
+    environment:
+      TUNEL_IP: 10.89.180.2
+    networks: [interna, publica, tunel]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    # Tunel rapido: sin cuenta, la URL cambia cada vez que el contenedor arranca (ver
+    # infra/scripts/grupo-tunel.sh). Las metricas solo dentro del contenedor.
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --metrics
+      - 127.0.0.1:20241
+      - --url
+      - http://nginx:8081
+    depends_on:
+      - nginx
+    mem_limit: 96m
+    networks:
+      tunel:
+        ipv4_address: 10.89.180.2
+
+  certbot:
+    profiles: ['nunca']
+
+  agregador:
+    <<: *sin-construir
+    mem_limit: 256m
+
+  herramientas:
+    pull_policy: never
+    mem_limit: 768m
+
+networks:
+  # nginx y cloudflared, nadie mas. Con salida a internet (cloudflared la necesita). Subred
+  # fuera de las que Docker reparte solo (172.17-31.x y 192.168.x), para que la IP fija no
+  # choque con ninguna red creada despues.
+  tunel:
+    ipam:
+      config:
+        - subnet: 10.89.180.0/29

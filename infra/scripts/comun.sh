@@ -8,10 +8,20 @@
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_PROD="${CONVOCA_ENV:-$RAIZ/.env.produccion}"
 
+# Docker sin root (rootless): su socket es el del usuario, no /var/run/docker.sock. Si no hay
+# DOCKER_HOST y solo existe ese socket, se usa (tambien desde cron, sin XDG_RUNTIME_DIR).
+if [[ -z "${DOCKER_HOST:-}" && ! -w /var/run/docker.sock && -S "/run/user/$(id -u)/docker.sock" ]]; then
+  export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+fi
+
+# CONVOCA_COMPOSE_EXTRA (en el archivo de variables): un compose que va encima de
+# compose.prod.yml, p. ej. compose.grupo.yml en el servidor del grupo.
 dc() {
-  local proyecto=()
+  local proyecto=() extra
   [[ -n "${CONVOCA_PROYECTO:-}" ]] && proyecto=(-p "$CONVOCA_PROYECTO")
-  docker compose -f "$RAIZ/compose.prod.yml" --env-file "$ENV_PROD" "${proyecto[@]}" "$@"
+  extra="$(sed -n 's/^CONVOCA_COMPOSE_EXTRA=//p' "$ENV_PROD" 2>/dev/null | tail -1)"
+  docker compose -f "$RAIZ/compose.prod.yml" ${extra:+-f "$RAIZ/$extra"} \
+    --env-file "$ENV_PROD" "${proyecto[@]}" "$@"
 }
 
 # Carga las variables al entorno del script (usuarios, nombres de base, etc.). Se lee como lo

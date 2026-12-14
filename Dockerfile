@@ -118,6 +118,7 @@ RUN apk add --no-cache openssl \
       /var/www/certbot /var/cache/nginx /tmp/nginx
 COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infra/nginx/convoca.conf.template /etc/nginx/convoca.conf.template
+COPY infra/nginx/sitio.conf /etc/nginx/convoca-sitio.inc
 COPY infra/nginx/entrypoint.sh /usr/local/bin/convoca-nginx
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 RUN chmod 755 /usr/local/bin/convoca-nginx

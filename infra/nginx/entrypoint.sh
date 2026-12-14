@@ -5,6 +5,11 @@
 #                       servicio certbot). Mientras no exista, sirve uno autofirmado.
 # TLS_MODO=autofirmado  sin dominio (solo IP o red del campus): certificado autofirmado para
 #                       SERVIDOR_NOMBRE, generado la primera vez y guardado en un volumen.
+#
+# TUNEL_IP (opcional)   IP fija del contenedor cloudflared (compose.grupo.yml). Agrega un
+#                       servidor HTTP en 8081 que solo le responde a esa IP: el tunel cifra
+#                       hasta Cloudflare, asi que ahi X-Forwarded-Proto es https y la IP del
+#                       cliente es la de CF-Connecting-IP. Cualquier otro origen recibe 403.
 set -eu
 
 falla() {
@@ -27,6 +32,13 @@ case "$TLS_MODO" in
 esac
 case "$SERVIDOR_NOMBRE" in
   COMPLETAR | *[!A-Za-z0-9.-]*) falla "nombre de servidor invalido: '$SERVIDOR_NOMBRE'" ;;
+esac
+TUNEL_IP="${TUNEL_IP:-}"
+case "$TUNEL_IP" in
+  '') ;;
+  *[!0-9.]* | *.*.*.*.* | *..* | .* | *.) falla "TUNEL_IP debe ser una IPv4 (vale '$TUNEL_IP')" ;;
+  *.*.*.*) ;;
+  *) falla "TUNEL_IP debe ser una IPv4 (vale '$TUNEL_IP')" ;;
 esac
 case "$HTTPS_PUERTO" in
   '' | *[!0-9]*) falla "HTTPS_PUERTO debe ser un numero (vale '$HTTPS_PUERTO')" ;;
@@ -94,6 +106,29 @@ SUFIJO_HTTPS=""
 export SERVIDOR_NOMBRE SUFIJO_HTTPS
 envsubst '${SERVIDOR_NOMBRE} ${SUFIJO_HTTPS}' </etc/nginx/convoca.conf.template \
   >/etc/nginx/generado/convoca.conf
+
+# El servidor del tunel. Se compara $realip_remote_addr (la IP de la conexion, antes de que
+# real_ip la cambie por la del cliente): solo cloudflared puede usar este puerto, y por eso
+# solo de el se cree CF-Connecting-IP y se dice a la API que el cliente llego por HTTPS.
+if [ -n "$TUNEL_IP" ]; then
+  cat >/etc/nginx/generado/tunel.conf <<FIN
+server {
+    listen 8081;
+    server_name _;
+
+    set_real_ip_from $TUNEL_IP;
+    real_ip_header CF-Connecting-IP;
+    if (\$realip_remote_addr != "$TUNEL_IP") {
+        return 403;
+    }
+
+    include /etc/nginx/convoca-sitio.inc;
+}
+FIN
+  echo "[nginx] tunel: HTTP en 8081 solo para $TUNEL_IP"
+else
+  rm -f /etc/nginx/generado/tunel.conf
+fi
 
 nginx -t -q
 
