@@ -17,3 +17,6 @@ playwright-report
 coverage
 .claude
 *.log
+
+# Datos personales reales: nunca dentro de una imagen.
+Padrón_Estudiantes
