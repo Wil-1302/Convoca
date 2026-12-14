@@ -98,6 +98,12 @@ export const decisionSchema = z
     error: 'Solo se marcan campos al observar',
     path: ['camposObservados'],
   })
+  // La API exige lo mismo que la pantalla. Solo valida decisiones nuevas: las observaciones
+  // ya guardadas sin campos siguen siendo validas (la tabla no lo restringe).
+  .refine((d) => d.accion !== 'OBSERVAR' || d.camposObservados.length > 0, {
+    error: 'Marca al menos un campo: el estudiante sabrá dónde corregir.',
+    path: ['camposObservados'],
+  })
   .refine((d) => d.accion === 'APROBAR' || d.montoAprobado == null, {
     error: 'El monto solo se fija al aprobar',
     path: ['montoAprobado'],

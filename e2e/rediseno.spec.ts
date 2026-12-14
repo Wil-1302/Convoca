@@ -126,7 +126,12 @@ async function decidir(
   const { data } = (await login.json()) as { data: { accessToken: string } };
   const res = await api.post(`/api/solicitudes/${id}/decisiones`, {
     headers: { Authorization: `Bearer ${data.accessToken}` },
-    data: { accion, comentario },
+    // Al observar, la API exige al menos un campo marcado: el evento.
+    data: {
+      accion,
+      comentario,
+      ...(accion === 'OBSERVAR' ? { camposObservados: ['eventoId'] } : {}),
+    },
   });
   expect(res.ok(), await res.text()).toBe(true);
   await api.dispose();

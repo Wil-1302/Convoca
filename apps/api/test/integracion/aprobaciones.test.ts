@@ -26,8 +26,13 @@ let hackaton = 0;
 const pedir = (metodo: 'get' | 'post' | 'patch', ruta: string, persona: Persona) =>
   request(app)[metodo](ruta).set('Authorization', tokens[persona]);
 
+/** Al observar marca el evento: la API exige al menos un campo marcado. */
 const decidir = (id: number, persona: Persona, accion: string, comentario?: string) =>
-  pedir('post', `/api/solicitudes/${id}/decisiones`, persona).send({ accion, comentario });
+  pedir('post', `/api/solicitudes/${id}/decisiones`, persona).send({
+    accion,
+    comentario,
+    ...(accion === 'OBSERVAR' ? { camposObservados: ['eventoId'] } : {}),
+  });
 
 const enviar = (id: number, persona: Persona = 'estudiante') =>
   pedir('post', `/api/solicitudes/${id}/enviar`, persona);
@@ -546,6 +551,25 @@ describe('observar marcando campos', () => {
       camposObservados: ['fechaSalida', 'participantes', 'eventoId'],
     });
     expect(ok.status).toBe(201);
+  });
+
+  it('observar sin marcar ningun campo no se acepta, igual que en la pantalla', async () => {
+    const id = await hackatonLista();
+    await enviar(id);
+    const sinCampos = await decidirCon(id, 'tutor', {
+      accion: 'OBSERVAR',
+      comentario: 'Revisen la solicitud',
+    });
+    expect(sinCampos.status).toBe(400);
+    expect(sinCampos.body.error.codigo).toBe('VALIDACION');
+    expect(sinCampos.body.error.detalles).toEqual([
+      expect.objectContaining({
+        campo: 'camposObservados',
+        mensaje: expect.stringMatching(/al menos un campo/),
+      }),
+    ]);
+    // Sigue esperando al tutor: no se guardo ninguna firma.
+    expect(await prisma.aprobacion.count({ where: { solicitudId: id } })).toBe(0);
   });
 
   it('cada reenvio queda registrado con su momento y el paso al que vuelve', async () => {

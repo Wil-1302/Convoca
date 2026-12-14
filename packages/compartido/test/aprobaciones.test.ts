@@ -62,6 +62,20 @@ describe('decisionSchema', () => {
     ).toBe(false);
   });
 
+  it('observar exige al menos un campo marcado', () => {
+    const sinCampos = decisionSchema.safeParse({ accion: 'OBSERVAR', comentario: 'Corrige' });
+    expect(sinCampos.success).toBe(false);
+    expect(sinCampos.error?.issues.map((i) => i.path.join('.'))).toEqual(['camposObservados']);
+    expect(
+      decisionSchema.safeParse({ accion: 'OBSERVAR', comentario: 'x', camposObservados: [] })
+        .success,
+    ).toBe(false);
+    // Rechazar no marca campos.
+    expect(decisionSchema.safeParse({ accion: 'RECHAZAR', comentario: 'No procede' }).success).toBe(
+      true,
+    );
+  });
+
   it('el monto es positivo y con dos decimales como mucho; los campos no se repiten', () => {
     expect(decisionSchema.safeParse({ accion: 'APROBAR', montoAprobado: 0 }).success).toBe(false);
     expect(decisionSchema.safeParse({ accion: 'APROBAR', montoAprobado: 10.123 }).success).toBe(

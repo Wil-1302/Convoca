@@ -841,9 +841,13 @@ async function sembrarSolicitudes(eventos: EventoSembrado[], cuentas: Cuentas): 
         montoVigente = fijado;
         montoAprobado = fijado.toFixed(2);
       }
-      // Lo que se observa: la constancia (el archivo del tramite, si pide uno).
-      const archivo = tramite.campos.find((c) => c.tipo === 'archivo')?.clave;
-      const camposObservados = letra === 'O' && archivo ? [archivo] : [];
+      // Lo que se observa: la constancia (el archivo del tramite, si pide uno); si no, su
+      // primer campo, o las fechas. Toda observacion marca al menos un campo (la API lo exige).
+      const observado =
+        tramite.campos.find((c) => c.tipo === 'archivo')?.clave ??
+        tramite.campos[0]?.clave ??
+        (tramite.pideFechas ? 'fechaSalida' : 'participantes');
+      const camposObservados = letra === 'O' ? [observado] : [];
 
       const contenido = {
         solicitudId: id,

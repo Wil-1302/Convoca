@@ -141,6 +141,15 @@ describe('semilla', () => {
     }
   });
 
+  it('cada observacion sembrada marca al menos un campo, como exige la API', async () => {
+    const observadas = await prisma.aprobacion.findMany({
+      where: { decision: 'OBSERVADA' },
+      select: { id: true, camposObservados: true },
+    });
+    expect(observadas.length).toBeGreaterThan(0);
+    for (const o of observadas) expect(o.camposObservados, `firma ${o.id}`).not.toEqual([]);
+  });
+
   it('cada solicitud esta en un estado al que la maquina la deja llegar', async () => {
     const solicitudes = await prisma.solicitud.findMany({
       select: { id: true, codigo: true, estado: true, pasoActual: true },
