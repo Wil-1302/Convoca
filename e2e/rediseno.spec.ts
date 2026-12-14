@@ -68,7 +68,7 @@ const SUGERENCIA = {
 async function etapa2(page: Page, sacar: Sacar) {
   await entrar(page, 'estudiante');
   await page.goto('/cartelera');
-  await expect(page.getByRole('link', { name: /^Destacado:/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Cierra pronto/ })).toBeVisible();
   await sacar('cartelera-lista');
 
   await page.getByRole('radio', { name: 'Calendario' }).click();

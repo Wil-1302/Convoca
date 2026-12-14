@@ -116,7 +116,12 @@ function TablaContraste() {
           {fallas === 0 ? 'Todo cumple AA.' : `${fallas} combinaciones no cumplen.`}
         </strong>
       </p>
-      <div className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Contraste de cada capa"
+        className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie"
+      >
         <table className="w-full text-left font-cifra text-[12px]">
           <thead className="text-texto-2">
             <tr className="border-b border-borde">
@@ -284,7 +289,12 @@ const MOVIMIENTOS = [
 function Movimiento() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Movimientos del sistema"
+        className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie"
+      >
         <table className="w-full text-left text-[13px]">
           <tbody>
             {MOVIMIENTOS.map(([nombre, cifra, uso]) => (

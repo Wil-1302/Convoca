@@ -34,11 +34,13 @@ function Logo({
   alto,
   blanco,
   diferido,
+  decorativo,
 }: {
   cual: keyof typeof LOGOS;
   alto: number;
   blanco: boolean;
   diferido: boolean;
+  decorativo: boolean;
 }) {
   const { proporcion, color, blanco: monocromo } = LOGOS[cual];
   const archivos = blanco ? monocromo : color;
@@ -50,7 +52,7 @@ function Logo({
         .map((a, i) => `${a} ${Math.round((ALTOS[i] ?? 192) * proporcion)}w`)
         .join(', ')}
       sizes={`${ancho}px`}
-      alt={cual.toUpperCase()}
+      alt={decorativo ? '' : cual.toUpperCase()}
       width={ancho}
       height={alto}
       decoding="async"
@@ -70,18 +72,21 @@ export function Logos({
   alto = 32,
   blanco = false,
   diferido = false,
+  decorativo = false,
   className,
 }: {
   alto?: number;
   blanco?: boolean;
+  /** Junto al nombre escrito (la marca de Convoca): el texto ya dice todo, los logos se callan. */
+  decorativo?: boolean;
   /** Debajo del pliegue (el pie): se piden recien al acercarse, sin quitarle red a lo de arriba. */
   diferido?: boolean;
   className?: string;
 }) {
   return (
     <span className={cx('inline-flex shrink-0 items-center gap-2', className)}>
-      <Logo cual="undac" alto={alto} blanco={blanco} diferido={diferido} />
-      <Logo cual="efpisc" alto={alto} blanco={blanco} diferido={diferido} />
+      <Logo cual="undac" alto={alto} blanco={blanco} diferido={diferido} decorativo={decorativo} />
+      <Logo cual="efpisc" alto={alto} blanco={blanco} diferido={diferido} decorativo={decorativo} />
     </span>
   );
 }
@@ -94,10 +99,9 @@ export function Marca({ className }: { className?: string }) {
   return (
     <Link
       to="/"
-      aria-label="Convoca, ir al inicio"
       className={cx('inline-flex min-h-11 items-center gap-3 rounded-control', className)}
     >
-      <Logos alto={30} />
+      <Logos alto={30} decorativo />
       <span aria-hidden className="h-8 w-px bg-borde-fuerte" />
       <span className="flex flex-col leading-none">
         <span className="font-titulo text-[20px] font-semibold tracking-[-0.01em]">Convoca</span>
@@ -105,6 +109,7 @@ export function Marca({ className }: { className?: string }) {
           {ESCUELA.corto}
         </span>
       </span>
+      <span className="sr-only">, ir al inicio</span>
     </Link>
   );
 }

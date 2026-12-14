@@ -134,7 +134,6 @@ export function CalendarioEventos({
                 <div
                   role="gridcell"
                   key={dia ?? `hueco-${j}`}
-                  aria-label={dia ? fechaLarga(dia) : undefined}
                   className={cx(
                     'flex min-h-28 min-w-0 flex-col gap-1 border-r border-borde p-1.5 last:border-r-0',
                     !dia && 'bg-texto/[0.02]',
@@ -147,7 +146,9 @@ export function CalendarioEventos({
                         esHoy ? 'bg-acento font-medium text-invertido' : 'text-texto-2',
                       )}
                     >
-                      {Number(dia.slice(8))}
+                      <span aria-hidden>{Number(dia.slice(8))}</span>
+                      {/* La fecha entera para el lector de pantalla; a la vista, el numero. */}
+                      <span className="sr-only">{fechaLarga(dia)}</span>
                     </span>
                   )}
                   {cargando && dia && j % 3 === i % 2 ? (

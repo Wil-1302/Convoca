@@ -33,14 +33,15 @@ export function MarcoAcceso({
     <div className="relative flex min-h-dvh flex-col">
       <Fondo />
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 md:py-10">
-        <Link to="/entrar" className="flex w-fit items-center gap-4" aria-label="Convoca, entrar">
-          <Logos alto={40} />
+        <Link to="/entrar" className="flex w-fit items-center gap-4">
+          <Logos alto={40} decorativo />
           <span className="flex flex-col">
             <span className="text-[22px] leading-none tracking-[-0.03em]">Convoca</span>
             <span className="font-cifra text-[11px] tracking-[0.08em] text-texto-2 uppercase">
               {ESCUELA.corto}
             </span>
           </span>
+          <span className="sr-only">, ir a entrar</span>
         </Link>
         <m.section
           {...variantesPagina}
