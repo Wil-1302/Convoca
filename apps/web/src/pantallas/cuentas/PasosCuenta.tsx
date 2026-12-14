@@ -134,7 +134,7 @@ const codigoSchema = z
 
 /**
  * "Te enviamos un codigo a ...", el reenvio con su espera y el enlace para cambiar de correo.
- * Sin `enviado`, el codigo llego por otro lado (el correo de bienvenida): se puede pedir otro
+ * Sin `enviado`, el codigo llego por otro lado (un correo anterior): se puede pedir otro
  * al momento.
  */
 function AvisoCodigo({
@@ -476,7 +476,7 @@ export function PasoNuevaClave({
   onCambiarCorreo,
 }: {
   correo: string;
-  /** null: llego por el correo de bienvenida, no se pidio aqui. */
+  /** null: llego por un correo anterior, no se pidio aqui. */
   enviado: CodigoEnviado | null;
   onCambiar: (codigo: string, password: string) => Promise<void>;
   onReenviar: () => Promise<void>;

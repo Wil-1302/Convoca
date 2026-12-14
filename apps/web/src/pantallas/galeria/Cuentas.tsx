@@ -27,7 +27,8 @@ import {
   FormularioEstudiante,
   VistaPrevia,
 } from '../padron/PiezasPadron';
-import { FilaUsuario, FormularioPersonal } from '../usuarios/PiezasUsuarios';
+import { FormularioMiContrasena } from '../cuentas/MiContrasena';
+import { ContrasenaAsignada, FilaUsuario, FormularioPersonal } from '../usuarios/PiezasUsuarios';
 import { Muestra, Rejilla, Rotulo, Seccion } from './piezas';
 
 // Todo inventado. Las acciones no llaman a la API: esperan un momento y no hacen nada (o
@@ -398,7 +399,7 @@ export function Cuentas() {
         </Muestra>
         <Muestra
           nombre="PasoCorreo + «Ya tengo un código»"
-          nota="En /recuperar: el personal sigue con el código de su correo de bienvenida."
+          nota="En /recuperar: quien ya tiene un código sigue con él."
         >
           <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
             <PasoCorreo
@@ -411,7 +412,7 @@ export function Cuentas() {
         </Muestra>
         <Muestra
           nombre="PasoNuevaClave sin envío"
-          nota="El código llegó en la bienvenida: se puede pedir otro al momento."
+          nota="El código llegó antes: se puede pedir otro al momento."
         >
           <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
             <PasoNuevaClave
@@ -485,7 +486,28 @@ export function Cuentas() {
             ))}
           </ul>
         </Muestra>
-        <Muestra nombre="FormularioPersonal" nota="Crear una cuenta de personal con su primer rol.">
+        <Muestra
+          nombre="ContrasenaAsignada"
+          nota="Una sola vez, al crear la cuenta: el admin la copia y se la da en persona."
+        >
+          <ContrasenaAsignada
+            email="nueva.secretaria@undac.edu.pe"
+            password="Kp7mWq2xRt9vNs"
+            onListo={nada}
+          />
+        </Muestra>
+        <Muestra
+          nombre="FormularioMiContrasena"
+          nota="Mi cuenta y el primer ingreso con una contraseña asignada."
+        >
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <FormularioMiContrasena onCambiar={espera} />
+          </div>
+        </Muestra>
+        <Muestra
+          nombre="FormularioPersonal"
+          nota="Roles y contraseña asignada (escrita o generada)."
+        >
           <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
             <FormularioPersonal onCrear={espera} onCancelar={nada} />
           </div>

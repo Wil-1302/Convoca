@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  CODIGO_CORREO,
   ROLES_DE_PERSONAL,
   ROL_DE_PERSONA,
   crearPersonalSchema,
@@ -8,7 +7,7 @@ import {
   type EditarUsuario,
   type UsuarioAdmin,
 } from '@convoca/compartido';
-import { GraduationCap, Power, PowerOff, Send, UserX } from 'lucide-react';
+import { Check, Copy, Dices, GraduationCap, Power, PowerOff, UserPlus, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -18,6 +17,7 @@ import { ChipRol } from '../../ui/ChipsCuenta';
 import { TONOS_CHIP, clasesChip } from '../../ui/clases';
 import { cx } from '../../ui/cx';
 import { ErrorEnLinea } from '../../ui/MensajeError';
+import { generarContrasena } from '../../utils/contrasena';
 
 /**
  * Una cuenta: sus roles vigentes (con su boton para quitarlos), agregar un rol de personal y
@@ -122,7 +122,8 @@ export function FilaUsuario({
 }
 
 /**
- * Crear una cuenta de personal con su primer rol. La contrasena no la pone el admin.
+ * Crear una cuenta de personal: sus roles y la contrasena que le das (la escribes o la
+ * generas). No sale ningun correo; al entrar por primera vez tendra que cambiarla.
  */
 export function FormularioPersonal({
   onCrear,
@@ -135,10 +136,11 @@ export function FormularioPersonal({
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<z.input<typeof crearPersonalSchema>, unknown, CrearPersonal>({
     resolver: zodResolver(crearPersonalSchema),
-    defaultValues: { email: '', nombres: '', apellidos: '', rol: 'DOCENTE' },
+    defaultValues: { email: '', nombres: '', apellidos: '', roles: [], password: '' },
   });
   const enviar = handleSubmit(async (datos) => {
     setError(null);
@@ -185,31 +187,120 @@ export function FormularioPersonal({
           )}
         </Campo>
       </div>
-      <Campo etiqueta="Rol" obligatorio ayuda="Después puedes agregarle otros.">
-        {({ id, describedBy }) => (
-          <Selector id={id} aria-describedby={describedBy} {...register('rol')}>
-            {ROLES_DE_PERSONAL.map((r) => (
-              <option key={r} value={r}>
-                {ROL_DE_PERSONA[r]}
-              </option>
-            ))}
-          </Selector>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-[14px] font-medium">
+          Roles <span className="text-texto-2">(uno o varios)</span>
+        </legend>
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+          {ROLES_DE_PERSONAL.map((r) => (
+            <label
+              key={r}
+              className="flex min-h-11 items-center gap-2 rounded-control px-2 text-[14px] hover:bg-texto/6"
+            >
+              <input
+                type="checkbox"
+                value={r}
+                className="size-5 accent-acento"
+                {...register('roles')}
+              />
+              {ROL_DE_PERSONA[r]}
+            </label>
+          ))}
+        </div>
+        {errors.roles && (
+          <p className="text-[13px] text-rechazado">
+            {errors.roles.message ?? 'Elige al menos un rol'}
+          </p>
+        )}
+      </fieldset>
+      <Campo
+        etiqueta="Contraseña"
+        obligatorio
+        ayuda="Escríbela o genérala. Se la das en persona: al entrar por primera vez tendrá que cambiarla."
+        error={errors.password?.message}
+      >
+        {({ id, describedBy, invalido }) => (
+          <div className="flex gap-2">
+            <EntradaTexto
+              id={id}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={describedBy}
+              invalido={invalido}
+              className="font-cifra"
+              {...register('password')}
+            />
+            <Boton
+              variante="secundario"
+              icono={Dices}
+              onClick={() => {
+                setValue('password', generarContrasena(), { shouldValidate: true });
+              }}
+            >
+              Generar
+            </Boton>
+          </div>
         )}
       </Campo>
-      <p className="text-[13px] text-texto-2">
-        No le pones contraseña: al crear la cuenta le enviamos un correo de bienvenida con un código
-        para que elija la suya. Vale {CODIGO_CORREO.horasBienvenida} horas; si vence, pide otro con
-        «Olvidé mi contraseña».
-      </p>
+      <p className="text-[13px] text-texto-2">No le enviamos ningún correo.</p>
       <ErrorEnLinea error={error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Boton variante="fantasma" onClick={onCancelar}>
           Cancelar
         </Boton>
-        <Boton type="submit" variante="principal" icono={Send} disabled={isSubmitting}>
-          {isSubmitting ? 'Creando…' : 'Crear y enviar el correo'}
+        <Boton type="submit" variante="principal" icono={UserPlus} disabled={isSubmitting}>
+          {isSubmitting ? 'Creando…' : 'Crear la cuenta'}
         </Boton>
       </div>
     </form>
+  );
+}
+
+/**
+ * La contrasena de una cuenta recien creada, una sola vez: el admin la copia o la anota para
+ * darla en persona. Al cerrar este aviso no se vuelve a ver (la API nunca la devuelve).
+ */
+export function ContrasenaAsignada({
+  email,
+  password,
+  onListo,
+}: {
+  email: string;
+  password: string;
+  onListo: () => void;
+}) {
+  const [copiada, setCopiada] = useState(false);
+  return (
+    <div
+      role="status"
+      className="mb-4 flex flex-col gap-3 rounded-tarjeta border border-aprobado/40 bg-aprobado/10 p-4"
+    >
+      <p className="text-[15px]">
+        Cuenta creada para <span className="font-cifra break-all">{email}</span>. Su contraseña:
+      </p>
+      <p className="rounded-control border border-borde-fuerte bg-elevada px-3 py-2 font-cifra text-[18px] tracking-[0.04em] break-all">
+        {password}
+      </p>
+      <p className="text-[13px] text-texto-2">
+        Cópiala o anótala ahora: no se vuelve a mostrar. Al entrar por primera vez tendrá que
+        cambiarla.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Boton
+          variante="secundario"
+          icono={copiada ? Check : Copy}
+          onClick={() => {
+            void navigator.clipboard.writeText(password).then(() => {
+              setCopiada(true);
+            });
+          }}
+        >
+          {copiada ? 'Copiada' : 'Copiar'}
+        </Boton>
+        <Boton variante="fantasma" onClick={onListo}>
+          Listo, ya la tengo
+        </Boton>
+      </div>
+    </div>
   );
 }

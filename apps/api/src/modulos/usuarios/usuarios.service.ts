@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import type { RolUsuario } from '@convoca/compartido';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -14,7 +13,6 @@ import type {
   PersonalCreado,
   UsuarioAdmin,
 } from './usuarios.schema.js';
-import { enviarBienvenida } from '../cuentas/cuentas.service.js';
 import { cerradoEnDemo } from '../../lib/demo.js';
 
 /**
@@ -130,51 +128,67 @@ export async function listarUsuariosAdmin({
 }
 
 /**
- * Crea una cuenta de personal con un rol. La contrasena no la pone el admin: la cuenta nace
- * con una contrasena aleatoria que nadie conoce, y la persona elige la suya con «Olvidé mi
- * contraseña» (le llega un codigo a su correo).
+ * Crea una cuenta de personal con sus roles y la contrasena que le asigno el admin. No sale
+ * ningun correo: el admin se la da en persona y la cuenta nace obligada a cambiarla al entrar
+ * (`debeCambiarContrasena`). Si su correo esta en el padron como docente todavia sin cuenta,
+ * esa fila queda REGISTRADO con esta cuenta (un docente que ademas es director: una sola
+ * cuenta). Un correo de estudiante del padron no: el estudiante crea la suya.
  */
 export async function crearPersonal(datos: CrearPersonal): Promise<PersonalCreado> {
-  cerradoEnDemo(
-    'En la demo no se crean cuentas: no sale el correo de bienvenida para elegir la contraseña.',
-  );
+  cerradoEnDemo('En la demo no se crean cuentas: entra con una de las cuentas de prueba.');
   const hoy = hoyLima();
-  const delPadron = await prisma.padronEstudiante.findUnique({
-    where: { correo: datos.email },
-    select: { id: true },
-  });
-  if (delPadron) {
-    throw AppError.conflicto(
-      'Ese correo es de un estudiante del padrón: crea su cuenta él mismo desde «Crear cuenta».',
-    );
-  }
-  let usuario;
+  const passwordHash = await hashPassword(datos.password);
   try {
-    usuario = await prisma.usuario.create({
-      data: {
-        email: datos.email,
-        nombres: datos.nombres,
-        apellidos: datos.apellidos,
-        // Inservible a proposito: la persona elige la suya con el codigo de bienvenida.
-        passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
-        activo: true,
-        roles: { create: { rol: datos.rol, vigenteDesde: hoy } },
-      },
+    const id = await transaccion(async (tx) => {
+      const delPadron = await tx.padronEstudiante.findUnique({
+        where: { correo: datos.email },
+        select: { id: true, tipo: true, estado: true },
+      });
+      if (delPadron?.tipo === 'ESTUDIANTE') {
+        throw AppError.conflicto(
+          'Ese correo es de un estudiante del padrón: crea su cuenta él mismo desde «Crear cuenta».',
+        );
+      }
+      if (delPadron && delPadron.estado !== 'PENDIENTE') {
+        throw AppError.conflicto(
+          delPadron.estado === 'RETIRADO'
+            ? 'Ese docente está retirado del padrón: reincorpóralo antes de crear su cuenta.'
+            : 'Ya hay una cuenta con ese correo',
+        );
+      }
+      const usuario = await tx.usuario.create({
+        data: {
+          email: datos.email,
+          nombres: datos.nombres,
+          apellidos: datos.apellidos,
+          passwordHash,
+          debeCambiarContrasena: true,
+          activo: true,
+          roles: { create: datos.roles.map((rol) => ({ rol, vigenteDesde: hoy })) },
+        },
+        select: { id: true },
+      });
+      if (delPadron) {
+        // Condicion en el WHERE: si el docente se registro solo en este instante, no se pisa.
+        const { count } = await tx.padronEstudiante.updateMany({
+          where: { id: delPadron.id, estado: 'PENDIENTE' },
+          data: { estado: 'REGISTRADO', usuarioId: usuario.id },
+        });
+        if (count === 0) throw AppError.conflicto('Ya hay una cuenta con ese correo');
+      }
+      return usuario.id;
+    });
+    const fila = await prisma.usuario.findUniqueOrThrow({
+      where: { id },
       select: camposAdmin(hoy),
     });
+    return aUsuarioAdmin(fila);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       throw AppError.conflicto('Ya hay una cuenta con ese correo');
     }
     throw error;
   }
-  // Despues de crearla (fuera de una transaccion: el correo no se deshace).
-  const bienvenidaEnviada = await enviarBienvenida({
-    email: usuario.email,
-    nombres: usuario.nombres,
-    rol: datos.rol,
-  });
-  return { ...aUsuarioAdmin(usuario), bienvenidaEnviada };
 }
 
 /**

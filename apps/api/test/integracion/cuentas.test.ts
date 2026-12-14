@@ -375,127 +375,130 @@ describe('administracion de cuentas de personal', () => {
   const editar = (id: number, cambio: object) =>
     request(app).patch(`/api/usuarios/${id}`).set('Authorization', token).send(cambio);
 
-  it('crea personal con un rol; no con un correo del padron ni repetido; solo ADMIN', async () => {
-    const res = await crear({
-      email: 'Secretaria2@convoca.test',
-      nombres: 'Elsa',
-      apellidos: 'Rojas',
-      rol: 'SECRETARIA',
-    });
+  const ASIGNADA = 'asignada-por-el-admin';
+  const datosPersonal = (email: string, extra: object = {}) => ({
+    email,
+    nombres: 'Elsa',
+    apellidos: 'Rojas',
+    roles: ['SECRETARIA'],
+    password: ASIGNADA,
+    ...extra,
+  });
+
+  it('crea personal con sus roles; no con un correo de estudiante ni repetido; solo ADMIN', async () => {
+    const res = await crear(
+      datosPersonal('Secretaria2@convoca.test', {
+        roles: ['SECRETARIA', 'PROMOTOR', 'SECRETARIA'],
+      }),
+    );
     expect(res.status).toBe(201);
-    expect((res.body as { data: object }).data).toMatchObject({
+    const data = (res.body as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({
       email: 'secretaria2@convoca.test',
-      roles: ['SECRETARIA'],
+      roles: ['PROMOTOR', 'SECRETARIA'],
       activo: true,
       enPadron: false,
     });
-    expect(
-      (
-        await crear({
-          email: 'secretaria2@convoca.test',
-          nombres: 'Xx',
-          apellidos: 'Yy',
-          rol: 'DOCENTE',
-        })
-      ).status,
-    ).toBe(409);
+    // La contrasena nunca vuelve en la respuesta, y no sale ningun correo.
+    expect(JSON.stringify(res.body)).not.toContain(ASIGNADA);
+    expect(buzon).toHaveLength(0);
+    expect((await crear(datosPersonal('secretaria2@convoca.test'))).status).toBe(409);
 
     await enPadron('alumno-personal@undac.edu.pe');
-    expect(
-      (
-        await crear({
-          email: 'alumno-personal@undac.edu.pe',
-          nombres: 'Xx',
-          apellidos: 'Yy',
-          rol: 'DOCENTE',
-        })
-      ).status,
-    ).toBe(409);
-    // ESTUDIANTE no es un rol de personal.
-    expect(
-      (await crear({ email: 'e@convoca.test', nombres: 'Xx', apellidos: 'Yy', rol: 'ESTUDIANTE' }))
-        .status,
-    ).toBe(400);
-    const docente = await tokenPara(await crearUsuario(['DOCENTE']));
-    expect(
-      (
-        await crear(
-          { email: 'z@convoca.test', nombres: 'Xx', apellidos: 'Yy', rol: 'DOCENTE' },
-          docente,
-        )
-      ).status,
-    ).toBe(403);
-  });
-
-  it('al crearla le envia la bienvenida con un codigo de 24 h para elegir su contrasena', async () => {
-    const res = await crear({
-      email: 'bienvenida@convoca.test',
-      nombres: 'Marta',
-      apellidos: 'Salas',
-      rol: 'TUTOR',
-    });
-    expect(res.status).toBe(201);
-    expect((res.body as { data: { bienvenidaEnviada: boolean } }).data.bienvenidaEnviada).toBe(
-      true,
+    expect((await crear(datosPersonal('alumno-personal@undac.edu.pe'))).status).toBe(409);
+    // ESTUDIANTE no es un rol de personal; sin roles o con una contrasena corta, tampoco.
+    expect((await crear(datosPersonal('e@convoca.test', { roles: ['ESTUDIANTE'] }))).status).toBe(
+      400,
     );
-    const correo = buzon.filter((c) => c.para === 'bienvenida@convoca.test').at(-1);
-    expect(correo?.asunto).toBe('Tu cuenta en Convoca: elige tu contraseña');
-    expect(correo?.texto).toContain('Hola, Marta:');
-    expect(correo?.texto).toContain('como Tutor');
-    expect(correo?.texto).toContain('«Ya tengo un código»');
-    expect(correo?.texto).toContain('Vence en 24 horas');
-    expect(correo?.boton).toEqual({
-      texto: 'Elegir mi contraseña',
-      url: 'http://localhost:5173/recuperar?correo=bienvenida%40convoca.test&paso=codigo',
-    });
-
-    const fila = await prisma.codigoVerificacion.findFirstOrThrow({
-      where: { correo: 'bienvenida@convoca.test', usadoEn: null },
-    });
-    expect(fila.proposito).toBe('RECUPERACION');
-    const horas = (fila.expiraEn.getTime() - fila.creadoEn.getTime()) / 3_600_000;
-    expect(horas).toBeCloseTo(24, 1);
-
-    // Sin contrasena hasta que use el codigo: con el, elige la suya y entra.
-    expect((await login('bienvenida@convoca.test', CLAVE)).status).toBe(401);
-    const cambio = await request(app)
-      .post('/api/auth/recuperacion')
-      .send({
-        correo: 'bienvenida@convoca.test',
-        codigo: ultimoCodigo('bienvenida@convoca.test'),
-        password: CLAVE,
-      });
-    expect(cambio.status).toBe(200);
-    expect((await login('bienvenida@convoca.test', CLAVE)).status).toBe(200);
+    expect((await crear(datosPersonal('e@convoca.test', { roles: [] }))).status).toBe(400);
+    expect((await crear(datosPersonal('e@convoca.test', { password: 'corta' }))).status).toBe(400);
+    const docente = await tokenPara(await crearUsuario(['DOCENTE']));
+    expect((await crear(datosPersonal('z@convoca.test'), docente)).status).toBe(403);
   });
 
-  it('si el correo de bienvenida no sale, la cuenta queda creada y lo dice', async () => {
-    smtp.caido = true;
-    try {
-      const res = await crear({
-        email: 'sin-correo@convoca.test',
-        nombres: 'Ana',
-        apellidos: 'Paz',
-        rol: 'DOCENTE',
-      });
-      expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({
-        data: { email: 'sin-correo@convoca.test', bienvenidaEnviada: false },
-      });
-    } finally {
-      smtp.caido = false;
-    }
-    expect(await prisma.usuario.count({ where: { email: 'sin-correo@convoca.test' } })).toBe(1);
-    // Puede pedir el codigo desde «Olvidé mi contraseña» (pasado el minuto de espera).
-    await envejecerCodigos('sin-correo@convoca.test');
+  it('con la contrasena asignada solo puede cambiarla; despues entra a todo', async () => {
+    expect((await crear(datosPersonal('nueva-secretaria@convoca.test'))).status).toBe(201);
+    const entrada = await login('nueva-secretaria@convoca.test', ASIGNADA);
+    expect(entrada.status).toBe(200);
+    const { accessToken, usuario } = (
+      entrada.body as { data: { accessToken: string; usuario: { debeCambiarContrasena: boolean } } }
+    ).data;
+    expect(usuario.debeCambiarContrasena).toBe(true);
+    const conToken = `Bearer ${accessToken}`;
+    // Ve su perfil, pero nada mas hasta cambiarla.
+    expect((await request(app).get('/api/auth/yo').set('Authorization', conToken)).status).toBe(
+      200,
+    );
+    const bloqueada = await request(app).get('/api/avisos').set('Authorization', conToken);
+    expect(bloqueada.status).toBe(403);
+    expect(error(bloqueada).codigo).toBe('DEBE_CAMBIAR_CONTRASENA');
+
+    const cambiar = (body: object, t = conToken) =>
+      request(app).post('/api/auth/contrasena').set('Authorization', t).send(body);
+    const mal = await cambiar({ actual: 'no-es-esta-clave', nueva: CLAVE });
+    expect(mal.status).toBe(400);
+    expect(error(mal).codigo).toBe('CONTRASENA_ACTUAL_INCORRECTA');
+    expect((await cambiar({ actual: ASIGNADA, nueva: ASIGNADA })).status).toBe(400);
+
+    const bien = await cambiar({ actual: ASIGNADA, nueva: CLAVE });
+    expect(bien.status).toBe(200);
+    expect(cookieDe(bien.headers['set-cookie'], COOKIE_REFRESH)).toBeTruthy();
+    const nueva = (
+      bien.body as { data: { accessToken: string; usuario: { debeCambiarContrasena: boolean } } }
+    ).data;
+    expect(nueva.usuario.debeCambiarContrasena).toBe(false);
     expect(
-      (
-        await request(app)
-          .post('/api/auth/recuperacion/codigo')
-          .send({ correo: 'sin-correo@convoca.test' })
-      ).status,
+      (await request(app).get('/api/avisos').set('Authorization', `Bearer ${nueva.accessToken}`))
+        .status,
     ).toBe(200);
-    expect(ultimoCodigo('sin-correo@convoca.test')).toMatch(/^\d{6}$/);
+    expect((await login('nueva-secretaria@convoca.test', ASIGNADA)).status).toBe(401);
+    expect((await login('nueva-secretaria@convoca.test', CLAVE)).status).toBe(200);
+  });
+
+  it('un docente del padron que es director: una sola cuenta y su fila queda REGISTRADO', async () => {
+    const fila = await prisma.padronEstudiante.create({
+      data: {
+        tipo: 'DOCENTE',
+        apellidoPaterno: 'Vargas',
+        apellidoMaterno: 'Ccora',
+        nombres: 'Tomas',
+        correo: 'tvargasc@undac.edu.pe',
+        anioIngreso: null,
+      },
+    });
+    const res = await crear(
+      datosPersonal('tvargasc@undac.edu.pe', { roles: ['DIRECTOR', 'DOCENTE', 'TUTOR'] }),
+    );
+    expect(res.status).toBe(201);
+    const data = (res.body as { data: { id: number; roles: string[]; enPadron: boolean } }).data;
+    expect(data.roles.sort()).toEqual(['DIRECTOR', 'DOCENTE', 'TUTOR']);
+    expect(data.enPadron).toBe(true);
+    expect(
+      await prisma.padronEstudiante.findUniqueOrThrow({
+        where: { id: fila.id },
+        select: { estado: true, usuarioId: true },
+      }),
+    ).toEqual({ estado: 'REGISTRADO', usuarioId: data.id });
+    // Ya tiene cuenta: no se registra otra vez.
+    expect(error(await pedir('tvargasc@undac.edu.pe')).codigo).toBe('YA_REGISTRADO');
+  });
+
+  it('cualquier cuenta cambia su contrasena desde su perfil, con la actual', async () => {
+    const yo = await crearUsuario(['ESTUDIANTE'], { email: 'cambia-la-suya@undac.edu.pe' });
+    const t = await tokenPara(yo);
+    const res = await request(app)
+      .post('/api/auth/contrasena')
+      .set('Authorization', t)
+      .send({ actual: PASSWORD, nueva: CLAVE });
+    expect(res.status).toBe(200);
+    expect((await login(yo.email, CLAVE)).status).toBe(200);
+    // Las sesiones anteriores quedan cerradas: solo vale la que se abrio al cambiarla.
+    expect(await prisma.tokenRefresh.count({ where: { usuarioId: yo.id, revocadoEn: null } })).toBe(
+      2,
+    );
+    expect(
+      (await request(app).post('/api/auth/contrasena').send({ actual: 'x', nueva: CLAVE })).status,
+    ).toBe(401);
   });
 
   it('agrega y quita roles, desactiva y reactiva; el admin no se quita a si mismo', async () => {

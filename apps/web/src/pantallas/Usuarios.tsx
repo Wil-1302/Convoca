@@ -1,9 +1,4 @@
-import {
-  ALCANCES_USUARIOS,
-  CODIGO_CORREO,
-  ROL_DE_PERSONA,
-  RolUsuario as Roles,
-} from '@convoca/compartido';
+import { ALCANCES_USUARIOS, ROL_DE_PERSONA, RolUsuario as Roles } from '@convoca/compartido';
 import { Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCrearPersonal, useEditarUsuario, useUsuariosAdmin } from '../api/consultas';
@@ -16,7 +11,7 @@ import { cx } from '../ui/cx';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
 import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { Vacio } from '../ui/Vacio';
-import { FilaUsuario, FormularioPersonal } from './usuarios/PiezasUsuarios';
+import { ContrasenaAsignada, FilaUsuario, FormularioPersonal } from './usuarios/PiezasUsuarios';
 
 /**
  * /admin/usuarios (ADMIN): las cuentas de Convoca. El personal no se registra solo: se crea
@@ -50,6 +45,7 @@ export function Usuarios() {
   const [creando, setCreando] = useState(false);
   // Lo que paso al crear la ultima cuenta; en «observado» si el correo no salio.
   const [aviso, setAviso] = useState<{ texto: string; bien: boolean } | null>(null);
+  const [asignada, setAsignada] = useState<{ email: string; password: string } | null>(null);
 
   if (!esAdmin) {
     return (
@@ -64,7 +60,7 @@ export function Usuarios() {
       <Encabezado
         antetitulo="Administración"
         titulo="Cuentas"
-        bajada="Cuentas del personal y sus roles. Los estudiantes crean la suya desde el padrón."
+        bajada="Cuentas del personal y sus roles. Estudiantes y docentes del padrón crean la suya."
         accion={
           <Boton
             variante="principal"
@@ -77,6 +73,15 @@ export function Usuarios() {
           </Boton>
         }
       />
+      {asignada && (
+        <ContrasenaAsignada
+          email={asignada.email}
+          password={asignada.password}
+          onListo={() => {
+            setAsignada(null);
+          }}
+        />
+      )}
       {aviso && (
         <p
           role="status"
@@ -173,17 +178,10 @@ export function Usuarios() {
           onCrear={async (datos) => {
             const nueva = await crear.mutateAsync(datos);
             setCreando(false);
-            setAviso(
-              nueva.bienvenidaEnviada
-                ? {
-                    bien: true,
-                    texto: `Cuenta creada. Enviamos a ${nueva.email} un código para elegir su contraseña; vale ${CODIGO_CORREO.horasBienvenida} horas.`,
-                  }
-                : {
-                    bien: false,
-                    texto: `Cuenta creada para ${nueva.email}, pero no pudimos enviarle el correo de bienvenida. Dile que entre con «Olvidé mi contraseña».`,
-                  },
-            );
+            setAviso(null);
+            // La contrasena se muestra una vez, desde lo que escribio el admin (la API no la
+            // devuelve), y se olvida al cerrar el aviso.
+            setAsignada({ email: nueva.email, password: datos.password });
           }}
         />
       </Dialogo>

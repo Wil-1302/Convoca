@@ -43,6 +43,7 @@ const PERSONA: PerfilUsuario = {
   ciclo: 7,
   telefono: null,
   fotoUrl: null,
+  debeCambiarContrasena: false,
   roles: [{ rol: 'ESTUDIANTE', vigenteDesde: '2023-03-01', vigenteHasta: null }],
 };
 

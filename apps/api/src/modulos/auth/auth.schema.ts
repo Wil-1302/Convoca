@@ -2,7 +2,14 @@ import { z } from 'zod';
 import type { RolUsuario } from '@convoca/compartido';
 
 // Compartidos con la web.
-export { loginSchema, type Login, type PerfilUsuario, type RolVigente } from '@convoca/compartido';
+export {
+  cambiarMiContrasenaSchema,
+  loginSchema,
+  type CambiarMiContrasena,
+  type Login,
+  type PerfilUsuario,
+  type RolVigente,
+} from '@convoca/compartido';
 
 import { COOKIE_REFRESH } from '../../lib/cookies.js';
 
@@ -19,6 +26,8 @@ export type CookiesRefresh = z.infer<typeof cookiesRefreshSchema>;
 export interface UsuarioAutenticado {
   id: number;
   roles: RolUsuario[];
+  /** Todavia con la contrasena que le asigno el admin: solo puede cambiarla. */
+  debeCambiarContrasena: boolean;
 }
 
 export interface SesionEmitida {

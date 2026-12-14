@@ -13,8 +13,6 @@ export const CODIGO_CORREO = {
   enviosPorHora: 5,
   /** Espera minima entre dos envios. */
   segundosEntreEnvios: 60,
-  /** El codigo del correo de bienvenida al personal: no lo pidio, puede leerlo mas tarde. */
-  horasBienvenida: 24,
 } as const;
 
 export const MINIMO_CONTRASENA = 10;
@@ -62,6 +60,18 @@ export const completarRegistroSchema = verificarCodigoSchema
 export type CompletarRegistro = z.infer<typeof completarRegistroSchema>;
 
 export const cambiarContrasenaSchema = verificarCodigoSchema.extend({ password: contrasenaSchema });
+
+/** «Cambiar mi contraseña» con sesion: la actual y la nueva (distinta). */
+export const cambiarMiContrasenaSchema = z
+  .object({
+    actual: z.string().min(1, 'Escribe tu contraseña actual').max(200),
+    nueva: contrasenaSchema,
+  })
+  .refine((d) => d.nueva !== d.actual, {
+    path: ['nueva'],
+    error: 'Elige una contraseña distinta de la actual',
+  });
+export type CambiarMiContrasena = z.infer<typeof cambiarMiContrasenaSchema>;
 
 /** Respuesta al verificar el codigo de registro: lo que el padron dice de esa persona. */
 export interface DatosDelPadron {
@@ -128,11 +138,20 @@ export const ROLES_DE_PERSONAL = [
 
 const rolDePersonal = z.enum(ROLES_DE_PERSONAL);
 
+/**
+ * Cuenta de personal: el admin le pone sus roles y una contrasena (la escribe o la genera la
+ * web), que la persona tiene que cambiar al entrar por primera vez. No sale ningun correo.
+ */
 export const crearPersonalSchema = z.object({
   email: z.email('Escribe un correo válido').trim().toLowerCase().max(150),
   nombres: z.string().trim().min(2).max(100),
   apellidos: z.string().trim().min(2).max(100),
-  rol: rolDePersonal,
+  roles: z
+    .array(rolDePersonal)
+    .min(1, 'Elige al menos un rol')
+    .max(ROLES_DE_PERSONAL.length)
+    .transform((roles) => [...new Set(roles)]),
+  password: contrasenaSchema,
 });
 export type CrearPersonal = z.infer<typeof crearPersonalSchema>;
 
@@ -182,8 +201,5 @@ export interface UsuarioAdmin {
   enPadron: boolean;
 }
 
-/** Respuesta al crear una cuenta de personal: la cuenta queda creada aunque el correo de
- * bienvenida no salga (entonces la persona usa «Olvidé mi contraseña»). */
-export interface PersonalCreado extends UsuarioAdmin {
-  bienvenidaEnviada: boolean;
-}
+/** Respuesta al crear una cuenta de personal (la contrasena nunca vuelve en la respuesta). */
+export type PersonalCreado = UsuarioAdmin;

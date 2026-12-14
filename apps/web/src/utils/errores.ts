@@ -39,6 +39,8 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   CORREO_NO_ENVIADO: null,
   USUARIO_INVALIDO: 'Esa cuenta no existe o está desactivada.',
   CERRADO_EN_DEMO: null,
+  DEBE_CAMBIAR_CONTRASENA: 'Antes de seguir, cambia la contraseña que te asignaron.',
+  CONTRASENA_ACTUAL_INCORRECTA: 'Tu contraseña actual no es esa. Revísala y vuelve a intentar.',
   // Archivos
   ARCHIVO_INVALIDO: null,
   ARCHIVO_VACIO: 'Ese archivo está vacío.',

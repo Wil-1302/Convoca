@@ -15,8 +15,31 @@ export const autenticar: RequestHandler = async (req, _res, next) => {
   const token = BEARER.exec(req.headers.authorization ?? '')?.[1];
   if (!token) throw AppError.noAutenticado();
   await cargarUsuario(req, token);
+  exigirContrasenaPropia(req);
   next();
 };
+
+/**
+ * Como `autenticar`, pero deja pasar a quien todavia tiene la contrasena que le asigno el
+ * admin. Solo para ver su perfil y cambiarla (`/api/auth/yo` y `/api/auth/contrasena`).
+ */
+export const autenticarAunqueDebaCambiar: RequestHandler = async (req, _res, next) => {
+  const token = BEARER.exec(req.headers.authorization ?? '')?.[1];
+  if (!token) throw AppError.noAutenticado();
+  await cargarUsuario(req, token);
+  next();
+};
+
+/** Con la contrasena asignada no se hace nada mas: primero se cambia. */
+function exigirContrasenaPropia(req: Request): void {
+  if (req.usuario?.debeCambiarContrasena) {
+    throw new AppError(
+      403,
+      'DEBE_CAMBIAR_CONTRASENA',
+      'Cambia la contrasena que te asignaron antes de seguir',
+    );
+  }
+}
 
 /**
  * Para rutas publicas que muestran mas con sesion: sin Authorization sigue como
@@ -31,6 +54,7 @@ export const autenticarOpcional: RequestHandler = async (req, _res, next) => {
   const token = BEARER.exec(req.headers.authorization)?.[1];
   if (!token) throw AppError.noAutenticado('Token invalido');
   await cargarUsuario(req, token);
+  exigirContrasenaPropia(req);
   next();
 };
 

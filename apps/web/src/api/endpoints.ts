@@ -95,6 +95,12 @@ export const auth = {
     api<{ accessToken: string; usuario: PerfilUsuario }>('/auth/login', json('POST', credenciales)),
   logout: () => api<{ sesionCerrada: boolean }>('/auth/logout', json('POST')),
   yo: () => api<PerfilUsuario>('/auth/yo'),
+  /** Con sesion: cierra las demas y devuelve la nueva (con su cookie). */
+  cambiarContrasena: (actual: string, nueva: string) =>
+    api<{ accessToken: string; usuario: PerfilUsuario }>(
+      '/auth/contrasena',
+      json('POST', { actual, nueva }),
+    ),
 };
 
 /** Sesion recien abierta (login o registro). */

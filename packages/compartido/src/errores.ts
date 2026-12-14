@@ -31,6 +31,9 @@ export const CODIGOS_ERROR = [
   'USUARIO_INVALIDO',
   // Version de demostracion
   'CERRADO_EN_DEMO',
+  // Contrasena propia
+  'DEBE_CAMBIAR_CONTRASENA',
+  'CONTRASENA_ACTUAL_INCORRECTA',
   // Archivos
   'ARCHIVO_INVALIDO',
   'ARCHIVO_VACIO',

@@ -36,12 +36,18 @@ describe('modo demo', () => {
     }
   });
 
-  it('no crea cuentas de personal (no saldria su correo de bienvenida)', async () => {
+  it('no crea cuentas de personal (sus cuentas son fijas)', async () => {
     env.CONVOCA_DEMO = true;
     const res = await request(app)
       .post('/api/usuarios')
       .set('Authorization', tokenAdmin)
-      .send({ email: 'nuevo@convoca.test', nombres: 'Ana', apellidos: 'Rojas', rol: 'DOCENTE' });
+      .send({
+        email: 'nuevo@convoca.test',
+        nombres: 'Ana',
+        apellidos: 'Rojas',
+        roles: ['DOCENTE'],
+        password: 'una-clave-muy-larga',
+      });
     expect(res.body.error?.codigo).toBe('CERRADO_EN_DEMO');
   });
 

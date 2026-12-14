@@ -189,7 +189,10 @@ describe('permisos', () => {
 
 describe('cifras', () => {
   it('estudiante: participaciones del semestre, insignias y su promocion', async () => {
-    const t = await tableroEstudiante({ id: ana.id, roles: ['ESTUDIANTE'] }, AHORA);
+    const t = await tableroEstudiante(
+      { id: ana.id, roles: ['ESTUDIANTE'], debeCambiarContrasena: false },
+      AHORA,
+    );
     expect(t.semestre?.codigo).toBe('26B');
     // El hackaton de septiembre (dos tramites aprobados, una sola participacion); el de
     // marzo es de otro semestre y el congreso fue rechazado.
@@ -214,7 +217,10 @@ describe('cifras', () => {
   });
 
   it('ranking: por promocion, la que mas participa primero, nunca por persona', async () => {
-    const { ranking } = await tableroComunidad({ id: promotor.id, roles: ['PROMOTOR'] }, AHORA);
+    const { ranking } = await tableroComunidad(
+      { id: promotor.id, roles: ['PROMOTOR'], debeCambiarContrasena: false },
+      AHORA,
+    );
     expect(ranking.filas).toEqual([
       { promocion: '2023', estudiantes: 2, participantes: 2, participaciones: 2 },
       { promocion: '2024', estudiantes: 1, participantes: 0, participaciones: 0 },
@@ -223,7 +229,10 @@ describe('cifras', () => {
   });
 
   it('firmante: pendientes con semaforo, tiempo de respuesta y la semana', async () => {
-    const t = await tableroFirmante({ id: director.id, roles: ['DIRECTOR'] }, AHORA);
+    const t = await tableroFirmante(
+      { id: director.id, roles: ['DIRECTOR'], debeCambiarContrasena: false },
+      AHORA,
+    );
     // Enviada el lunes 12 a mediodia: el jueves 15 lleva 3 dias habiles, ambar.
     expect(t.pendientes.map((p) => [p.codigo, p.semaforo])).toEqual([
       ['PRUEBA-2026-000005', 'ambar'],
@@ -263,14 +272,20 @@ describe('cifras', () => {
         });
       }
     }
-    const t = await tableroFirmante({ id: otro.id, roles: ['DIRECTOR'] }, AHORA);
+    const t = await tableroFirmante(
+      { id: otro.id, roles: ['DIRECTOR'], debeCambiarContrasena: false },
+      AHORA,
+    );
     // (10 h + 2 h) / 2: la aprobacion cuenta desde el reenvio, no desde la observacion.
     expect(t.respuestaHoras).toBeCloseTo(6, 5);
     expect(t.decisiones90).toBe(2);
   });
 
   it('direccion: participacion por ciclo, eventos por mes, atascos y apoyo', async () => {
-    const t = await tableroDireccion({ id: director.id, roles: ['DIRECTOR'] }, AHORA);
+    const t = await tableroDireccion(
+      { id: director.id, roles: ['DIRECTOR'], debeCambiarContrasena: false },
+      AHORA,
+    );
     expect([t.participantes, t.estudiantes]).toEqual([2, 3]);
     expect(t.porCiclo).toEqual([
       { ciclo: 6, estudiantes: 1, participantes: 0 },
@@ -290,10 +305,16 @@ describe('cifras', () => {
 
   it('sin un periodo cargado para hoy lo dice y no cuenta el periodo', async () => {
     const enero = instanteLima('2027-01-20', '12:00');
-    const d = await tableroDireccion({ id: director.id, roles: ['DIRECTOR'] }, enero);
+    const d = await tableroDireccion(
+      { id: director.id, roles: ['DIRECTOR'], debeCambiarContrasena: false },
+      enero,
+    );
     expect(d.semestre).toBeNull();
     expect([d.participantes, d.eventosPorMes, d.apoyo.presupuesto]).toEqual([0, [], null]);
-    const e = await tableroEstudiante({ id: ana.id, roles: ['ESTUDIANTE'] }, enero);
+    const e = await tableroEstudiante(
+      { id: ana.id, roles: ['ESTUDIANTE'], debeCambiarContrasena: false },
+      enero,
+    );
     expect([e.semestre, e.participaciones, e.ranking.semestre, e.ranking.filas]).toEqual([
       null,
       0,

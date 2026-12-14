@@ -3,12 +3,11 @@ import {
   apellidosDelPadron,
   esCorreoInstitucional,
   ESCUELA,
-  ROL_DE_PERSONA,
   ROLES_AL_REGISTRARSE,
 } from '@convoca/compartido';
 import { env } from '../../config/env.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
-import type { PropositoCodigo, RolUsuario } from '../../generated/prisma/client.js';
+import type { PropositoCodigo } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import { enlaceWeb, enviarCorreo } from '../../lib/correo.js';
 import { hashPassword } from '../../lib/password.js';
@@ -350,46 +349,6 @@ export async function pedirCodigoRecuperacion(correo: string): Promise<CodigoEnv
     venceEn: new Date(ahora + CODIGO_CORREO.minutosVigencia * MINUTO).toISOString(),
     reenviarDesde: new Date(ahora + CODIGO_CORREO.segundosEntreEnvios * 1000).toISOString(),
   };
-}
-
-/**
- * Correo de bienvenida a una cuenta de personal recien creada: lleva un codigo de
- * RECUPERACION (vale CODIGO_CORREO.horasBienvenida) con el que la persona elige su
- * contrasena desde «Olvidé mi contraseña» → «Ya tengo un código». Devuelve si salio: si el
- * correo falla, la cuenta ya existe y basta con pedir otro codigo desde esa misma pantalla.
- */
-export async function enviarBienvenida(persona: {
-  email: string;
-  nombres: string;
-  rol: RolUsuario;
-}): Promise<boolean> {
-  const horas = CODIGO_CORREO.horasBienvenida;
-  try {
-    await emitirCodigo(persona.email, 'RECUPERACION', {
-      minutos: horas * 60,
-      asunto: 'Tu cuenta en Convoca: elige tu contraseña',
-      boton: 'Elegir mi contraseña',
-      texto: (codigo) => [
-        `Hola, ${persona.nombres}:`,
-        '',
-        `La administración de Convoca te creó una cuenta como ${ROL_DE_PERSONA[persona.rol]}.`,
-        'Para elegir tu contraseña:',
-        '',
-        '  1. Entra a Convoca y pulsa «Olvidé mi contraseña».',
-        `  2. Escribe tu correo (${persona.email}) y pulsa «Ya tengo un código».`,
-        '  3. Escribe este código y tu contraseña nueva.',
-        '',
-        `Tu código es: ${codigo}`,
-        '',
-        `Vence en ${horas} horas. Si vence, en esa misma pantalla pulsa «Enviarme un código» y`,
-        'te llega otro.',
-      ],
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof AppError && error.codigo === 'CORREO_NO_ENVIADO') return false;
-    throw error;
-  }
 }
 
 /** Cambia la contrasena con el codigo y cierra todas las sesiones abiertas de esa cuenta. */
