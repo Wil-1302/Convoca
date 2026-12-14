@@ -165,21 +165,38 @@ export const AreaTexto = forwardRef<
 
 export const Selector = forwardRef<
   HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & ConError
->(function Selector({ invalido = false, className, children, ...resto }, ref) {
+  SelectHTMLAttributes<HTMLSelectElement> &
+    ConError & {
+      /** 14 px y menos aire a la derecha: filtros en fila (la cartelera a 360 px). */
+      compacto?: boolean;
+      /** Clases de la caja que lo envuelve (la que ocupa la celda de una rejilla). */
+      claseCaja?: string;
+    }
+>(function Selector(
+  { invalido = false, compacto = false, claseCaja, className, children, ...resto },
+  ref,
+) {
   return (
-    <div className="relative">
+    <div className={cx('relative', claseCaja)}>
       <select
         ref={ref}
         aria-invalid={invalido || undefined}
-        className={cx(clasesControl(invalido), 'appearance-none pr-10', className)}
+        className={cx(
+          clasesControl(invalido, compacto),
+          'appearance-none',
+          compacto ? 'pr-8' : 'pr-10',
+          className,
+        )}
         {...resto}
       >
         {children}
       </select>
       <ChevronDown
         aria-hidden
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-texto-2"
+        className={cx(
+          'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-texto-2',
+          compacto ? 'right-2.5' : 'right-3',
+        )}
       />
     </div>
   );

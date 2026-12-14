@@ -284,6 +284,14 @@ export function Componentes() {
                 </Selector>
               )}
             </Campo>
+            <div className="grid grid-cols-2 gap-3">
+              <Selector compacto aria-label="Tipo (compacto)" defaultValue="">
+                <option value="">Todos los tipos</option>
+              </Selector>
+              <Selector compacto aria-label="Tema (compacto)" defaultValue="">
+                <option value="">Todos los temas</option>
+              </Selector>
+            </div>
             <Campo etiqueta="Propuesta" ayuda="Unas líneas bastan.">
               {({ id, describedBy }) => <AreaTexto id={id} aria-describedby={describedBy} />}
             </Campo>

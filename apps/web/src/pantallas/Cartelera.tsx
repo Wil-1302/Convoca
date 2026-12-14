@@ -236,7 +236,8 @@ export function Cartelera() {
               onChange={(e) => {
                 cambiar({ tipo: e.target.value });
               }}
-              className="min-w-0"
+              compacto
+              claseCaja="min-w-0"
             >
               <option value="">Todos los tipos</option>
               {Object.values(TipoEvento).map((t) => (
@@ -251,7 +252,8 @@ export function Cartelera() {
               onChange={(e) => {
                 cambiar({ tema: e.target.value });
               }}
-              className="min-w-0"
+              compacto
+              claseCaja="min-w-0"
             >
               <option value="">Todos los temas</option>
               {temas.map((tema) => (
@@ -267,7 +269,8 @@ export function Cartelera() {
                 onChange={(e) => {
                   cambiar({ cuando: e.target.value });
                 }}
-                className="min-w-0"
+                compacto
+                claseCaja="col-span-2 min-w-0 sm:col-span-1"
               >
                 <option value="">Cualquier fecha</option>
                 {Object.entries(CUANDO).map(([valor, { texto: nombre }]) => (
