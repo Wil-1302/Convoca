@@ -64,7 +64,7 @@ format: ## Formatea con Prettier
 e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada en cada corrida)
 	npm run e2e
 
-capturas-rediseno: infra ## Capturas del rediseno a 375 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2...)
+capturas-rediseno: infra ## Capturas del rediseno a 360 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2... o final)
 	@test -n "$(R)" || (echo "Falta R, por ejemplo: make capturas-rediseno R=r1" && exit 1)
 	CAPTURAS_REDISENO=$(R) npm run e2e -- rediseno.spec.ts
 
