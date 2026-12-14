@@ -1,3 +1,5 @@
+import type { CodigoError } from './errores.js';
+
 /** Formato de toda respuesta de la API. */
 export interface RespuestaExito<T> {
   data: T;
@@ -5,7 +7,7 @@ export interface RespuestaExito<T> {
 
 export interface RespuestaError {
   error: {
-    codigo: string;
+    codigo: CodigoError;
     mensaje: string;
     detalles?: unknown;
   };

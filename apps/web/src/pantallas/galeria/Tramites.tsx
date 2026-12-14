@@ -166,7 +166,7 @@ export function Tramites() {
         <Muestra
           ancha
           nombre="BarraAccion"
-          nota="La acción principal. En el móvil, fija abajo sobre la navegación; aquí, en su lugar."
+          nota="La acción principal. En el celular, fija abajo sobre la navegación; aquí, en su lugar."
         >
           <div className="rounded-tarjeta border border-borde bg-superficie p-4">
             <BarraAccion

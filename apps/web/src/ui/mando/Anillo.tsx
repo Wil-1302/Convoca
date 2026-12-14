@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 
 /**
@@ -13,7 +13,7 @@ export function Anillo({ fraccion, children }: { fraccion: number; children?: Re
     <div className="relative size-32 shrink-0">
       <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
         <circle cx="50" cy="50" r={radio} fill="none" strokeWidth="8" className="stroke-texto/10" />
-        <motion.circle
+        <m.circle
           cx="50"
           cy="50"
           r={radio}

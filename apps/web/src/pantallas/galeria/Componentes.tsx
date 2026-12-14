@@ -52,7 +52,7 @@ export function Estructura() {
     <Seccion
       id="estructura"
       titulo="Estructura común"
-      bajada="El marco de todas las pantallas: fondo con retícula en paralaje, barra superior flotante, navegación lateral (escritorio) o inferior (móvil) y pie de la EFPISC."
+      bajada="El marco de todas las pantallas: fondo con retícula en paralaje, barra superior flotante, navegación lateral (escritorio) o inferior (celular) y pie de la EFPISC."
     >
       <Rejilla>
         <Muestra nombre="Marca" nota="Logos, línea y nombre; lleva al inicio.">
@@ -70,7 +70,7 @@ export function Estructura() {
             <NavLateral items={NAVEGACION} grupo="galeria-lateral" />
           </div>
         </Muestra>
-        <Muestra nombre="NavInferior" nota="Móvil, capa flotante con desenfoque.">
+        <Muestra nombre="NavInferior" nota="Celular, capa flotante con desenfoque.">
           <div className="relative overflow-hidden rounded-tarjeta border border-borde">
             <div aria-hidden className="reticula h-20" />
             <NavInferior items={NAVEGACION} grupo="galeria-inferior" />
@@ -137,7 +137,7 @@ export function Componentes() {
         <Muestra ancha nombre="Boton">
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" icono={Send}>
-              Enviar solicitud
+              Enviar trámite
             </Boton>
             <Boton icono={Plus}>Secundario</Boton>
             <Boton variante="fantasma" iconoFinal={ArrowRight}>
@@ -284,6 +284,14 @@ export function Componentes() {
                 </Selector>
               )}
             </Campo>
+            <div className="grid grid-cols-2 gap-3">
+              <Selector compacto aria-label="Tipo (compacto)" defaultValue="">
+                <option value="">Todos los tipos</option>
+              </Selector>
+              <Selector compacto aria-label="Tema (compacto)" defaultValue="">
+                <option value="">Todos los temas</option>
+              </Selector>
+            </div>
             <Campo etiqueta="Propuesta" ayuda="Unas líneas bastan.">
               {({ id, describedBy }) => <AreaTexto id={id} aria-describedby={describedBy} />}
             </Campo>
@@ -332,14 +340,14 @@ export function Componentes() {
         <Muestra ancha nombre="Vacio">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Vacio
-              ilustracion="calendario"
+              ilustracion="busqueda"
               titulo="No hay eventos con esos filtros"
               accion={<Boton>Quitar filtros</Boton>}
             >
               Prueba con otra modalidad o amplía las fechas.
             </Vacio>
             <Vacio
-              ilustracion="carpeta"
+              ilustracion="tramites"
               titulo="Todavía no tienes trámites"
               accion={
                 <Boton variante="principal" icono={Plus}>
@@ -350,14 +358,14 @@ export function Componentes() {
               Cuando pidas un permiso, aquí verás en qué paso va.
             </Vacio>
             <Vacio
-              ilustracion="bandeja"
+              ilustracion="aldia"
               titulo="Nada por firmar"
               accion={<Boton>Ver la cartelera</Boton>}
             >
-              Te avisaremos cuando una solicitud llegue a tu paso.
+              Te avisaremos cuando un trámite llegue a tu paso.
             </Vacio>
             <Vacio
-              ilustracion="lupa"
+              ilustracion="busqueda"
               titulo="Sin resultados"
               accion={<Boton>Limpiar la búsqueda</Boton>}
             >

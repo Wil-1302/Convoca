@@ -4,6 +4,7 @@
   "private": true,
   "description": "Lo que api, agregador y web usan por igual: enums, tipos, esquemas zod y utilidades puras",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "convoca-fuente": "./src/index.ts",

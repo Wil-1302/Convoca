@@ -17,7 +17,7 @@ import { TableroFirmante } from './inicio/Firmante';
 const TITULOS: Record<Tablero, { titulo: string; bajada: string }> = {
   estudiante: {
     titulo: 'Tu temporada',
-    bajada: 'Cierres, tus trámites y lo que llevas del semestre.',
+    bajada: 'Cierres, tus trámites y lo que llevas del periodo.',
   },
   firmante: {
     titulo: 'Tu mesa de firmas',

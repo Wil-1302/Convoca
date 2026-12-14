@@ -104,7 +104,7 @@ export const INSIGNIAS = {
   },
   TRES_EN_SEMESTRE: {
     nombre: 'Temporada llena',
-    descripcion: 'Tres eventos en un mismo semestre.',
+    descripcion: 'Tres eventos en un mismo periodo.',
     meta: 3,
   },
 } as const;

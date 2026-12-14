@@ -16,6 +16,8 @@ const FUERA_DE_LA_GALERIA: Record<string, string> = {
   Marco: 'es el marco de la app; sus piezas (Marca, NavLateral, NavInferior, Pie...) si estan',
   Campana: 'necesita sesion y la API de avisos; se revisa dentro del marco',
   ConSesion: 'no pinta nada propio: decide si hay sesion',
+  AvisoConexion:
+    'solo aparece sin conexion (lo prueba accesibilidad.spec); su tarjeta, TarjetaSinConexion, si esta',
   MarcoAcceso:
     'es la pantalla entera (fondo fijo y pie); sus piezas (Pasos y los Paso*) si estan, y se ve en /registro',
 };
@@ -58,8 +60,8 @@ test('todo componente esta en la galeria', () => {
   expect(faltan, 'Componentes que no aparecen en /ui').toEqual([]);
 });
 
-/** Capturas de la galeria a 375 y 1280 px, y el contraste AA de cada capa. */
-for (const ancho of [375, 1280]) {
+/** Capturas de la galeria a 360 y 1280 px, y el contraste AA de cada capa. */
+for (const ancho of [360, 1280]) {
   test(`galeria a ${ancho} px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto('/ui');

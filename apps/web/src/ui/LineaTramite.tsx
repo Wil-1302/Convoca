@@ -15,7 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { fechaHora, nombre, precio } from '../utils/formato';
 import { cx } from './cx';
@@ -81,7 +81,7 @@ export function LineaTramite({
   const terminada = estado === 'RECHAZADA';
 
   return (
-    <motion.ol
+    <m.ol
       className="relative flex flex-col"
       variants={variantesLista}
       initial="oculto"
@@ -97,11 +97,11 @@ export function LineaTramite({
         titulo={
           enviadaEn
             ? solicitante
-              ? `${solicitante} la envió`
-              : 'Enviaste la solicitud'
-            : 'Todavía no la envías'
+              ? `${solicitante} lo envió`
+              : 'Enviaste el trámite'
+            : 'Todavía no lo envías'
         }
-        detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando la envíes, empieza la revisión.'}
+        detalle={enviadaEn ? fechaHora(enviadaEn) : 'Cuando lo envíes, empieza la revisión.'}
         indice="Envío"
         tramo={enviadaEn ? 'hecho' : 'pendiente'}
         ultimo={ordenados.length === 0}
@@ -166,7 +166,7 @@ export function LineaTramite({
           </Nodo>
         );
       })}
-    </motion.ol>
+    </m.ol>
   );
 }
 
@@ -246,7 +246,7 @@ function Nodo({
   children?: ReactNode;
 }) {
   return (
-    <motion.li className="relative flex gap-3 pb-5 last:pb-0" variants={variantesElemento}>
+    <m.li className="relative flex gap-3 pb-5 last:pb-0" variants={variantesElemento}>
       {!ultimo && (
         <span
           aria-hidden
@@ -266,13 +266,11 @@ function Nodo({
         <Icono className="size-4" strokeWidth={2.5} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-cifra text-[10.5px] tracking-[0.08em] text-texto-3 uppercase">
-          {indice}
-        </p>
+        <p className="font-cifra text-[11px] tracking-[0.08em] text-texto-3 uppercase">{indice}</p>
         <p className={cx('font-medium', atenuado && 'text-texto-2')}>{titulo}</p>
         {detalle && <p className="text-[14px] text-texto-2">{detalle}</p>}
         {children}
       </div>
-    </motion.li>
+    </m.li>
   );
 }

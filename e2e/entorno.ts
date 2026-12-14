@@ -22,7 +22,13 @@ function urlE2e(): string {
 export const URL_BD_E2E = urlE2e();
 export const PUERTO_API_E2E = 4100;
 export const PUERTO_WEB_E2E = 5174;
+/** La web compilada (servidor-estatico.ts), para el perfil del celular barato. */
+export const PUERTO_ESTATICO_E2E = 5175;
 export const CONTRASENA = 'Convoca2026!';
+
+/** El ancho de la mayoria de los Android baratos (no el de 375 de los iPhone). */
+export const ANCHO_MOVIL = 360;
+export const ALTO_MOVIL = 780;
 
 /**
  * Buzon de la prueba: la API (CORREO_BUZON) anota cada correo aqui, una linea JSON por

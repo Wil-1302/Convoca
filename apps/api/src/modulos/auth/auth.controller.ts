@@ -17,9 +17,9 @@ export async function postLogin(req: Request, res: Response): Promise<void> {
 
 export async function postRefresh(req: Request, res: Response): Promise<void> {
   try {
-    const { accessToken, refreshToken } = await renovarSesion(refreshDe(req));
+    const { accessToken, refreshToken, usuario } = await renovarSesion(refreshDe(req));
     fijarRefresh(res, refreshToken);
-    responder(res, { accessToken, tipo: 'Bearer', expiraEnSegundos: DURACION_ACCESS_S });
+    responder(res, { accessToken, tipo: 'Bearer', expiraEnSegundos: DURACION_ACCESS_S, usuario });
   } catch (error) {
     // Un refresh rechazado ya no sirve: se borra la cookie y el error sigue su curso.
     if (error instanceof AppError && error.status === 401) borrarRefresh(res);

@@ -125,8 +125,8 @@ function ConfirmarBorrado({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[15px]">
-        Los tableros dejarán de contar por <span className="font-cifra">{periodo.nombre}</span>. Las
-        solicitudes y firmas no cambian.
+        Los tableros dejarán de contar por <span className="font-cifra">{periodo.nombre}</span>. Los
+        trámites y firmas no cambian.
       </p>
       <ErrorEnLinea error={borrar.error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -161,7 +161,7 @@ export function Periodos() {
 
   if (!puedeVer) {
     return (
-      <Vacio ilustracion="calendario" titulo="Esta pantalla es de dirección y administración">
+      <Vacio ilustracion="acceso" titulo="Esta pantalla es de dirección y administración">
         Los periodos académicos los cargan la dirección y la administración de la escuela.
       </Vacio>
     );
@@ -203,8 +203,8 @@ export function Periodos() {
           onReintentar={() => void lista.refetch()}
         />
       ) : lista.data.length === 0 ? (
-        <Vacio ilustracion="calendario" titulo="Todavía no hay periodos" accion={nuevo}>
-          Carga el semestre en curso para que los tableros cuenten por él.
+        <Vacio ilustracion="periodos" titulo="Todavía no hay periodos" accion={nuevo}>
+          Carga el periodo en curso para que los tableros cuenten por él.
         </Vacio>
       ) : (
         <ul className="flex flex-col gap-2">

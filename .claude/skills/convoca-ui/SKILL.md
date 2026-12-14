@@ -56,9 +56,13 @@ literal en un componente.
 - **Escudo UNDAC** (verde #25651B, oro #E1D319, rojo #AA291D, azul #1570D9), aclarados para
   leerse sobre tinta: `aprobado` #5FC777, `observado` #E9C24F, `rechazado` #F2766A, `apoyo`
   #6FA9F2. Los estados de un trámite hablan con los colores de la universidad.
-- Logos: `src/assets/marca/` (`undac`, `efpisc` y `-blanco` para usos monocromos). En la
-  interfaz se usan los `.webp` de 192 px de alto (nítidos hasta 64 px en 3x y 96 px en 2x) con
-  `<Logos alto={…}>`. Más grande que eso hace falta un original de mayor resolución.
+- Logos: `src/assets/marca/` (`undac`, `efpisc` y `-blanco` para usos monocromos), siempre con
+  `<Logos alto={…}>`: ofrece 64, 112 y 192 px de alto con `srcset` y el navegador baja el
+  justo (`scripts/logos.py` regenera los chicos). Nítidos hasta 64 px en 3x y 96 px en 2x; más
+  grande hace falta un original de mayor resolución. `diferido` debajo del pliegue (el pie);
+  `decorativo` cuando el nombre escrito va al lado (la marca): no se leen dos veces.
+- Favicon e iconos de la app: la marca de Convoca (el sello con el visto cian), no los escudos,
+  que a 16–32 px no se leen. Fuente en `scripts/iconos/`, se generan con `scripts/iconos.sh`.
 
 ## Capas (transparencias por niveles)
 
@@ -93,15 +97,37 @@ dudas, no brilla.
 
 - Títulos: Bricolage Grotesque 600, tracking -0.01em (el nombre «Convoca», -0.03em).
 - Cuerpo: Inter 15 px, interlineado 1.5.
-- **JetBrains Mono** (`font-cifra`): cifras, códigos de solicitud, fechas de firmas, rótulos
-  técnicos («PASO 02», «#capas»). El dato principal de un tablero, 56–88 px.
-- Etiquetas: 11–12 px, mayúsculas, tracking 0.08em, `text-texto-2`.
+- **JetBrains Mono** (`font-cifra`): cifras, códigos de trámite, fechas de firmas, rótulos
+  técnicos («PASO 02», «#capas»).
+- Las fuentes llegan recortadas (`scripts/fuentes.py`, `src/fuentes.css`): solo los caracteres
+  del castellano y **pesos 400 a 600**. Nada pide 700 (`strong`, `b` y `th` van en 600); un
+  peso o un caracter nuevo se agrega en el script, no importando otra fuente.
+
+Escala (px), y nada fuera de ella:
+
+| Tamaño  | Uso                                                          |
+| ------- | ------------------------------------------------------------ |
+| 11–12   | Etiquetas y rótulos (mayúsculas, tracking 0.08em, `texto-2`) |
+| 13      | Metadatos, notas, ayudas de campo                            |
+| 14      | Texto secundario, bajadas de piezas, botones de filtro       |
+| 15      | Cuerpo (el `html`)                                           |
+| 17–18   | Títulos de bloque: h2/h3 dentro de una tarjeta o panel       |
+| 20–24   | Títulos de tarjeta destacada, del dialogo, del sello         |
+| 28 / 32 | Título de pantalla (h1): celular / desde `sm`                |
+| 34–44   | Portadas: la galería, el login                               |
+| 28–40   | Cifras secundarias de un tablero (`font-cifra`)              |
+| 56–88   | El dato principal de un tablero (`font-cifra`)               |
 
 ## Forma
 
-- Radios: 12 px tarjetas, 8 px controles, 6 px chips.
-- Espaciado sobre base de 12 px. Retícula del fondo: 24 px, más marcada cada 96 px.
-- Objetivos táctiles de 44 px; se diseña primero a 375 px.
+- Radios: solo los tokens: `rounded-tarjeta` (12 px), `rounded-control` (8 px), `rounded-chip`
+  (6 px) y `rounded-full` para puntos y anillos. Nunca `rounded-[…]` ni `rounded-md`.
+- Espaciado en la retícula de 4 px de Tailwind: dentro de un control, pasos de 2–8 px
+  (`gap-1.5`, `px-3`); entre piezas 12–16 px (`gap-3`, `gap-4`); entre bloques 24 px o más.
+  Sin valores arbitrarios (`p-[…]`) salvo las zonas seguras del sistema. Retícula del fondo:
+  24 px, más marcada cada 96 px.
+- Objetivos táctiles de 44 px. **Se diseña primero a 360 px** (el celular Android barato), y
+  todo tiene que caber ahí sin desplazamiento lateral.
 
 ## Movimiento (sistema)
 
@@ -128,6 +154,24 @@ Cada cosa que se mueve tiene nombre y duración (`src/ui/movimiento.ts` para mot
   latidos.
 - Rendimiento: `make rendimiento` mide navegación y scroll con la CPU 4× más lenta. Si algo se
   arrastra, se simplifica (menos cosas animándose a la vez; nunca más desenfoque).
+
+## Celular barato (rendimiento de carga)
+
+El estudiante tipo abre Convoca en un Android barato con datos móviles. Perfil de prueba:
+360 px, CPU 6× más lenta, 3G lenta (2 s de latencia, 50 kB/s). `make rendimiento` lo mide
+(`e2e/carga.spec.ts`) y falla si se pasa del presupuesto; `make celular` corre ahí el guion v1
+entero. Números y por qué, en `docs/rendimiento.md`.
+
+- **Cada pantalla es su propio pedazo de JS** (`src/rutas.ts`). En el paquete principal solo
+  van el login, el marco y la sesión: una pantalla nueva entra en `PANTALLAS` y `RUTAS`, nunca
+  importada directo en `Aplicacion`.
+- **Movimiento con `m.`, nunca `motion.`**: `LazyMotion strict` (main.tsx) lleva lo básico
+  en el paquete principal y las animaciones de layout llegan aparte (`funciones-movimiento`).
+  Un `motion.div` falla a propósito: traería toda la librería.
+- Una dependencia nueva para la web se mide antes (`make rendimiento`): a 50 kB/s, cada 50 kB
+  comprimidos son un segundo más.
+- Mientras llega una pantalla, `PantallaCargando` (esqueleto). Si su JS no llega (sin señal),
+  `LimiteDeError` lo dice con `PaginaError` en vez de dejarla en blanco.
 
 ## Estructura común (todas las pantallas)
 
@@ -161,12 +205,77 @@ Cada cosa que se mueve tiene nombre y duración (`src/ui/movimiento.ts` para mot
 - Datos reales (`/api/tableros/*`); con pocos datos, estado vacío. Ranking entre
   **promociones**, nunca entre personas.
 
+## Ilustraciones, avisos y errores
+
+- Un solo juego de ilustraciones (`ui/Ilustracion.tsx`, nombres en `ui/ilustraciones.ts`):
+  trazo de 1,5 en tinta (`currentColor` con `texto-2`), **un solo acento cian**, sobre el mismo
+  horizonte de cerros de Pasco. Sin rellenos de color, sin personas con cara, sin texto dentro.
+  Un dibujo nuevo entra al `USOS` de la galería (un `Record`: sin uso no compila).
+- Cada estado vacío usa `<Vacio ilustracion=…>`; nunca un párrafo suelto que diga «no hay».
+- Páginas enteras que avisan: `PaginaAviso` (ilustración, rótulo técnico en monoespaciada,
+  título corto, una frase y qué hacer). La 404 (`sendero`), el error general (`castillete`) y
+  la pantalla que no se pudo bajar (`senal`) son `PaginaError` dentro de `LimiteDeError`.
+- Sin conexión: `AvisoConexion` flota abajo sin mover nada; lo que se guarda queda en pausa y
+  sale solo al volver la señal. Con conexión aparente no se reintenta solo (podría duplicar).
+
+## Palabras
+
+**Tono**: de tú, castellano del Perú (celular, no móvil; archivo, no fichero), frases cortas
+que dicen qué pasó y qué hacer. Sin jerga técnica, sin inglés, sin códigos ni números de estado.
+
+**Glosario**: una palabra por cosa en toda la interfaz, aunque el código diga otra:
+
+| Se dice                | Nunca                         | Qué es (en el código)                                  |
+| ---------------------- | ----------------------------- | ------------------------------------------------------ |
+| trámite (el)           | solicitud, pedido, expediente | `solicitud`: lo que se llena y se firma                |
+| tipo de trámite        | trámite (para el tipo)        | `tipoTramite`: permiso, visita técnica, movilidad…     |
+| permiso                | autorización                  | lo que da un trámite aprobado para ir a un evento      |
+| evento                 | convocatoria, actividad       | `evento`: hackatón, congreso, concurso de la cartelera |
+| cartelera              | catálogo, agenda              | la lista de eventos                                    |
+| periodo                | semestre, ciclo (el lapso)    | `periodo`: 26A, 26B, el tramo del año                  |
+| semestre               | ciclo, nivel                  | `ciclo`: el nivel del estudiante (1.º a 10.º semestre) |
+| estudiante             | alumno, usuario               | `ESTUDIANTE`                                           |
+| cuenta                 | usuario, perfil               | `usuario`: el acceso de una persona                    |
+| padrón                 | lista, nómina                 | `padron`: estudiantes de la escuela                    |
+| bandeja                | pendientes, inbox             | lo que espera tu firma                                 |
+| firma / firmar         | aprobación (para el acto)     | `aprobacion`: la decisión de un paso                   |
+| paso                   | nivel, etapa                  | `nivel` de la cadena de firmas                         |
+| cadena de firmas       | flujo, workflow               | los pasos de un tipo de trámite                        |
+| observar / observación | devolver, rechazar parcial    | `OBSERVAR`: vuelve al estudiante para corregir         |
+| aviso                  | notificación                  | `aviso` (la campana)                                   |
+| código (de trámite)    | ID, número                    | `codigo`                                               |
+
+Así lo dice la UNDAC: «periodo 26A» y «noveno semestre» (cuadros de mérito de e-UNDAC).
+
+Los estados de un trámite van en masculino (Enviado, Observado, Aprobado, Rechazado, Cerrado):
+hablan del trámite.
+
+**Errores**: cada código de la API (`CODIGOS_ERROR` en `@convoca/compartido`) tiene su frase en
+`MENSAJES_ERROR` (`utils/errores.ts`, un `Record`: un código nuevo no compila sin su mensaje).
+`null` solo si la API ya trae la frase con el dato que importa (intentos que quedan, cuánto
+esperar). «Te falta adjuntar la constancia», nunca «Error 422».
+
+**Pestañas**: cada pantalla con su título, «Bandeja · Convoca» (`TITULOS` en `rutas.ts`).
+
+## Accesibilidad
+
+`e2e/accesibilidad.spec.ts` corre axe (WCAG 2.1 A y AA) en cada pantalla a 360 y 1280 px y en
+los estados que abren algo encima; cero fallas serias o críticas. Además recorre con Tab:
+todo se usa con teclado y el foco siempre se ve.
+
+- Un `aria-label` nunca contradice el texto visible: si el enlace ya dice «Convoca», su nombre
+  empieza por «Convoca» (mejor: sin `aria-label` y con un `sr-only` que complete).
+- Botones solo con icono: `aria-label` siempre. Iconos junto a texto: `aria-hidden`.
+- `dl` con `dt`/`dd` directos o envueltos en un solo `div`; nada en medio.
+- Una zona que se desliza a los lados (tablas) lleva `tabIndex={0}`, `role="region"` y nombre.
+
 ## Reglas que no se rompen
 
 - Todo componente nuevo entra a la galería en todos sus estados, o no existe.
 - Todo estado vacío: ilustración sencilla, frase y acción. Esqueletos, nunca spinners.
 - EstadoChip: color + icono + texto, siempre los tres.
 - Contraste AA en cada capa; el color nunca es lo único que transmite el significado.
-- Textos en español, de tú, sin jerga técnica: «Te falta adjuntar la constancia», no «Error 422».
+- Textos en español, de tú, con las palabras del glosario: «Te falta adjuntar la constancia»,
+  no «Error 422».
 - Iconos de lucide-react; nada de emojis como iconos.
 - Capturas de cada etapa del rediseño: `make capturas-rediseno R=rN` → `docs/rediseno/rN/`.

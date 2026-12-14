@@ -27,8 +27,8 @@ const ACCIONES: Record<
   }
 > = {
   APROBAR: {
-    titulo: '¿Apruebas esta solicitud?',
-    bajada: 'Pasa al siguiente paso o, si eres el último, queda aprobada.',
+    titulo: '¿Apruebas este trámite?',
+    bajada: 'Pasa al siguiente paso o, si eres el último, queda aprobado.',
     boton: 'Sí, aprobar',
     variante: 'aprobar',
     icono: Check,
@@ -43,7 +43,7 @@ const ACCIONES: Record<
     ayuda: 'Explica qué corregir en cada campo marcado.',
   },
   RECHAZAR: {
-    titulo: '¿Rechazas esta solicitud?',
+    titulo: '¿Rechazas este trámite?',
     bajada: 'El trámite termina aquí y no se puede reenviar.',
     boton: 'Sí, rechazar',
     variante: 'rechazar',
@@ -158,7 +158,7 @@ function Formulario({
           campo === 'comentario'
             ? accion === 'OBSERVAR'
               ? 'Escribe qué debe corregir: el estudiante lo leerá.'
-              : 'Escribe por qué la rechazas: el estudiante lo leerá.'
+              : 'Escribe por qué lo rechazas: el estudiante lo leerá.'
             : problema.message;
       }
     }

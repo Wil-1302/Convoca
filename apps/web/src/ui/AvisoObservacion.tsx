@@ -39,7 +39,7 @@ export function AvisoObservacion({
         <h2 id="titulo-observacion" className="mt-0.5 text-[18px]">
           {quien} ({rol}) pidió correcciones
         </h2>
-        {comentario && <p className="mt-2 text-[16px]">«{comentario}»</p>}
+        {comentario && <p className="mt-2 text-[15px]">«{comentario}»</p>}
         {campos.length > 0 && (
           <div className="mt-3">
             <p className="text-[12px] font-medium tracking-[0.08em] text-texto-2 uppercase">

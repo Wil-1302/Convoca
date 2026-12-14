@@ -82,7 +82,7 @@ export function PiezasMando() {
             valor={27}
             unidad="de 121 estudiantes"
             frase="El 22 % de la escuela fue a al menos un evento con permiso aprobado."
-            lateral={<CifraMenor etiqueta="solicitudes abiertas">19</CifraMenor>}
+            lateral={<CifraMenor etiqueta="trámites abiertos">19</CifraMenor>}
           />
         </Muestra>
         <Muestra nombre="Pieza · Etiqueta" nota="Etiqueta, contenido, frase y enlace.">
@@ -161,7 +161,7 @@ export function PiezasMando() {
             <Semaforo luz="rojo" conTexto />
           </div>
         </Muestra>
-        <Muestra ancha nombre="LineaTemporal" nota="El semestre con el marcador de hoy.">
+        <Muestra ancha nombre="LineaTemporal" nota="El periodo con el marcador de hoy.">
           <LineaTemporal semestre={SEMESTRE} eventos={TABLERO_ESTUDIANTE.eventos} />
         </Muestra>
         <Muestra

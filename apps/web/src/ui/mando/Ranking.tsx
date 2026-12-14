@@ -31,11 +31,11 @@ export function PiezaRanking({
       id={id}
       etiqueta={`Promociones · ${ranking.semestre ?? 'sin periodo'}`}
       accesorio={<Trophy aria-hidden className="size-4 text-texto-3" />}
-      frase="Qué parte de cada promoción fue a un evento con permiso este semestre."
+      frase="Qué parte de cada promoción fue a un evento con permiso este periodo."
     >
       {!algunaParticipo ? (
         <Vacio
-          ilustracion="sello"
+          ilustracion="cumbre"
           titulo="Todavía nadie abre la temporada"
           className="border-borde py-6"
         >

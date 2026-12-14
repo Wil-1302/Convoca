@@ -160,7 +160,7 @@ function Bloque({
   return (
     <section className="flex flex-col gap-2 rounded-control border border-borde bg-elevada p-3 sm:p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[16px]">{titulo}</h3>
+        <h3 className="text-[17px]">{titulo}</h3>
         {onEditar && (
           <Boton variante="fantasma" icono={PenLine} onClick={onEditar}>
             Editar
@@ -530,7 +530,7 @@ export function FormularioDinamico({
             <Campo
               etiqueta="Docente responsable"
               obligatorio
-              ayuda="Firma el primer paso de tu solicitud."
+              ayuda="Firma el primer paso de tu trámite."
               error={errorDe('docenteResponsableId')}
               guardado={guardados.has('docenteResponsableId')}
               observado={marcados.has('docenteResponsableId')}

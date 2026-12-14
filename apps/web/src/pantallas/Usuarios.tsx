@@ -53,7 +53,7 @@ export function Usuarios() {
 
   if (!esAdmin) {
     return (
-      <Vacio ilustracion="carpeta" titulo="Esta pantalla es de la administración">
+      <Vacio ilustracion="acceso" titulo="Esta pantalla es de la administración">
         Aquí se crean las cuentas del personal y se asignan sus roles.
       </Vacio>
     );
@@ -63,7 +63,7 @@ export function Usuarios() {
     <>
       <Encabezado
         antetitulo="Administración"
-        titulo="Usuarios"
+        titulo="Cuentas"
         bajada="Cuentas del personal y sus roles. Los estudiantes crean la suya desde el padrón."
         accion={
           <Boton
@@ -138,7 +138,7 @@ export function Usuarios() {
       ) : lista.isError ? (
         <MensajeError error={lista.error} onReintentar={() => void lista.refetch()} />
       ) : lista.data.length === 0 ? (
-        <Vacio ilustracion="lupa" titulo="Ninguna cuenta coincide">
+        <Vacio ilustracion="busqueda" titulo="Ninguna cuenta coincide">
           Prueba con otro nombre o elige «Todas las cuentas».
         </Vacio>
       ) : (

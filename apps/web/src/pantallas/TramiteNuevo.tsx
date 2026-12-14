@@ -80,7 +80,7 @@ export function TramiteNuevo() {
 
   if (tipoInicial && !error) {
     return (
-      <Cargando etiqueta="Preparando tu solicitud">
+      <Cargando etiqueta="Preparando tu trámite">
         <div className="flex flex-col gap-3">
           <EsqueletoFila />
           <EsqueletoFila />

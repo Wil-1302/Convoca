@@ -24,6 +24,7 @@ import {
   EstadoSolicitud,
   construirEsquemaDatos,
   type Campo,
+  type CodigoError,
   type RolUsuario,
 } from '@convoca/compartido';
 import { AppError } from '../../lib/app-error.js';
@@ -112,8 +113,9 @@ const ROLES_DOCENTE_RESPONSABLE: readonly RolUsuario[] = ['DOCENTE', 'TUTOR'];
 
 // --- Errores -------------------------------------------------------------------
 
-const conflicto = (codigo: string, mensaje: string): AppError => new AppError(409, codigo, mensaje);
-const invalida = (codigo: string, mensaje: string, detalles?: unknown): AppError =>
+const conflicto = (codigo: CodigoError, mensaje: string): AppError =>
+  new AppError(409, codigo, mensaje);
+const invalida = (codigo: CodigoError, mensaje: string, detalles?: unknown): AppError =>
   new AppError(400, codigo, mensaje, detalles);
 
 // --- Cadena --------------------------------------------------------------------

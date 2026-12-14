@@ -219,7 +219,11 @@ async function validarDatos(
           ? 0
           : await tx.documento.count({ where: { id: { in: archivos }, solicitudId } });
       if (propios !== new Set(archivos).size) {
-        throw new AppError(400, 'ARCHIVO_INVALIDO', 'Un archivo no pertenece a esta solicitud');
+        throw new AppError(
+          400,
+          'ARCHIVO_INVALIDO',
+          'Uno de los archivos no es de este trámite: vuelve a subirlo.',
+        );
       }
     }
   }
@@ -740,15 +744,15 @@ export async function agregarParticipante(
     try {
       await enviarCorreo({
         para: aviso.correo,
-        asunto: `Te agregaron a una solicitud en Convoca`,
+        asunto: `Te agregaron a un trámite en Convoca`,
         texto: [
           `Hola, ${aviso.nombres}:`,
           '',
-          `Te agregaron a la solicitud de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
-          'cuenta para seguirla.',
+          `Te agregaron al trámite de ${aviso.tramite} (${aviso.codigo}) en Convoca; crea tu`,
+          'cuenta para seguirlo.',
           '',
           `La armó ${aviso.quien}. Crea tu cuenta con este correo (${aviso.correo}): apenas`,
-          'la crees, la solicitud aparece en tus trámites.',
+          'la crees, el trámite aparece en tus trámites.',
           '',
           `Convoca · ${ESCUELA.corto}`,
         ].join('\n'),

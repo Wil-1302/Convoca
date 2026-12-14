@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { pdfCuadroDeMerito } from '../apps/api/test/pdf-merito';
-import { entrar } from './apoyo';
+import { entrar, nuevaPagina } from './apoyo';
 import { BUZON_E2E } from './entorno';
 
 /**
- * Padron y cuentas, de punta a punta y a 375 px, con un padron inventado:
+ * Padron y cuentas, de punta a punta y a 360 px, con un padron inventado:
  *   1. El admin importa un PDF de cuadro de merito y un CSV; en la vista previa corrige un
  *      correo repetido y confirma.
  *   2. Una estudiante de ese padron crea su cuenta con el codigo que le llega por correo y
@@ -33,18 +33,6 @@ function codigoPara(correo: string): string {
     if (mensaje.para === correo && codigo) return codigo;
   }
   throw new Error(`No llego ningun codigo a ${correo} (${lineas.length} correos en ${BUZON_E2E})`);
-}
-
-async function nuevaPagina(navegador: Browser): Promise<Page> {
-  const contexto = await navegador.newContext({
-    viewport: { width: 375, height: 812 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-    locale: 'es-PE',
-    timezoneId: 'America/Lima',
-  });
-  return contexto.newPage();
 }
 
 const menu = (pagina: Page, nombre: string) =>
@@ -123,7 +111,7 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     await expect(estudiante.getByText('Rosa Elena Condori Huaman')).toBeVisible();
     await estudiante.getByLabel('Contraseña', { exact: true }).fill('mi-clave-de-prueba');
     await estudiante.getByLabel('Repite la contraseña').fill('mi-clave-de-prueba');
-    await estudiante.getByLabel('Ciclo que cursas').selectOption('3');
+    await estudiante.getByLabel('Semestre que cursas').selectOption('3');
     await estudiante.getByRole('button', { name: 'Python' }).click();
     await sacar(estudiante, 'registro-03-cuenta');
     await estudiante.getByRole('button', { name: 'Crear mi cuenta' }).click();
@@ -143,7 +131,7 @@ test('padron: el admin importa, una estudiante se registra y entra', async ({ br
     const fila = admin.getByRole('listitem').filter({ hasText: 'rcondorih@undac.edu.pe' });
     await expect(fila.getByText('Con cuenta')).toBeVisible();
 
-    await menu(admin, 'Usuarios').click();
+    await menu(admin, 'Cuentas').click();
     await admin.getByRole('button', { name: 'Crear cuenta de personal' }).click();
     const ventana = admin.getByRole('dialog', { name: 'Crear cuenta de personal' });
     await ventana.getByLabel('Correo').fill('nueva.docente@convoca.test');

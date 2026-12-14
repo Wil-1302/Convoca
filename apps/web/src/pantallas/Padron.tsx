@@ -217,7 +217,7 @@ export function Padron() {
 
   if (!puedeVer) {
     return (
-      <Vacio ilustracion="carpeta" titulo="Esta pantalla es de dirección y administración">
+      <Vacio ilustracion="acceso" titulo="Esta pantalla es de dirección y administración">
         El padrón de estudiantes solo lo ven la dirección y la administración de la escuela.
       </Vacio>
     );
@@ -346,12 +346,12 @@ export function Padron() {
         <MensajeError error={lista.error} onReintentar={() => void lista.refetch()} />
       ) : estudiantes.length === 0 ? (
         Object.keys(filtros).length > 0 ? (
-          <Vacio ilustracion="lupa" titulo="Nadie coincide con esa búsqueda">
+          <Vacio ilustracion="busqueda" titulo="Nadie coincide con esa búsqueda">
             Prueba con otro apellido o quita los filtros.
           </Vacio>
         ) : (
           <Vacio
-            ilustracion="carpeta"
+            ilustracion="padron"
             titulo="El padrón está vacío"
             accion={
               esAdmin && (

@@ -1,5 +1,5 @@
 import { ESCUELA } from '@convoca/compartido';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Fondo } from '../../layout/Fondo';
@@ -33,16 +33,17 @@ export function MarcoAcceso({
     <div className="relative flex min-h-dvh flex-col">
       <Fondo />
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 md:py-10">
-        <Link to="/entrar" className="flex w-fit items-center gap-4" aria-label="Convoca, entrar">
-          <Logos alto={40} />
+        <Link to="/entrar" className="flex w-fit items-center gap-4">
+          <Logos alto={40} decorativo />
           <span className="flex flex-col">
             <span className="text-[22px] leading-none tracking-[-0.03em]">Convoca</span>
             <span className="font-cifra text-[11px] tracking-[0.08em] text-texto-2 uppercase">
               {ESCUELA.corto}
             </span>
           </span>
+          <span className="sr-only">, ir a entrar</span>
         </Link>
-        <motion.section
+        <m.section
           {...variantesPagina}
           aria-labelledby="titulo-acceso"
           className="flex flex-col gap-5 rounded-tarjeta border border-borde-fuerte bg-elevada p-5 sm:p-8"
@@ -58,7 +59,7 @@ export function MarcoAcceso({
           </div>
           {pasos && <Pasos pasos={pasos} actual={actual} />}
           {children}
-        </motion.section>
+        </m.section>
         {pie && (
           <div className="flex flex-col gap-2 text-center text-[14px] text-texto-2">{pie}</div>
         )}

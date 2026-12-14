@@ -1,5 +1,5 @@
 import { Bell, CheckCheck } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAvisos, useMarcarLeido } from '../api/consultas';
@@ -64,7 +64,7 @@ export function Campana() {
 
       <AnimatePresence>
         {abierta && (
-          <motion.div
+          <m.div
             id={panelId}
             role="dialog"
             aria-label="Avisos"
@@ -78,7 +78,7 @@ export function Campana() {
             )}
           >
             <div className="flex items-center justify-between border-b border-borde px-4 py-3">
-              <h2 className="text-[16px]">Avisos</h2>
+              <h2 className="text-[17px]">Avisos</h2>
               {noLeidos > 0 && (
                 <span className="text-[13px] text-texto-2 tabular-nums">{noLeidos} sin leer</span>
               )}
@@ -103,7 +103,7 @@ export function Campana() {
                   onReintentar={() => void consulta.refetch()}
                 />
               ) : consulta.data.avisos.length === 0 ? (
-                <Vacio ilustracion="campana" titulo="Todo al día" className="m-3 border-0">
+                <Vacio ilustracion="avisos" titulo="Todo al día" className="m-3 border-0">
                   Aquí te avisaremos cuando alguien revise tus trámites o te toque firmar uno.
                 </Vacio>
               ) : (
@@ -159,7 +159,7 @@ export function Campana() {
                 </button>
               </div>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

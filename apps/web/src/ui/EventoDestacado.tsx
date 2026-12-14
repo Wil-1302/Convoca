@@ -18,7 +18,6 @@ export function EventoDestacado({ evento }: { evento: EventoResumen }) {
   return (
     <Link
       to={`/eventos/${evento.id}`}
-      aria-label={`Destacado: ${evento.titulo}`}
       className="group se-eleva grid overflow-hidden rounded-tarjeta border border-borde bg-superficie hover:border-borde-fuerte md:grid-cols-[1.35fr_1fr]"
     >
       <PortadaEvento

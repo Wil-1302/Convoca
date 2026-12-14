@@ -5,6 +5,7 @@
 export * from './enums.js';
 export * from './texto.js';
 export * from './respuesta.js';
+export * from './errores.js';
 export * from './auth.js';
 export * from './eventos.js';
 export * from './tramites.js';

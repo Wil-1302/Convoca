@@ -101,6 +101,16 @@ server {
         try_files $uri =404;
     }
 
+    # El manifiesto para instalar la app: con su tipo aunque el mime.types de la imagen no lo
+    # traiga (si llegara como octet-stream, el navegador no lo lee).
+    location = /manifest.webmanifest {
+        include /etc/nginx/generado/cabeceras.inc;
+        add_header Cache-Control "no-cache" always;
+        types { }
+        default_type application/manifest+json;
+        try_files $uri =404;
+    }
+
     # SPA: cualquier otra ruta la resuelve React. index.html no se guarda en cache, para que
     # un despliegue nuevo se vea al recargar.
     location / {

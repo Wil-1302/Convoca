@@ -179,7 +179,7 @@ async function avisar(
   const firmantes = await firmantesDePaso(paso.rolAprobador, fila.docenteResponsableId);
   await crearAvisos(tx, {
     usuarioIds: firmantes.filter((id) => id !== actorId),
-    titulo: 'Tienes una solicitud por revisar',
+    titulo: 'Tienes un trámite por revisar',
     cuerpo: `${fila.codigo} · ${fila.tipoTramite.nombre} de ${nombreDe(fila.solicitante)}.`,
     enlace: `/bandeja/${fila.id}`,
   });
@@ -214,7 +214,7 @@ export async function enviar(id: number, usuario: UsuarioAutenticado): Promise<D
         tx,
         fila,
         nueva,
-        { titulo: `Se envió la solicitud ${fila.codigo}`, cuerpo: quienSigue(fila, nueva) },
+        { titulo: `Se envió el trámite ${fila.codigo}`, cuerpo: quienSigue(fila, nueva) },
         usuario.id,
       );
     } else {
@@ -231,7 +231,7 @@ export async function enviar(id: number, usuario: UsuarioAutenticado): Promise<D
         fila,
         nueva,
         {
-          titulo: `Se reenvió la solicitud ${fila.codigo}`,
+          titulo: `Se reenvió el trámite ${fila.codigo}`,
           cuerpo: `Con las correcciones. ${quienSigue(fila, nueva)}`,
         },
         usuario.id,
@@ -255,22 +255,22 @@ function mensajeDecision(
   switch (decision) {
     case 'OBSERVADA':
       return {
-        titulo: `Tu solicitud ${fila.codigo} tiene observaciones`,
+        titulo: `Tu trámite ${fila.codigo} tiene observaciones`,
         cuerpo: `${firmante}: «${comentario}» Corrígela y vuelve a enviarla.`,
       };
     case 'RECHAZADA':
       return {
-        titulo: `Tu solicitud ${fila.codigo} fue rechazada`,
+        titulo: `Tu trámite ${fila.codigo} fue rechazado`,
         cuerpo: `${firmante}: «${comentario}»`,
       };
     default:
       return nueva.estado === 'APROBADA'
         ? {
-            titulo: `Tu solicitud ${fila.codigo} fue aprobada`,
+            titulo: `Tu trámite ${fila.codigo} fue aprobado`,
             cuerpo: `${fila.tipoTramite.nombre}: firmaron todos los pasos.`,
           }
         : {
-            titulo: `Tu solicitud ${fila.codigo} avanzó`,
+            titulo: `Tu trámite ${fila.codigo} avanzó`,
             cuerpo: `${firmante} la aprobó. ${quienSigue(fila, nueva)}`,
           };
   }
@@ -478,8 +478,8 @@ async function omitirPaso(id: number, esperabaDesde: Date, ahora: Date): Promise
       {
         titulo:
           nueva.estado === 'APROBADA'
-            ? `Tu solicitud ${fila.codigo} fue aprobada`
-            : `Tu solicitud ${fila.codigo} avanzó`,
+            ? `Tu trámite ${fila.codigo} fue aprobado`
+            : `Tu trámite ${fila.codigo} avanzó`,
         cuerpo: `${NOMBRES_ROL[paso.rolAprobador]}: ${motivo} ${quienSigue(fila, nueva)}`.trim(),
       },
       null,

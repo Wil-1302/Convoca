@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Children, createContext, useContext, type ReactNode } from 'react';
 import { EASE_SALIDA, MOVIMIENTO } from './movimiento';
 
@@ -33,7 +33,7 @@ export function ElementoCascada({
 }) {
   const posicion = useContext(PosicionCascada);
   return (
-    <motion.li
+    <m.li
       className={className}
       initial={{ opacity: 0, y: MOVIMIENTO.cascada.desplazamiento }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -45,6 +45,6 @@ export function ElementoCascada({
       }}
     >
       {children}
-    </motion.li>
+    </m.li>
   );
 }

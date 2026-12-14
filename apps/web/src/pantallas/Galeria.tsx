@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Fondo } from '../layout/Fondo';
 import { Marca } from '../layout/Marca';
 import { variantesPagina } from '../ui/movimiento';
@@ -7,6 +7,7 @@ import { Cartelera } from './galeria/Cartelera';
 import { Componentes, Estructura } from './galeria/Componentes';
 import { Cuentas } from './galeria/Cuentas';
 import { Fundamentos } from './galeria/Fundamentos';
+import { Ilustraciones } from './galeria/Ilustraciones';
 import { PiezasMando, Tableros } from './galeria/Mando';
 import { Tramites } from './galeria/Tramites';
 
@@ -24,6 +25,7 @@ const INDICE = [
   ['mando', 'Mando'],
   ['tableros', 'Tableros'],
   ['cuentas', 'Cuentas'],
+  ['ilustraciones', 'Ilustraciones'],
 ] as const;
 
 /**
@@ -57,7 +59,7 @@ export function Galeria() {
           </nav>
         </div>
       </header>
-      <motion.main
+      <m.main
         {...variantesPagina}
         className="mx-auto flex max-w-6xl flex-col gap-14 px-3 pt-8 pb-16 sm:px-6"
       >
@@ -80,7 +82,8 @@ export function Galeria() {
         <PiezasMando />
         <Tableros />
         <Cuentas />
-      </motion.main>
+        <Ilustraciones />
+      </m.main>
     </div>
   );
 }

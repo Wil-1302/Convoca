@@ -121,7 +121,7 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
           unidad={datos.participaciones === 1 ? 'evento' : 'eventos'}
           frase={
             datos.participaciones === 0
-              ? 'Todavía no vas a ningún evento con permiso este semestre. Mira los cierres de abajo.'
+              ? 'Todavía no vas a ningún evento con permiso este periodo. Mira los cierres de abajo.'
               : 'Fuiste (o vas) con permiso aprobado. Cada uno cuenta para tus insignias y tu promoción.'
           }
           lateral={
@@ -145,11 +145,11 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
           >
             {datos.tramites.length === 0 ? (
               <Vacio
-                ilustracion="carpeta"
+                ilustracion="tramites"
                 titulo="No tienes trámites abiertos"
                 className="border-borde py-6"
               >
-                Cuando pidas un permiso, aquí verás en qué paso va.
+                Cuando inicies un trámite, aquí verás en qué paso va.
               </Vacio>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -167,19 +167,19 @@ export function TableroEstudiante({ datos }: { datos: Datos }) {
             id="pieza-semestre"
             etiqueta={
               datos.semestre
-                ? `Eventos del semestre ${datos.semestre.codigo}`
-                : 'Eventos del semestre'
+                ? `Eventos del periodo ${datos.semestre.codigo}`
+                : 'Eventos del periodo'
             }
             enlace={{ a: '/cartelera', texto: 'Ir a la cartelera' }}
           >
             {!datos.semestre || datos.eventos.length === 0 ? (
               <Vacio
                 ilustracion="calendario"
-                titulo="Este semestre aún no tiene eventos"
+                titulo="Este periodo aún no tiene eventos"
                 className="border-borde py-6"
                 accion={<BotonEnlace to="/eventos/nuevo">Publicar un evento</BotonEnlace>}
               >
-                Si conoces una convocatoria, publícala para que dirección la verifique.
+                Si conoces un evento, publícalo para que dirección lo verifique.
               </Vacio>
             ) : (
               <LineaTemporal semestre={datos.semestre} eventos={datos.eventos} />

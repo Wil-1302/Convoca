@@ -123,7 +123,7 @@ export function Participantes({
               onChange={(e) => {
                 setBusqueda(e.target.value);
               }}
-              placeholder="Nombre o código de alumno"
+              placeholder="Nombre o código de estudiante"
               className="pl-10"
               autoComplete="off"
             />

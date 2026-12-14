@@ -6,6 +6,7 @@ import { fechaLarga, hora, hoyEnLima, isoDeLima } from '../utils/formato';
 import { MODALIDADES } from './catalogos';
 import { cx } from './cx';
 import { Bloque } from './Esqueleto';
+import { Vacio } from './Vacio';
 
 /**
  * Calendario de la cartelera, hecho a mano (sin libreria). En pantallas medianas, el mes en
@@ -133,7 +134,6 @@ export function CalendarioEventos({
                 <div
                   role="gridcell"
                   key={dia ?? `hueco-${j}`}
-                  aria-label={dia ? fechaLarga(dia) : undefined}
                   className={cx(
                     'flex min-h-28 min-w-0 flex-col gap-1 border-r border-borde p-1.5 last:border-r-0',
                     !dia && 'bg-texto/[0.02]',
@@ -146,7 +146,9 @@ export function CalendarioEventos({
                         esHoy ? 'bg-acento font-medium text-invertido' : 'text-texto-2',
                       )}
                     >
-                      {Number(dia.slice(8))}
+                      <span aria-hidden>{Number(dia.slice(8))}</span>
+                      {/* La fecha entera para el lector de pantalla; a la vista, el numero. */}
+                      <span className="sr-only">{fechaLarga(dia)}</span>
                     </span>
                   )}
                   {cargando && dia && j % 3 === i % 2 ? (
@@ -191,9 +193,13 @@ export function CalendarioEventos({
             ))}
           </div>
         ) : conEventos.length === 0 ? (
-          <p className="rounded-tarjeta border border-borde bg-superficie p-4 text-[14px] text-texto-2">
-            No hay eventos en {tituloMes(mes).toLowerCase()}.
-          </p>
+          <Vacio
+            ilustracion="calendario"
+            titulo={`No hay eventos en ${tituloMes(mes).toLowerCase()}`}
+            className="py-6"
+          >
+            Prueba con el mes siguiente o mira la lista.
+          </Vacio>
         ) : (
           <ol className="flex flex-col gap-4">
             {conEventos.map((dia) => (

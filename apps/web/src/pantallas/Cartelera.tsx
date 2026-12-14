@@ -158,7 +158,7 @@ export function Cartelera() {
     <>
       <Encabezado
         titulo="Cartelera"
-        bajada="Hackatones, congresos y convocatorias para la escuela."
+        bajada="Hackatones, congresos y concursos para la escuela."
         accion={
           <BotonEnlace to="/eventos/nuevo" icono={Plus}>
             Publicar un evento
@@ -220,7 +220,7 @@ export function Cartelera() {
                     cambiar({ modalidad: valor });
                   }}
                   className={cx(
-                    'min-h-10 flex-1 rounded-[6px] px-3 text-[14px] font-medium whitespace-nowrap transition-colors duration-150',
+                    'min-h-10 flex-1 rounded-chip px-3 text-[14px] font-medium whitespace-nowrap',
                     activo ? 'bg-texto text-invertido' : 'text-texto-2 hover:bg-texto/5',
                   )}
                 >
@@ -236,7 +236,8 @@ export function Cartelera() {
               onChange={(e) => {
                 cambiar({ tipo: e.target.value });
               }}
-              className="min-w-0"
+              compacto
+              claseCaja="min-w-0"
             >
               <option value="">Todos los tipos</option>
               {Object.values(TipoEvento).map((t) => (
@@ -251,7 +252,8 @@ export function Cartelera() {
               onChange={(e) => {
                 cambiar({ tema: e.target.value });
               }}
-              className="min-w-0"
+              compacto
+              claseCaja="min-w-0"
             >
               <option value="">Todos los temas</option>
               {temas.map((tema) => (
@@ -267,7 +269,8 @@ export function Cartelera() {
                 onChange={(e) => {
                   cambiar({ cuando: e.target.value });
                 }}
-                className="min-w-0"
+                compacto
+                claseCaja="col-span-2 min-w-0 sm:col-span-1"
               >
                 <option value="">Cualquier fecha</option>
                 {Object.entries(CUANDO).map(([valor, { texto: nombre }]) => (
@@ -320,7 +323,7 @@ export function Cartelera() {
       ) : eventos.length === 0 ? (
         hayFiltros ? (
           <Vacio
-            ilustracion="lupa"
+            ilustracion="busqueda"
             titulo="No hay eventos con esos filtros"
             accion={<Boton onClick={limpiar}>Quitar filtros</Boton>}
           >
@@ -328,7 +331,7 @@ export function Cartelera() {
           </Vacio>
         ) : (
           <Vacio
-            ilustracion="calendario"
+            ilustracion="cartelera"
             titulo="Todavía no hay eventos publicados"
             accion={
               <BotonEnlace to="/eventos/nuevo" icono={Plus}>

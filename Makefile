@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API     := npm run --workspace @convoca/api
 
-.PHONY: capturas-rediseno rendimiento help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
+.PHONY: capturas-rediseno rendimiento celular help install env infra dev dev-api dev-web migrate seed seed-demo agregador test logs down lint format typecheck e2e \
         prod-secretos prod-up prod-inicial prod-respaldo prod-restaurar prod-logs prod-ps prod-down prod-check
 
 help: ## Muestra esta ayuda
@@ -64,12 +64,16 @@ format: ## Formatea con Prettier
 e2e: infra ## Prueba de punta a punta con Playwright (base <base>_e2e, recreada en cada corrida)
 	npm run e2e
 
-capturas-rediseno: infra ## Capturas del rediseno a 375 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2...)
+capturas-rediseno: infra ## Capturas del rediseno a 360 y 1280 px en docs/rediseno/$(R)/ (R=r1, r2... o final)
 	@test -n "$(R)" || (echo "Falta R, por ejemplo: make capturas-rediseno R=r1" && exit 1)
 	CAPTURAS_REDISENO=$(R) npm run e2e -- rediseno.spec.ts
+	@if [ -f docs/rediseno/$(R)/README.md ]; then npx prettier --write docs/rediseno/$(R)/README.md >/dev/null; fi
 
-rendimiento: infra ## Fluidez de navegacion y scroll con la CPU 4x mas lenta
-	RENDIMIENTO=1 npm run e2e -- rendimiento.spec.ts
+rendimiento: infra ## Fluidez (CPU 4x) y primera carga en un celular barato (360 px, CPU 6x, 3G lenta)
+	RENDIMIENTO=1 npm run e2e -- rendimiento.spec.ts carga.spec.ts
+
+celular: infra ## Guion v1 y registro con codigo enteros en el celular barato (tarda ~10 min)
+	RENDIMIENTO=1 npm run e2e -- --project=celular-barato
 
 typecheck: ## Verifica tipos en todos los workspaces
 	npm run typecheck

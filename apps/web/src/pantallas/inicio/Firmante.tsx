@@ -31,7 +31,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
         <DatoPrincipal
           etiqueta="Esperan tu firma"
           valor={datos.pendientes.length}
-          unidad={datos.pendientes.length === 1 ? 'solicitud' : 'solicitudes'}
+          unidad={datos.pendientes.length === 1 ? 'trámite' : 'trámites'}
           frase={
             datos.pendientes.length === 0
               ? 'Estás al día: nada espera tu decisión.'
@@ -60,11 +60,11 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
           >
             {datos.pendientes.length === 0 ? (
               <Vacio
-                ilustracion="bandeja"
+                ilustracion="aldia"
                 titulo="Nada espera tu firma"
                 className="border-borde py-6"
               >
-                Cuando una solicitud llegue a tu paso, aparecerá aquí con su semáforo.
+                Cuando un trámite llegue a tu paso, aparecerá aquí con su semáforo.
               </Vacio>
             ) : (
               <ul className="flex flex-col divide-y divide-borde">
@@ -103,7 +103,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
             frase={
               datos.respuestaHoras === null
                 ? 'Aún no decides nada en los últimos 90 días.'
-                : `Promedio desde que una solicitud llega a tu paso, en ${plural(datos.decisiones90, 'decisión', 'decisiones')} de los últimos 90 días.`
+                : `Promedio desde que un trámite llega a tu paso, en ${plural(datos.decisiones90, 'decisión', 'decisiones')} de los últimos 90 días.`
             }
           >
             <p className="font-cifra text-[40px] leading-none font-semibold tabular-nums">
@@ -118,7 +118,7 @@ export function TableroFirmante({ datos }: { datos: Datos }) {
             frase={
               resueltas === 0
                 ? 'Sin decisiones en los últimos 7 días.'
-                : `${plural(aprobadas, 'aprobada', 'aprobadas')} de ${resueltas} resueltas.`
+                : `${plural(aprobadas, 'aprobado', 'aprobados')} de ${resueltas} resueltos.`
             }
           >
             <Barras

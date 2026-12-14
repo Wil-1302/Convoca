@@ -37,7 +37,7 @@ export const NAVEGACION: ItemNavegacion[] = [
   { a: '/tramites', texto: 'Mis trámites', icono: FileText },
   { a: '/bandeja', texto: 'Bandeja', icono: Inbox, roles: ROLES_FIRMANTES },
   { a: '/admin/padron', texto: 'Padrón', icono: ListChecks, roles: ['ADMIN', 'DIRECTOR'] },
-  { a: '/admin/usuarios', texto: 'Usuarios', icono: UsersRound, roles: ['ADMIN'] },
+  { a: '/admin/usuarios', texto: 'Cuentas', icono: UsersRound, roles: ['ADMIN'] },
   {
     a: '/admin/periodos',
     texto: 'Periodos',

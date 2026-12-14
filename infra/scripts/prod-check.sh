@@ -45,6 +45,9 @@ limpiar() {
   fi
   paso "Bajando todo (contenedores y volumenes de $CONVOCA_PROYECTO)"
   dc --profile tareas down -v --remove-orphans >/dev/null 2>&1 || true
+  # Cada corrida reconstruye las imagenes: las de la corrida anterior quedan sin etiqueta
+  # (1,6 GB cada una de herramientas). Se borran solo las de Convoca, como en desplegar.sh.
+  docker image prune -f --filter label=convoca.proyecto=convoca >/dev/null 2>&1 || true
   rm -rf "$TRABAJO"
   exit "$estado"
 }
@@ -139,6 +142,12 @@ persona_recibe_app() {
     grep -qi '^vary: User-Agent' <<<"$h"
 }
 imagen_generica() { [[ "$(http_estado "$URL/og-convoca.png")" == 200 ]]; }
+se_instala() { # el manifiesto llega como JSON de manifiesto y sus iconos existen
+  contiene "$(curl -sk -o /dev/null -w '%{content_type}' --max-time 10 "$URL/manifest.webmanifest")" \
+    '^application/manifest\+json' &&
+    contiene "$(pedir "$URL/manifest.webmanifest")" '"display": "standalone"' &&
+    [[ "$(http_estado "$URL/icono-512.png")" == 200 && "$(http_estado "$URL/apple-touch-icon.png")" == 200 ]]
+}
 calendario_ics() {
   contiene "$(pedir "$URL/api/eventos/$EVENTO_ID/calendario.ics")" 'BEGIN:VEVENT'
 }
@@ -205,6 +214,7 @@ comprobar "el DIRECTOR publica un evento" publicar_evento
 comprobar "el bot de WhatsApp recibe Open Graph de /eventos/:id (titulo, cierre, imagen)" vista_previa_bot
 comprobar "una persona recibe la app en /eventos/:id (con Vary: User-Agent)" persona_recibe_app
 comprobar "la imagen generica de vista previa existe" imagen_generica
+comprobar "la app se puede instalar (manifiesto con su tipo e iconos)" se_instala
 comprobar "el evento se descarga como .ics" calendario_ics
 comprobar "una contrasena incorrecta da 401" contrasena_incorrecta_401
 comprobar "la carga inicial es idempotente (no crea otro DIRECTOR ni otro ADMIN)" inicial_idempotente

@@ -138,7 +138,7 @@ export function Bandeja() {
     <Seccion
       id="bandeja"
       titulo="Bandeja"
-      bajada="Para quien firma muchas solicitudes con poco tiempo: cuánto esperan, qué piden y qué marcar al observar."
+      bajada="Para quien firma muchos trámites con poco tiempo: cuánto esperan, qué piden y qué marcar al observar."
     >
       <Rejilla>
         <Muestra
@@ -259,10 +259,7 @@ export function Bandeja() {
             No hay nada esperando tu firma.
           </Vacio>
         </Muestra>
-        <Muestra
-          nombre="AvisoSinPeriodo"
-          nota="Tableros sin un periodo académico cargado para hoy."
-        >
+        <Muestra nombre="AvisoSinPeriodo" nota="Tableros sin un periodo cargado para hoy.">
           <div className="flex flex-col gap-3">
             <AvisoSinPeriodo puedeCargar />
             <AvisoSinPeriodo puedeCargar={false} />

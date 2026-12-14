@@ -1,5 +1,53 @@
-import { expect, request, type Page } from '@playwright/test';
-import { CONTRASENA } from './entorno';
+import { expect, request, test, type Browser, type Page } from '@playwright/test';
+import { ALTO_MOVIL, ANCHO_MOVIL, CONTRASENA } from './entorno';
+
+/**
+ * El celular barato con datos moviles: 360 px, la CPU 6 veces mas lenta y la red "Slow 3G"
+ * de Chrome DevTools (2 s de latencia por peticion y 50 kB/s de bajada y de subida). Se usa
+ * en el proyecto `celular-barato` (make rendimiento), contra la web compilada.
+ */
+export const PERFIL_CELULAR = {
+  cpu: 6,
+  latenciaMs: 2000,
+  bajadaBytesPorSegundo: 50_000,
+  subidaBytesPorSegundo: 50_000,
+} as const;
+
+/** Si la prueba corre en el proyecto del celular barato. */
+export const enCelularBarato = (): boolean => test.info().project.name === 'celular-barato';
+
+/** Ralentiza la CPU y la red de una pagina como el celular barato (antes de navegar). */
+export async function aplicarPerfilCelular(pagina: Page): Promise<void> {
+  const cdp = await pagina.context().newCDPSession(pagina);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: PERFIL_CELULAR.cpu });
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: PERFIL_CELULAR.latenciaMs,
+    downloadThroughput: PERFIL_CELULAR.bajadaBytesPorSegundo,
+    uploadThroughput: PERFIL_CELULAR.subidaBytesPorSegundo,
+  });
+}
+
+/**
+ * Una pagina nueva en su propio contexto: movil (360 px, tactil) o escritorio (1280 px). En
+ * el proyecto del celular barato, con su CPU y su red.
+ */
+export async function nuevaPagina(navegador: Browser, escritorio = false): Promise<Page> {
+  const contexto = await navegador.newContext({
+    viewport: escritorio
+      ? { width: 1280, height: 860 }
+      : { width: ANCHO_MOVIL, height: ALTO_MOVIL },
+    deviceScaleFactor: escritorio ? 1 : 2,
+    isMobile: !escritorio,
+    hasTouch: !escritorio,
+    locale: 'es-PE',
+    timezoneId: 'America/Lima',
+  });
+  const pagina = await contexto.newPage();
+  if (enCelularBarato()) await aplicarPerfilCelular(pagina);
+  return pagina;
+}
 
 /** Entra con la cuenta de prueba de un rol y espera el Inicio. */
 export async function entrar(pagina: Page, rol: string): Promise<void> {

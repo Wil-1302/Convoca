@@ -34,12 +34,12 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           unidad={`de ${datos.estudiantes} estudiantes`}
           frase={
             datos.participantes === 0
-              ? 'Ningún estudiante fue todavía a un evento con permiso este semestre.'
+              ? 'Ningún estudiante fue todavía a un evento con permiso este periodo.'
               : `El ${porcentaje(datos.participantes, datos.estudiantes)} de la escuela fue a al menos un evento con permiso aprobado.`
           }
           lateral={
             <>
-              <CifraMenor etiqueta="solicitudes abiertas">{abiertas}</CifraMenor>
+              <CifraMenor etiqueta="trámites abiertos">{abiertas}</CifraMenor>
               {firma && (
                 <BotonEnlace to="/bandeja" variante="principal" icono={Inbox}>
                   Ir a la bandeja
@@ -54,20 +54,20 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
         <Aparece orden={1}>
           <Pieza
             id="pieza-ciclos"
-            etiqueta="Participación por ciclo"
-            frase="Qué parte de cada ciclo fue a un evento este semestre (entre paréntesis, cuántos estudiantes tiene)."
+            etiqueta="Participación por semestre"
+            frase="Qué parte de cada semestre fue a un evento este periodo (entre paréntesis, cuántos estudiantes tiene)."
           >
             {datos.porCiclo.length === 0 ? (
               <Vacio
-                ilustracion="lupa"
-                titulo="Sin estudiantes con ciclo"
+                ilustracion="personas"
+                titulo="Nadie tiene su semestre registrado"
                 className="border-borde py-6"
               >
-                Cuando los estudiantes tengan su ciclo registrado, verás cómo participa cada uno.
+                Cuando los estudiantes tengan su semestre registrado, verás cómo participa cada uno.
               </Vacio>
             ) : (
               <Barras
-                titulo="Participación por ciclo"
+                titulo="Participación por semestre"
                 datos={datos.porCiclo.map((c) => ({
                   clave: String(c.ciclo),
                   // Con cuantos estudiantes: un 100 % de un ciclo de 1 no es lo mismo.
@@ -83,13 +83,13 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           <Pieza
             id="pieza-meses"
             etiqueta="Eventos por mes"
-            frase={`${plural(eventos, 'evento verificado', 'eventos verificados')} en el semestre.`}
+            frase={`${plural(eventos, 'evento verificado', 'eventos verificados')} en el periodo.`}
             enlace={{ a: '/cartelera', texto: 'Ver la cartelera' }}
           >
             {eventos === 0 ? (
               <Vacio
                 ilustracion="calendario"
-                titulo="Sin eventos este semestre"
+                titulo="Sin eventos este periodo"
                 className="border-borde py-6"
               >
                 Los eventos que verifiques aparecerán aquí, mes a mes.
@@ -110,11 +110,11 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
           <Pieza
             id="pieza-atascos"
             etiqueta="Dónde se atascan"
-            frase="Solicitudes abiertas según quién debe actuar, y cuántos días llevan esperando en promedio."
+            frase="Trámites abiertos según quién debe actuar, y cuántos días llevan esperando en promedio."
           >
             {datos.atascos.length === 0 ? (
-              <Vacio ilustracion="sello" titulo="Nada atascado" className="border-borde py-6">
-                No hay solicitudes esperando en ningún paso de la cadena.
+              <Vacio ilustracion="fluye" titulo="Nada atascado" className="border-borde py-6">
+                No hay trámites esperando en ningún paso de la cadena.
               </Vacio>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -124,7 +124,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                       <span>{quien(a.rol)}</span>
                       <span className="font-cifra text-[13px] tabular-nums">
                         <span className="text-texto-2">
-                          {plural(a.pendientes, 'abierta', 'abiertas')} ·{' '}
+                          {plural(a.pendientes, 'abierto', 'abiertos')} ·{' '}
                         </span>
                         {a.diasPromedio.toLocaleString('es-PE')} d
                       </span>
@@ -142,7 +142,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
             etiqueta="Apoyo económico aprobado"
             frase={
               presupuesto === null
-                ? 'Lo que aprobó la última firma de cada apoyo. Aún no se carga el presupuesto de este semestre.'
+                ? 'Lo que aprobó la última firma de cada apoyo. Aún no se carga el presupuesto de este periodo.'
                 : `Lo que aprobó la última firma de cada apoyo: ${porcentaje(aprobado, presupuesto)} del presupuesto de ${enSoles(presupuesto)}.`
             }
           >
@@ -157,8 +157,7 @@ export function TableroDireccion({ datos, firma }: { datos: Datos; firma: boolea
                   {enSoles(aprobado)}
                 </span>
                 <span className="text-[13px] text-texto-2">
-                  en{' '}
-                  {plural(datos.apoyo.solicitudes, 'solicitud aprobada', 'solicitudes aprobadas')}
+                  en {plural(datos.apoyo.solicitudes, 'trámite aprobado', 'trámites aprobados')}
                 </span>
               </div>
             </div>

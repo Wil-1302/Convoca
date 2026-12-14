@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useId } from 'react';
 import { fechaCorta } from '../utils/formato';
 import { cx } from './cx';
@@ -37,11 +37,11 @@ export function SelloConstancia({
   const marcas = Array.from({ length: 72 }, (_, i) => i);
 
   return (
-    <motion.svg
+    <m.svg
       viewBox="0 0 200 200"
       {...(decorativo
         ? { 'aria-hidden': true }
-        : { role: 'img', 'aria-label': `Sello de aprobación de la solicitud ${codigo}` })}
+        : { role: 'img', 'aria-label': `Sello de aprobación del trámite ${codigo}` })}
       className={cx('size-44 text-aprobado', className)}
       initial={animado ? { opacity: 0, scale: escalaInicial, rotate: giroInicial } : false}
       whileInView={{ opacity: 1, scale: 1, rotate: giroFinal }}
@@ -158,6 +158,6 @@ export function SelloConstancia({
           {fechaCorta(fecha)}
         </text>
       )}
-    </motion.svg>
+    </m.svg>
   );
 }

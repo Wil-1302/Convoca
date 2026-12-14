@@ -77,12 +77,14 @@ function Dato({
   children: ReactNode;
 }) {
   return (
-    <div className="flex gap-3">
-      <span className="mt-0.5 text-texto-2">{icono}</span>
-      <div className="min-w-0">
-        <dt className="text-[13px] text-texto-2">{titulo}</dt>
-        <dd className="font-medium">{children}</dd>
-      </div>
+    // dt y dd van directo en el div (lo unico que admite un dl entre ellos); el icono ocupa
+    // las dos filas de la rejilla a la izquierda.
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <span aria-hidden className="row-span-2 mt-0.5 text-texto-2">
+        {icono}
+      </span>
+      <dt className="text-[13px] text-texto-2">{titulo}</dt>
+      <dd className="font-medium">{children}</dd>
     </div>
   );
 }

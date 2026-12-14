@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 
 export interface Barra {
   clave: string;
@@ -34,7 +34,7 @@ export function Barras({ datos, titulo }: { datos: Barra[]; titulo: string }) {
           const centro = i * COLUMNA + COLUMNA / 2;
           return (
             <g key={d.clave}>
-              <motion.rect
+              <m.rect
                 x={centro - COLUMNA * 0.3}
                 width={COLUMNA * 0.6}
                 y={base - alto}

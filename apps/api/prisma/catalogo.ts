@@ -66,7 +66,7 @@ const seleccion = (
 });
 
 const SI_NO: [string, string][] = [
-  ['SI', 'Si'],
+  ['SI', 'Sí'],
   ['NO', 'No'],
 ];
 
@@ -77,9 +77,9 @@ const TODOS_LOS_EVENTOS = Object.values(TipoEvento);
 export const TRAMITES: DefinicionTramite[] = [
   {
     codigo: 'HACKATON',
-    nombre: 'Permiso para participar en hackaton o concurso',
+    nombre: 'Permiso para participar en hackatón o concurso',
     descripcion:
-      'Autorizacion para que un equipo de estudiantes participe en una hackaton, con justificacion de las clases que se pierdan.',
+      'Autorización para que un equipo de estudiantes participe en una hackatón o un concurso, con justificación de las clases que se pierdan.',
     requiereEvento: true,
     pideFechas: true,
     esGrupal: true,
@@ -92,17 +92,17 @@ export const TRAMITES: DefinicionTramite[] = [
     ],
     campos: [
       texto('nombreEquipo', 'Nombre del equipo'),
-      texto('retoElegido', 'Reto o categoria en la que compiten', false),
-      texto('propuesta', 'Breve descripcion de la propuesta', false),
-      seleccion('requiereJustificacion', 'Necesitan justificacion de inasistencias', SI_NO),
-      archivo('constanciaInscripcion', 'Constancia de inscripcion en el evento'),
+      texto('retoElegido', 'Reto o categoría en la que compiten', false),
+      texto('propuesta', 'Breve descripción de la propuesta', false),
+      seleccion('requiereJustificacion', 'Necesitan justificación de inasistencias', SI_NO),
+      archivo('constanciaInscripcion', 'Constancia de inscripción en el evento'),
     ],
   },
   {
     codigo: 'CONGRESO',
     nombre: 'Congreso, taller o feria',
     descripcion:
-      'Autorizacion para participar en un congreso academico como ponente, presentador de poster o asistente.',
+      'Autorización para participar en un congreso, taller o feria académica como ponente, presentador de póster o asistente.',
     requiereEvento: true,
     pideFechas: true,
     esGrupal: false,
@@ -115,22 +115,22 @@ export const TRAMITES: DefinicionTramite[] = [
       { rol: DECANO, diasLimite: 5 },
     ],
     campos: [
-      seleccion('tipoParticipacion', 'Tipo de participacion', [
+      seleccion('tipoParticipacion', 'Tipo de participación', [
         ['PONENTE', 'Ponente'],
-        ['POSTER', 'Presentacion de poster'],
+        ['POSTER', 'Presentación de póster'],
         ['ASISTENTE', 'Asistente'],
       ]),
-      texto('tituloPonencia', 'Titulo de la ponencia o poster', false),
-      texto('lineaInvestigacion', 'Linea de investigacion', false),
-      archivo('cartaAceptacion', 'Carta de aceptacion del comite organizador', false),
+      texto('tituloPonencia', 'Título de la ponencia o póster', false),
+      texto('lineaInvestigacion', 'Línea de investigación', false),
+      archivo('cartaAceptacion', 'Carta de aceptación del comité organizador', false),
       archivo('resumen', 'Resumen (abstract) de la ponencia', false),
     ],
   },
   {
     codigo: 'VISITA_TECNICA',
-    nombre: 'Visita tecnica a empresa',
+    nombre: 'Visita técnica a empresa',
     descripcion:
-      'Solicitud de un docente con su grupo de estudiantes para visitar una empresa o institucion vinculada a un curso.',
+      'Un docente con su grupo de estudiantes visita una empresa o institución vinculada a un curso.',
     requiereEvento: false,
     pideFechas: true,
     esGrupal: true,
@@ -143,25 +143,25 @@ export const TRAMITES: DefinicionTramite[] = [
       { rol: DECANO, diasLimite: 5 },
     ],
     campos: [
-      texto('empresa', 'Empresa o institucion a visitar'),
-      texto('direccionEmpresa', 'Direccion de la empresa'),
+      texto('empresa', 'Empresa o institución a visitar'),
+      texto('direccionEmpresa', 'Dirección de la empresa'),
       texto('contactoEmpresa', 'Persona de contacto en la empresa'),
       texto('cursoVinculado', 'Curso al que se vincula la visita'),
-      texto('objetivo', 'Objetivo academico de la visita'),
+      texto('objetivo', 'Objetivo académico de la visita'),
       seleccion('transporte', 'Transporte', [
         ['BUS_UNIVERSIDAD', 'Bus de la universidad'],
         ['TRANSPORTE_CONTRATADO', 'Transporte contratado'],
-        ['TRANSPORTE_PUBLICO', 'Transporte publico'],
+        ['TRANSPORTE_PUBLICO', 'Transporte público'],
         ['PROPIO', 'Movilidad propia'],
       ]),
-      archivo('cartaEmpresa', 'Carta de aceptacion de la empresa', false),
+      archivo('cartaEmpresa', 'Carta de aceptación de la empresa', false),
     ],
   },
   {
     codigo: 'MOVILIDAD',
     nombre: 'Movilidad estudiantil',
     descripcion:
-      'Postulacion para cursar un semestre en otra universidad nacional o extranjera con convalidacion de cursos.',
+      'Postulación para cursar un periodo académico en otra universidad nacional o extranjera con convalidación de cursos.',
     requiereEvento: false,
     pideFechas: false,
     esGrupal: false,
@@ -175,26 +175,26 @@ export const TRAMITES: DefinicionTramite[] = [
     ],
     campos: [
       texto('universidadDestino', 'Universidad de destino'),
-      texto('paisDestino', 'Pais de destino'),
-      seleccion('ambito', 'Ambito', [
+      texto('paisDestino', 'País de destino'),
+      seleccion('ambito', 'Ámbito', [
         ['NACIONAL', 'Nacional'],
         ['INTERNACIONAL', 'Internacional'],
       ]),
-      seleccion('semestre', 'Semestre de movilidad', [
+      seleccion('semestre', 'Periodo de movilidad', [
         ['27A', '27A (marzo a julio)'],
         ['27B', '27B (agosto a diciembre)'],
       ]),
       texto('programa', 'Programa o convenio de movilidad', false),
       texto('cursosConvalidar', 'Cursos que se proponen convalidar'),
-      archivo('cartaAceptacion', 'Carta de aceptacion de la universidad de destino'),
-      archivo('recordAcademico', 'Record academico'),
+      archivo('cartaAceptacion', 'Carta de aceptación de la universidad de destino'),
+      archivo('recordAcademico', 'Récord académico'),
     ],
   },
   {
     codigo: 'PRACTICAS',
-    nombre: 'Practicas pre-profesionales',
+    nombre: 'Prácticas preprofesionales',
     descripcion:
-      'Registro y autorizacion de practicas pre-profesionales en una empresa o institucion.',
+      'Registro y autorización de prácticas preprofesionales en una empresa o institución.',
     requiereEvento: false,
     pideFechas: false,
     esGrupal: false,
@@ -206,23 +206,23 @@ export const TRAMITES: DefinicionTramite[] = [
       { rol: DIRECTOR, diasLimite: 5 },
     ],
     campos: [
-      texto('empresa', 'Empresa o institucion'),
+      texto('empresa', 'Empresa o institución'),
       texto('ruc', 'RUC de la empresa'),
-      texto('area', 'Area donde realizara las practicas'),
+      texto('area', 'Área donde harás las prácticas'),
       texto('supervisor', 'Nombre del supervisor en la empresa'),
       texto('correoSupervisor', 'Correo del supervisor'),
       fecha('fechaInicio', 'Fecha de inicio'),
       fecha('fechaFin', 'Fecha de fin'),
       numero('horasSemanales', 'Horas semanales'),
-      archivo('cartaAceptacion', 'Carta de aceptacion de la empresa'),
-      archivo('planPracticas', 'Plan de practicas', false),
+      archivo('cartaAceptacion', 'Carta de aceptación de la empresa'),
+      archivo('planPracticas', 'Plan de prácticas', false),
     ],
   },
   {
     codigo: 'APOYO_ECONOMICO',
-    nombre: 'Apoyo economico para participacion',
+    nombre: 'Apoyo económico para participar',
     descripcion:
-      'Solicitud de financiamiento (pasajes, inscripcion, hospedaje o viaticos) para participar en un evento, una visita tecnica o una movilidad.',
+      'Financiamiento (pasajes, inscripción, hospedaje o viáticos) para participar en un evento, una visita técnica o una movilidad.',
     // Sin evento obligatorio: tambien se pide apoyo para visitas tecnicas y movilidad,
     // que no tienen un evento asociado.
     requiereEvento: false,
@@ -238,20 +238,20 @@ export const TRAMITES: DefinicionTramite[] = [
     campos: [
       seleccion('concepto', 'Concepto principal', [
         ['PASAJES', 'Pasajes'],
-        ['INSCRIPCION', 'Inscripcion'],
+        ['INSCRIPCION', 'Inscripción'],
         ['HOSPEDAJE', 'Hospedaje'],
-        ['VIATICOS', 'Viaticos'],
+        ['VIATICOS', 'Viáticos'],
         ['OTRO', 'Otro'],
       ]),
-      texto('justificacion', 'Justificacion del apoyo solicitado'),
+      texto('justificacion', 'Por qué necesitas el apoyo'),
       texto('otrasFuentes', 'Otras fuentes de financiamiento', false),
-      archivo('cotizacion', 'Cotizacion o proforma'),
+      archivo('cotizacion', 'Cotización o proforma'),
     ],
   },
   {
     codigo: 'JUSTIFICACION',
-    nombre: 'Justificacion de inasistencia',
-    descripcion: 'Justificacion de inasistencia a clases ante el docente del curso.',
+    nombre: 'Justificación de inasistencia',
+    descripcion: 'Justificación de inasistencia a clases ante el docente del curso.',
     requiereEvento: false,
     pideFechas: true,
     esGrupal: false,
@@ -261,7 +261,7 @@ export const TRAMITES: DefinicionTramite[] = [
     cadena: [{ rol: DOCENTE, diasLimite: 3 }],
     campos: [
       seleccion('motivo', 'Motivo', [
-        ['EVENTO_ACADEMICO', 'Evento academico'],
+        ['EVENTO_ACADEMICO', 'Evento académico'],
         ['SALUD', 'Salud'],
         ['FAMILIAR', 'Familiar'],
         ['OTRO', 'Otro'],

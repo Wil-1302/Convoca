@@ -4,10 +4,12 @@
  * proxy de Vite deja todo en el mismo origen. Un 401 dispara una sola renovacion
  * compartida y reintenta una vez.
  */
-import type { Respuesta, RespuestaError } from '@convoca/compartido';
+import type { PerfilUsuario, Respuesta, RespuestaError } from '@convoca/compartido';
 
 let accessToken: string | null = null;
 let renovarEnCurso: Promise<boolean> | null = null;
+/** El perfil que llego con la ultima renovacion (la API lo manda junto con el token). */
+let perfilRenovado: PerfilUsuario | null = null;
 let alExpirar: (() => void) | null = null;
 
 export function fijarAccessToken(token: string | null): void {
@@ -47,6 +49,9 @@ async function renovarAccessToken(): Promise<boolean> {
           return false;
         }
         accessToken = cuerpo.data.accessToken;
+        perfilRenovado = esObjeto(cuerpo.data.usuario)
+          ? (cuerpo.data.usuario as unknown as PerfilUsuario)
+          : null;
         return true;
       })
       .catch(() => false)
@@ -57,11 +62,15 @@ async function renovarAccessToken(): Promise<boolean> {
   return renovarEnCurso;
 }
 
-/** Recupera una sesión al iniciar la app; comparte la misma renovación entre efectos concurrentes. */
-export async function recuperarSesion(): Promise<void> {
+/**
+ * Recupera una sesión al iniciar la app; comparte la misma renovación entre efectos
+ * concurrentes. Devuelve el perfil que vino con la renovación (null si no vino).
+ */
+export async function recuperarSesion(): Promise<PerfilUsuario | null> {
   if (!(await renovarAccessToken())) {
     throw new ErrorApi(401, 'SESION_INVALIDA', 'Entra con tu cuenta para continuar');
   }
+  return perfilRenovado;
 }
 
 function esObjeto(valor: unknown): valor is Record<string, unknown> {

@@ -46,9 +46,11 @@ export function clasesBoton({
 }
 
 /** Campos de formulario: capa elevada (nivel 2), borde visible y foco cian. */
-export const clasesControl = (conError: boolean) =>
+/** `compacto`: 14 px, para filtros en fila donde 15 no entra a 360 px. */
+export const clasesControl = (conError: boolean, compacto = false) =>
   cx(
-    'block min-h-11 w-full rounded-control border bg-elevada px-3 text-[15px] text-texto',
+    'block min-h-11 w-full rounded-control border bg-elevada px-3 text-texto',
+    compacto ? 'text-[14px]' : 'text-[15px]',
     'placeholder:text-texto-3',
     'disabled:cursor-not-allowed disabled:bg-texto/4 disabled:text-texto-3',
     conError
