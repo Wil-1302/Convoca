@@ -230,7 +230,8 @@ docker compose run --rm agregador              en contenedor (perfil "tareas"; p
 - Si una fuente falla entera, su error queda en `ultimo_error` y se sigue con las demas. Un
   evento que no se puede normalizar cuenta como error y no frena a los otros. Se sale con
   codigo 1 si alguna fuente fallo, para que el cron lo note.
-- Cada peticion lleva `User-Agent: ConvocaAgregador/0.1 (+mailto:<AGREGADOR_CONTACTO>)`. Se
+- Cada peticion lleva `User-Agent: ConvocaAgregador/0.1 (+mailto:<contacto>)`, con el contacto
+  que el ADMIN guarda en `/admin/correo` (sin contacto, sin el `+mailto`). Se
   respeta el robots.txt de cada sitio (si no responde, no se pide nada) y hay al menos 2 s entre
   peticiones a un mismo sitio, o mas si el sitio pide un `Crawl-delay` mayor.
 - Los tests usan respuestas guardadas en `test/fixtures` y la base `convoca_agregador_test`;
