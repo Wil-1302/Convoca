@@ -28,7 +28,67 @@ import {
   VistaPrevia,
 } from '../padron/PiezasPadron';
 import { FormularioMiContrasena } from '../cuentas/MiContrasena';
-import { ContrasenaAsignada, FilaUsuario, FormularioPersonal } from '../usuarios/PiezasUsuarios';
+import {
+  ContrasenaAsignada,
+  FilaPendiente,
+  FilaUsuario,
+  FormularioPersonal,
+  FormularioRestablecer,
+} from '../usuarios/PiezasUsuarios';
+import { CuentaPendiente, RecuperarSinCorreo } from '../cuentas/CuentaPendiente';
+import {
+  EstadoCorreo,
+  FormularioContacto,
+  FormularioCorreo,
+  PruebaCorreo,
+  QueCambiaConCorreo,
+} from '../correo/PiezasCorreo';
+import type { ConfiguracionCorreo, CuentaPendiente as Pendiente } from '@convoca/compartido';
+
+const SIN_CORREO: ConfiguracionCorreo = {
+  host: null,
+  puerto: null,
+  seguro: false,
+  usuario: null,
+  remitente: null,
+  tieneContrasena: false,
+  probadoEn: null,
+  activo: false,
+  contactoAgregador: null,
+};
+const CON_CORREO: ConfiguracionCorreo = {
+  host: 'smtp.gmail.com',
+  puerto: 587,
+  seguro: false,
+  usuario: 'convoca.efpisc@gmail.com',
+  remitente: 'Convoca EFPISC <convoca.efpisc@gmail.com>',
+  tieneContrasena: true,
+  probadoEn: '2026-12-14T15:30:00.000Z',
+  activo: true,
+  contactoAgregador: 'eventos@undac.edu.pe',
+};
+const PENDIENTES: Pendiente[] = [
+  {
+    id: 41,
+    nombres: 'Luz Marina',
+    apellidos: 'Huamán Rojas',
+    email: 'lhuamanr@undac.edu.pe',
+    tipo: 'ESTUDIANTE',
+    anioIngreso: 2024,
+    ciclo: 5,
+    pedidaEn: '2026-12-14T14:10:00.000Z',
+  },
+  {
+    id: 42,
+    nombres: 'Bruno',
+    apellidos: 'Salazar Inga',
+    email: 'bsalazari@undac.edu.pe',
+    tipo: 'DOCENTE',
+    anioIngreso: null,
+    ciclo: null,
+    pedidaEn: '2026-12-14T16:45:00.000Z',
+  },
+];
 import { Muestra, Rejilla, Rotulo, Seccion } from './piezas';
 
 // Todo inventado. Las acciones no llaman a la API: esperan un momento y no hacen nada (o
@@ -386,6 +446,28 @@ export function Cuentas() {
             />
           </div>
         </Muestra>
+        <Muestra
+          nombre="PasoCuenta (sin correo)"
+          nota="Sin código: no muestra el nombre y la cuenta queda pendiente."
+          ancha
+        >
+          <div className="max-w-xl rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <PasoCuenta
+              datos={{ correo: 'lhuamanr@undac.edu.pe', tipo: 'ESTUDIANTE' }}
+              onCrear={espera}
+            />
+          </div>
+        </Muestra>
+        <Muestra nombre="CuentaPendiente" nota="Al pedir la cuenta sin correo configurado.">
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <CuentaPendiente correo="lhuamanr@undac.edu.pe" />
+          </div>
+        </Muestra>
+        <Muestra nombre="RecuperarSinCorreo" nota="«Olvidé mi contraseña» sin correo configurado.">
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <RecuperarSinCorreo />
+          </div>
+        </Muestra>
         <Muestra nombre="PasoNuevaClave" nota="Olvidé mi contraseña: código y contraseña nueva.">
           <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
             <PasoNuevaClave
@@ -487,14 +569,76 @@ export function Cuentas() {
           </ul>
         </Muestra>
         <Muestra
-          nombre="ContrasenaAsignada"
-          nota="Una sola vez, al crear la cuenta: el admin la copia y se la da en persona."
+          nombre="FilaPendiente"
+          nota="Cuentas pedidas sin correo: aprobar o rechazar (se confirma)."
+          ancha
         >
-          <ContrasenaAsignada
-            email="nueva.secretaria@undac.edu.pe"
-            password="Kp7mWq2xRt9vNs"
-            onListo={nada}
-          />
+          <ul className="flex flex-col gap-2">
+            {PENDIENTES.map((c) => (
+              <FilaPendiente key={c.id} cuenta={c} onDecidir={nada} />
+            ))}
+          </ul>
+        </Muestra>
+        <Muestra
+          nombre="ContrasenaAsignada"
+          nota="Una sola vez, al crear la cuenta o al restablecerla: el admin la copia y la da en persona."
+        >
+          <div className="flex flex-col gap-2">
+            <ContrasenaAsignada
+              email="nueva.secretaria@undac.edu.pe"
+              password="Kp7mWq2xRt9vNs"
+              onListo={nada}
+            />
+            <ContrasenaAsignada
+              email="tutor@undac.edu.pe"
+              password="Hr4vZt8mQx2pLw"
+              restablecida
+              onListo={nada}
+            />
+          </div>
+        </Muestra>
+        <Muestra nombre="FormularioRestablecer" nota="Contraseña temporal, escrita o generada.">
+          <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <FormularioRestablecer
+              email="tutor@undac.edu.pe"
+              onRestablecer={espera}
+              onCancelar={nada}
+            />
+          </div>
+        </Muestra>
+        <Muestra
+          nombre="EstadoCorreo · QueCambiaConCorreo"
+          nota="/admin/correo: sin configurar, sin probar o activo, y qué cambia."
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2">
+              <EstadoCorreo configuracion={SIN_CORREO} />
+              <EstadoCorreo configuracion={{ ...CON_CORREO, activo: false, probadoEn: null }} />
+              <EstadoCorreo configuracion={CON_CORREO} />
+            </div>
+            <QueCambiaConCorreo activo={false} />
+            <QueCambiaConCorreo activo />
+          </div>
+        </Muestra>
+        <Muestra
+          nombre="FormularioCorreo"
+          nota="La contraseña de aplicación guardada nunca vuelve: vacía, se conserva."
+          ancha
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+              <FormularioCorreo configuracion={SIN_CORREO} onGuardar={espera} />
+            </div>
+            <div className="rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+              <FormularioCorreo configuracion={CON_CORREO} onGuardar={espera} />
+            </div>
+          </div>
+        </Muestra>
+        <Muestra nombre="PruebaCorreo · FormularioContacto" nota="Correo de prueba y agregador.">
+          <div className="flex flex-col gap-4 rounded-tarjeta border border-borde-fuerte bg-elevada p-4">
+            <PruebaCorreo paraInicial="convoca.efpisc@gmail.com" onProbar={espera} />
+            <FormularioContacto contacto="eventos@undac.edu.pe" onGuardar={espera} />
+          </div>
         </Muestra>
         <Muestra
           nombre="FormularioMiContrasena"

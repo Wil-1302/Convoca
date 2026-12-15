@@ -3,11 +3,25 @@ import {
   ROLES_DE_PERSONAL,
   ROL_DE_PERSONA,
   crearPersonalSchema,
+  restablecerContrasenaSchema,
   type CrearPersonal,
+  type CuentaPendiente,
   type EditarUsuario,
+  type RestablecerContrasena,
   type UsuarioAdmin,
 } from '@convoca/compartido';
-import { Check, Copy, Dices, GraduationCap, Power, PowerOff, UserPlus, UserX } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Dices,
+  GraduationCap,
+  KeyRound,
+  Power,
+  PowerOff,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -18,6 +32,7 @@ import { TONOS_CHIP, clasesChip } from '../../ui/clases';
 import { cx } from '../../ui/cx';
 import { ErrorEnLinea } from '../../ui/MensajeError';
 import { generarContrasena } from '../../utils/contrasena';
+import { fechaCorta } from '../../utils/formato';
 
 /**
  * Una cuenta: sus roles vigentes (con su boton para quitarlos), agregar un rol de personal y
@@ -29,11 +44,14 @@ export function FilaUsuario({
   esYo = false,
   ocupado = false,
   onCambio,
+  onRestablecer,
 }: {
   usuario: UsuarioAdmin;
   esYo?: boolean;
   ocupado?: boolean;
   onCambio: (cambio: EditarUsuario) => void;
+  /** Contrasena temporal (no la propia: esa se cambia en «Mi cuenta»). */
+  onRestablecer?: () => void;
 }) {
   const nombre = `${usuario.nombres} ${usuario.apellidos}`;
   const faltan = ROLES_DE_PERSONAL.filter((r) => !usuario.roles.includes(r));
@@ -114,6 +132,11 @@ export function FilaUsuario({
             }}
           >
             {usuario.activo ? 'Desactivar' : 'Activar'}
+          </Boton>
+        )}
+        {!esYo && usuario.activo && onRestablecer && (
+          <Boton variante="fantasma" icono={KeyRound} disabled={ocupado} onClick={onRestablecer}>
+            Restablecer contraseña
           </Boton>
         )}
       </div>
@@ -264,10 +287,13 @@ export function ContrasenaAsignada({
   email,
   password,
   onListo,
+  restablecida = false,
 }: {
   email: string;
   password: string;
   onListo: () => void;
+  /** Una cuenta que ya existia: su contrasena temporal. */
+  restablecida?: boolean;
 }) {
   const [copiada, setCopiada] = useState(false);
   return (
@@ -276,7 +302,9 @@ export function ContrasenaAsignada({
       className="mb-4 flex flex-col gap-3 rounded-tarjeta border border-aprobado/40 bg-aprobado/10 p-4"
     >
       <p className="text-[15px]">
-        Cuenta creada para <span className="font-cifra break-all">{email}</span>. Su contraseña:
+        {restablecida ? 'Contraseña restablecida para ' : 'Cuenta creada para '}
+        <span className="font-cifra break-all">{email}</span>.{' '}
+        {restablecida ? 'Su contraseña temporal:' : 'Su contraseña:'}
       </p>
       <p className="rounded-control border border-borde-fuerte bg-elevada px-3 py-2 font-cifra text-[18px] tracking-[0.04em] break-all">
         {password}
@@ -302,5 +330,167 @@ export function ContrasenaAsignada({
         </Boton>
       </div>
     </div>
+  );
+}
+
+/**
+ * La contrasena temporal de una cuenta: la escribe el admin o la genera. Se muestra una vez
+ * (ContrasenaAsignada) y la persona la cambia al entrar; sus sesiones abiertas se cierran.
+ */
+export function FormularioRestablecer({
+  email,
+  onRestablecer,
+  onCancelar,
+}: {
+  email: string;
+  onRestablecer: (password: string) => Promise<void>;
+  onCancelar: () => void;
+}) {
+  const [error, setError] = useState<unknown>(null);
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<RestablecerContrasena>({
+    resolver: zodResolver(restablecerContrasenaSchema),
+    defaultValues: { password: '' },
+  });
+  const enviar = handleSubmit(async ({ password }) => {
+    setError(null);
+    try {
+      await onRestablecer(password);
+    } catch (e) {
+      setError(e);
+    }
+  });
+  return (
+    <form onSubmit={(e) => void enviar(e)} className="flex flex-col gap-4" noValidate>
+      <p className="text-[14px] text-texto-2">
+        Para <span className="font-cifra break-all text-texto">{email}</span>. Se cierran sus
+        sesiones abiertas y, al entrar con esta contraseña, tendrá que elegir la suya.
+      </p>
+      <Campo etiqueta="Contraseña temporal" obligatorio error={errors.password?.message}>
+        {({ id, describedBy, invalido }) => (
+          <div className="flex gap-2">
+            <EntradaTexto
+              id={id}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={describedBy}
+              invalido={invalido}
+              className="font-cifra"
+              {...register('password')}
+            />
+            <Boton
+              variante="secundario"
+              icono={Dices}
+              onClick={() => {
+                setValue('password', generarContrasena(), { shouldValidate: true });
+              }}
+            >
+              Generar
+            </Boton>
+          </div>
+        )}
+      </Campo>
+      <ErrorEnLinea error={error} />
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Boton variante="fantasma" onClick={onCancelar}>
+          Cancelar
+        </Boton>
+        <Boton type="submit" variante="principal" icono={KeyRound} disabled={isSubmitting}>
+          {isSubmitting ? 'Restableciendo…' : 'Restablecer'}
+        </Boton>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Una cuenta que pidio alguien del padron sin correo configurado: quien es (estudiante con su
+ * año y semestre, o docente), cuando la pidio, y aprobarla o rechazarla. Rechazar se confirma
+ * y deja el correo libre para volver a registrarse.
+ */
+export function FilaPendiente({
+  cuenta,
+  ocupado = false,
+  onDecidir,
+}: {
+  cuenta: CuentaPendiente;
+  ocupado?: boolean;
+  onDecidir: (aprobar: boolean) => void;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const nombre = `${cuenta.nombres} ${cuenta.apellidos}`;
+  return (
+    <li className="flex flex-col gap-3 rounded-tarjeta border border-dashed border-observado/60 bg-superficie p-3 sm:p-4">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col">
+          <p className="font-medium">{nombre}</p>
+          <p className="truncate font-cifra text-[13px] text-texto-2">{cuenta.email}</p>
+        </div>
+        <p className="text-[13px] text-texto-2">
+          {cuenta.tipo === 'DOCENTE' ? 'Docente' : 'Estudiante'}
+          {cuenta.anioIngreso !== null && (
+            <>
+              {' '}
+              · ingreso <span className="font-cifra">{cuenta.anioIngreso}</span>
+            </>
+          )}
+          {cuenta.ciclo !== null && <> · {cuenta.ciclo}.º semestre</>}
+          {' · pedida el '}
+          <span className="font-cifra">{fechaCorta(cuenta.pedidaEn)}</span>
+        </p>
+      </div>
+      {confirmando ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[14px]">¿Rechazar la cuenta de {nombre}? Podrá pedirla de nuevo.</p>
+          <Boton
+            variante="secundario"
+            icono={UserX}
+            disabled={ocupado}
+            onClick={() => {
+              onDecidir(false);
+            }}
+          >
+            Sí, rechazar
+          </Boton>
+          <Boton
+            variante="fantasma"
+            onClick={() => {
+              setConfirmando(false);
+            }}
+          >
+            No
+          </Boton>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Boton
+            variante="principal"
+            icono={UserCheck}
+            disabled={ocupado}
+            aria-label={`Aprobar la cuenta de ${nombre}`}
+            onClick={() => {
+              onDecidir(true);
+            }}
+          >
+            Aprobar
+          </Boton>
+          <Boton
+            variante="fantasma"
+            icono={UserX}
+            disabled={ocupado}
+            aria-label={`Rechazar la cuenta de ${nombre}`}
+            onClick={() => {
+              setConfirmando(true);
+            }}
+          >
+            Rechazar
+          </Boton>
+        </div>
+      )}
+    </li>
   );
 }

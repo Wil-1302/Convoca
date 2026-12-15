@@ -6,6 +6,7 @@ import {
   contrasenaSchema,
   type CodigoEnviado,
   type DatosDelPadron,
+  type TipoPadron,
 } from '@convoca/compartido';
 import { ArrowRight, BadgeCheck, KeyRound, Mail, RotateCw, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -313,13 +314,20 @@ export interface PerfilNuevo {
   tecnologias: string[];
 }
 
+/**
+ * Lo que se sabe de quien se registra: con codigo, lo que dice el padron (nombre incluido);
+ * sin correo, solo su correo y si es estudiante o docente (nadie probo que el correo sea suyo).
+ */
+export type QuienSeRegistra = DatosDelPadron | { correo: string; tipo: TipoPadron };
+
 export function PasoCuenta({
   datos,
   onCrear,
 }: {
-  datos: DatosDelPadron;
+  datos: QuienSeRegistra;
   onCrear: (perfil: PerfilNuevo) => Promise<void>;
 }) {
+  const conNombre = 'nombres' in datos;
   const [error, setError] = useState<unknown>(null);
   const [intereses, setIntereses] = useState<string[]>([]);
   const [tecnologias, setTecnologias] = useState<string[]>([]);
@@ -354,23 +362,38 @@ export function PasoCuenta({
           <BadgeCheck aria-hidden className="size-4 text-aprobado" />
           Del padrón de la escuela
         </p>
-        <p className="text-[18px] font-medium">
-          {datos.nombres} {datos.apellidos}
-        </p>
-        <p className="text-[14px] text-texto-2">
-          <span className="font-cifra break-all">{datos.correo}</span>
-          {datos.anioIngreso === null ? (
-            ' · docente'
-          ) : (
-            <>
-              {' '}
-              · ingreso <span className="font-cifra">{datos.anioIngreso}</span>
-            </>
-          )}
-        </p>
-        <p className="text-[13px] text-texto-2">
-          Si tu nombre está mal escrito, pide a dirección que lo corrija en el padrón.
-        </p>
+        {conNombre ? (
+          <>
+            <p className="text-[18px] font-medium">
+              {datos.nombres} {datos.apellidos}
+            </p>
+            <p className="text-[14px] text-texto-2">
+              <span className="font-cifra break-all">{datos.correo}</span>
+              {datos.anioIngreso === null ? (
+                ' · docente'
+              ) : (
+                <>
+                  {' '}
+                  · ingreso <span className="font-cifra">{datos.anioIngreso}</span>
+                </>
+              )}
+            </p>
+            <p className="text-[13px] text-texto-2">
+              Si tu nombre está mal escrito, pide a dirección que lo corrija en el padrón.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-[14px]">
+              <span className="font-cifra break-all">{datos.correo}</span>
+              {estudiante ? ' · estudiante' : ' · docente'}
+            </p>
+            <p className="text-[13px] text-texto-2">
+              Por ahora no enviamos códigos por correo: la administración revisa tu pedido y, cuando
+              lo apruebe, entras con esta contraseña.
+            </p>
+          </>
+        )}
       </div>
 
       <Campo
@@ -454,7 +477,13 @@ export function PasoCuenta({
       )}
       <ErrorEnLinea error={error} />
       <Boton type="submit" variante="principal" icono={UserPlus} ancho disabled={isSubmitting}>
-        {isSubmitting ? 'Creando tu cuenta…' : 'Crear mi cuenta'}
+        {conNombre
+          ? isSubmitting
+            ? 'Creando tu cuenta…'
+            : 'Crear mi cuenta'
+          : isSubmitting
+            ? 'Pidiendo tu cuenta…'
+            : 'Pedir mi cuenta'}
       </Boton>
     </form>
   );

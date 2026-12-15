@@ -161,6 +161,7 @@ for (const escritorio of [false, true]) {
     const admin = await nuevaPagina(browser, escritorio);
     await entrar(admin, 'admin');
     await revisar(admin, '/admin/usuarios', 'Cuentas', fallas);
+    await revisar(admin, '/admin/correo', 'Correo', fallas);
     await admin.context().close();
 
     expect(fallas, `Fallas serias de axe:\n${informe(fallas)}`).toEqual([]);

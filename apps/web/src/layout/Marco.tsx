@@ -12,7 +12,7 @@ import { LimiteDeError } from './LimiteDeError';
 import { Marca } from './Marca';
 import { BotonMiCuenta, BotonSalir, NavInferior, NavLateral, Persona } from './Navegacion';
 import { NAVEGACION, ROLES_FIRMANTES } from './navegacion';
-import { usePendientes } from '../api/consultas';
+import { useCuentasPendientes, usePendientes } from '../api/consultas';
 import { Pie } from './Pie';
 
 /** El indicador que se desliza en la navegacion (layoutId) llega aparte: ver main.tsx. */
@@ -31,8 +31,14 @@ export function Marco() {
   const { usuario, cerrar, tieneRol } = useSesion();
   const firma = tieneRol(...ROLES_FIRMANTES);
   const pendientes = usePendientes(firma);
+  // Cuentas pedidas sin correo que esperan al ADMIN.
+  const porAprobar = useCuentasPendientes(tieneRol('ADMIN'));
   const items = NAVEGACION.filter((i) => !i.roles || tieneRol(...i.roles)).map((i) =>
-    i.a === '/bandeja' && pendientes.data ? { ...i, cuenta: pendientes.data.solicitudes } : i,
+    i.a === '/bandeja' && pendientes.data
+      ? { ...i, cuenta: pendientes.data.solicitudes }
+      : i.a === '/admin/usuarios' && porAprobar.data
+        ? { ...i, cuenta: porAprobar.data.length }
+        : i,
   );
   const { pathname } = useLocation();
   const salir = () => void cerrar();
