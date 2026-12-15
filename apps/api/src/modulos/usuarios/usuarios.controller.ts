@@ -6,12 +6,17 @@ import type {
   CrearPersonal,
   EditarUsuario,
   ListarUsuariosQuery,
+  RestablecerContrasena,
 } from './usuarios.schema.js';
 import {
+  aprobarCuenta,
   buscarUsuarios,
   crearPersonal,
   editarUsuario,
+  listarPendientes,
   listarUsuariosAdmin,
+  rechazarCuenta,
+  restablecerContrasena,
 } from './usuarios.service.js';
 
 export async function getUsuarios(req: Request, res: Response): Promise<void> {
@@ -33,4 +38,22 @@ export async function patchUsuario(req: Request, res: Response): Promise<void> {
     res,
     await editarUsuario(Number(req.params.id), req.body as EditarUsuario, req.usuario),
   );
+}
+
+export async function getPendientes(_req: Request, res: Response): Promise<void> {
+  responder(res, await listarPendientes());
+}
+
+export async function postAprobar(req: Request, res: Response): Promise<void> {
+  responder(res, await aprobarCuenta(Number(req.params.id)));
+}
+
+export async function postRechazar(req: Request, res: Response): Promise<void> {
+  responder(res, await rechazarCuenta(Number(req.params.id)));
+}
+
+export async function postContrasena(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw AppError.noAutenticado();
+  const { password } = req.body as RestablecerContrasena;
+  responder(res, await restablecerContrasena(Number(req.params.id), password, req.usuario));
 }

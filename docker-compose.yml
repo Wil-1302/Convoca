@@ -88,8 +88,6 @@ services:
     environment:
       # Dentro de la red de compose, postgres se llama "postgres" y escucha en 5432.
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
-      # Sin :? a proposito: romperia todo docker compose; el agregador valida que exista.
-      AGREGADOR_CONTACTO: ${AGREGADOR_CONTACTO:-}
     volumes:
       - .:/app
     restart: 'no'

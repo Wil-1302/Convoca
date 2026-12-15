@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { RolUsuario } from '@convoca/compartido';
+import { MENSAJE_CUENTA_PENDIENTE, type RolUsuario } from '@convoca/compartido';
 import { AppError } from '../../lib/app-error.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { hashPassword, verificarPassword } from '../../lib/password.js';
@@ -188,9 +188,13 @@ export async function iniciarSesion({
 }: Login): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
   const usuario = await prisma.usuario.findUnique({
     where: { email },
-    select: { id: true, passwordHash: true, activo: true },
+    select: { id: true, passwordHash: true, activo: true, pendienteAprobacion: true },
   });
   const valida = await verificarPassword(password, usuario?.passwordHash ?? (await hashFicticio));
+  // Con la contrasena correcta, quien pidio su cuenta sin correo sabe que espera al ADMIN.
+  if (usuario && valida && usuario.pendienteAprobacion) {
+    throw new AppError(403, 'CUENTA_PENDIENTE', MENSAJE_CUENTA_PENDIENTE);
+  }
   // Cuenta desactivada (p. ej. un estudiante RETIRADO del padron): el mismo error que una
   // contrasena incorrecta, para no revelar que cuentas existen.
   if (!usuario || !valida || !usuario.activo) throw credencialesInvalidas();

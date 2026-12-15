@@ -82,6 +82,7 @@ export default defineConfig({
             CONVOCA_DEMO: 'false',
             CORREO_MODO: 'consola',
             CORREO_BUZON: BUZON_E2E,
+            CORREO_CLAVE: Buffer.from('clave-del-e2e-de-32-bytes-exacta').toString('base64'),
             WEB_URL_PUBLICA: `http://localhost:${PUERTO_WEB_E2E}`,
           },
         },

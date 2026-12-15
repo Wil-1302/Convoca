@@ -39,6 +39,18 @@ describe('crearClienteHttp', () => {
     expect(cabeceras['User-Agent']).toBe('ConvocaAgregador/0.1 (+mailto:eventos@undac.edu.pe)');
   });
 
+  it('sin correo de contacto en el panel, el User-Agent va solo con el nombre', async () => {
+    const fetch = falsoFetch({
+      'https://ej.org/robots.txt': { status: 404, cuerpo: '' },
+      'https://ej.org/a.json': { status: 200, cuerpo: '{}' },
+    });
+    const { ahora, dormir } = reloj();
+    const http = crearClienteHttp({ contacto: null, fetch, ahora, dormir });
+    await http.obtenerJson('https://ej.org/a.json');
+    const cabeceras = fetch.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(cabeceras['User-Agent']).toBe('ConvocaAgregador/0.1');
+  });
+
   it('no pide lo que robots.txt prohibe, y lo consulta una sola vez por sitio', async () => {
     const fetch = falsoFetch({
       'https://ej.org/robots.txt': { status: 200, cuerpo: 'User-agent: *\nDisallow: /api/' },

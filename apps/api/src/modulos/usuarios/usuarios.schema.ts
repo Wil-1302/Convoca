@@ -24,9 +24,12 @@ export {
   crearPersonalSchema,
   editarUsuarioSchema,
   listarUsuariosSchema,
+  restablecerContrasenaSchema,
+  type CuentaPendiente,
   type CrearPersonal,
   type EditarUsuario,
   type PersonalCreado,
+  type RestablecerContrasena,
   type UsuarioAdmin,
 } from '@convoca/compartido';
 

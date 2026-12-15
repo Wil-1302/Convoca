@@ -205,6 +205,9 @@ model Usuario {
   activo        Boolean  @default(true)
   // La contrasena la asigno el admin: hasta cambiarla, la cuenta solo puede cambiarla.
   debeCambiarContrasena Boolean @default(false) @map("debe_cambiar_contrasena")
+  // Se registro sin correo configurado: espera que un ADMIN la apruebe (y hasta entonces
+  // esta inactiva; CHECK). Rechazarla borra la cuenta y deja el correo libre.
+  pendienteAprobacion Boolean @default(false) @map("pendiente_aprobacion")
   // Lo llena el estudiante al crear su cuenta.
   intereses     String[] @default([])
   tecnologias   String[] @default([])
@@ -258,6 +261,27 @@ model PadronEstudiante {
   @@index([estado])
   @@index([tipo])
   @@map("padron_estudiantes")
+}
+
+/// Ajustes que el ADMIN cambia desde el panel: el correo que envia los codigos y el contacto
+/// del agregador. Una sola fila (id = 1, CHECK). La contrasena SMTP se guarda cifrada
+/// (AES-256-GCM con CORREO_CLAVE, que vive solo en el entorno) y nunca llega a la auditoria.
+model Configuracion {
+  id                  Int       @id @default(1)
+  smtpHost            String?   @map("smtp_host")
+  smtpPuerto          Int?      @map("smtp_puerto")
+  // true: TLS desde el inicio (465). false: STARTTLS obligatorio (587).
+  smtpSeguro          Boolean   @default(false) @map("smtp_seguro")
+  smtpUsuario         String?   @map("smtp_usuario")
+  smtpPasswordCifrada String?   @map("smtp_password_cifrada")
+  smtpRemitente       String?   @map("smtp_remitente")
+  // Cuando paso el ultimo correo de prueba; cualquier cambio del correo lo borra. Con valor,
+  // el registro vuelve a pedir el codigo por correo.
+  correoProbadoEn     DateTime? @map("correo_probado_en")
+  contactoAgregador   String?   @map("contacto_agregador")
+  actualizadoEn       DateTime  @updatedAt @map("actualizado_en")
+
+  @@map("configuracion")
 }
 
 /// Codigos de 6 digitos enviados por correo (registro y recuperacion de contrasena). Solo

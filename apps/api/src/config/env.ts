@@ -2,10 +2,6 @@ import { z } from 'zod';
 
 const booleano = z.enum(['true', 'false']).transform((valor) => valor === 'true');
 
-/** Opcional, y una cadena vacia cuenta como sin definir. */
-const opcional = <T extends z.ZodType>(esquema: T) =>
-  z.preprocess((valor) => (valor === '' ? undefined : valor), esquema.optional());
-
 /**
  * Todas las variables son obligatorias: no hay valores por defecto.
  * Si falta o es invalida una sola, el proceso termina antes de levantar el servidor.
@@ -29,25 +25,21 @@ export const esquemaEnv = z
     // Version de demostracion: datos inventados, registro cerrado y sin correos. Permite la
     // semilla demo en produccion y la web muestra una franja que lo dice.
     CONVOCA_DEMO: booleano,
-    // Codigos de registro y recuperacion: "smtp" los envia por correo; "consola" los escribe
-    // en la consola de la API (solo desarrollo y tests: en produccion se rechaza); "ninguno"
-    // no envia nada (solo la demo, y la demo solo con el).
+    // Como salen los correos: "smtp" con el servidor que el ADMIN configura en el panel
+    // (mientras no haya uno probado, el registro pasa por su aprobacion); "consola" los
+    // escribe en la consola de la API (solo desarrollo y tests: en produccion se rechaza);
+    // "ninguno" no envia nada (solo la demo, y la demo solo con el).
     CORREO_MODO: z.enum(['smtp', 'consola', 'ninguno']),
     // Direccion publica de la web (sin / al final), para los enlaces de los correos:
     // "https://convoca.undac.edu.pe". En produccion, https.
     WEB_URL_PUBLICA: z
       .url({ protocol: /^https?$/, error: 'debe ser una URL http(s)' })
       .transform((url) => url.replace(/\/+$/, '')),
-    // Solo con CORREO_MODO=smtp (ver la validacion de abajo).
-    // compose.prod.yml las pasa vacias cuando no hay SMTP (la demo): vacia = sin definir.
-    SMTP_HOST: opcional(z.string().trim().min(1)),
-    SMTP_PORT: opcional(z.coerce.number().int().min(1).max(65535)),
-    // true: TLS desde el inicio (puerto 465). false: STARTTLS (587), que nodemailer exige.
-    SMTP_SECURE: opcional(booleano),
-    SMTP_USER: opcional(z.string().min(1)),
-    SMTP_PASSWORD: opcional(z.string().min(1)),
-    // Remitente visible: "Convoca EFPISC <convoca@undac.edu.pe>"
-    SMTP_REMITENTE: opcional(z.string().trim().min(3)),
+    // Clave (32 bytes en base64) con la que se cifra la contrasena SMTP que el ADMIN guarda
+    // en el panel (/admin/correo). Vive solo aqui. Generar con: openssl rand -base64 32
+    CORREO_CLAVE: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'deben ser 32 bytes en base64'),
     // Opcional, nunca en produccion: archivo donde ademas se anota cada correo (una linea JSON
     // por mensaje). Lo usa el e2e para leer el codigo que "recibe" el estudiante.
     CORREO_BUZON: z.string().trim().min(1).optional(),
@@ -83,24 +75,6 @@ export const esquemaEnv = z
     }
     if (env.CORREO_BUZON !== undefined && env.NODE_ENV === 'production') {
       ctx.addIssue({ code: 'custom', path: ['CORREO_BUZON'], message: 'no se usa en produccion' });
-    }
-    if (env.CORREO_MODO === 'smtp') {
-      for (const clave of [
-        'SMTP_HOST',
-        'SMTP_PORT',
-        'SMTP_SECURE',
-        'SMTP_USER',
-        'SMTP_PASSWORD',
-        'SMTP_REMITENTE',
-      ] as const) {
-        if (env[clave] === undefined) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [clave],
-            message: 'obligatoria con CORREO_MODO=smtp',
-          });
-        }
-      }
     }
   });
 

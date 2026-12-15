@@ -17,8 +17,8 @@ export class ErrorRobots extends Error {
 }
 
 export interface OpcionesHttp {
-  /** Correo de contacto para el User-Agent. */
-  contacto: string;
+  /** Correo de contacto para el User-Agent (el del panel); null: sin correo. */
+  contacto: string | null;
   /** Pausa minima entre dos peticiones al mismo sitio. */
   intervaloMs?: number;
   timeoutMs?: number;
@@ -32,7 +32,7 @@ const dormirDeVerdad = (ms: number): Promise<void> =>
   new Promise((resolver) => setTimeout(resolver, ms));
 
 /**
- * Cliente HTTP educado: se identifica (User-Agent con correo de contacto), consulta y
+ * Cliente HTTP educado: se identifica (User-Agent, con el correo de contacto si hay), consulta y
  * respeta robots.txt de cada sitio, y espacia las peticiones a un mismo sitio
  * (intervaloMs o el Crawl-delay del sitio, el mayor). Las peticiones de un mismo
  * sitio van una detras de otra.
@@ -46,7 +46,9 @@ export function crearClienteHttp(opciones: OpcionesHttp): ClienteHttp {
     dormir = dormirDeVerdad,
     ahora = Date.now,
   } = opciones;
-  const userAgent = `${AGENTE}/${VERSION} (+mailto:${contacto})`;
+  const userAgent = contacto
+    ? `${AGENTE}/${VERSION} (+mailto:${contacto})`
+    : `${AGENTE}/${VERSION}`;
 
   const ultimaPeticion = new Map<string, number>();
   const colaPorSitio = new Map<string, Promise<unknown>>();

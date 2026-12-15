@@ -19,17 +19,23 @@ afterAll(desconectarPrisma);
 
 describe('modo demo', () => {
   it('/api/ajustes dice si es la demo, sin sesion', async () => {
-    expect((await request(app).get('/api/ajustes')).body).toEqual({ data: { demo: false } });
+    expect((await request(app).get('/api/ajustes')).body).toEqual({
+      data: { demo: false, correo: false },
+    });
     env.CONVOCA_DEMO = true;
     const res = await request(app).get('/api/ajustes');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: { demo: true } });
+    expect(res.body).toEqual({ data: { demo: true, correo: false } });
   });
 
   it('cierra el registro y la recuperacion de contrasena con 403 CERRADO_EN_DEMO', async () => {
     env.CONVOCA_DEMO = true;
     const correo = { correo: 'alguien@undac.edu.pe' };
-    for (const ruta of ['/api/auth/registro/codigo', '/api/auth/recuperacion/codigo']) {
+    for (const ruta of [
+      '/api/auth/registro/codigo',
+      '/api/auth/registro/sin-correo/verificar',
+      '/api/auth/recuperacion/codigo',
+    ]) {
       const res = await request(app).post(ruta).send(correo);
       expect(res.status, ruta).toBe(403);
       expect(res.body.error.codigo, ruta).toBe('CERRADO_EN_DEMO');

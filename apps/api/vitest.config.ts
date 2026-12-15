@@ -42,6 +42,7 @@ export default defineConfig({
       CONVOCA_DEMO: 'false',
       CORREO_MODO: 'consola',
       WEB_URL_PUBLICA: 'http://localhost:5173',
+      CORREO_CLAVE: 'Y2xhdmUtZGUtcHJ1ZWJhcy0zMi1ieXRlcy1leGFjdG8=',
     },
     projects: [
       { extends: true, test: { name: 'unitarios', include: ['test/*.test.ts'] } },

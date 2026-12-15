@@ -63,7 +63,7 @@ ARCHIVOS=(
   compose.prod.yml compose.grupo.yml .env.produccion.ejemplo
   infra/certbot/certbot.sh
   infra/scripts/comun.sh infra/scripts/generar-secretos.sh infra/scripts/demo.sh
-  infra/scripts/grupo-servidor.sh infra/scripts/grupo-tunel.sh infra/scripts/grupo-correo.sh
+  infra/scripts/grupo-servidor.sh infra/scripts/grupo-tunel.sh
 )
 tar -cf - "${ARCHIVOS[@]}" | remoto "mkdir -p ~/$GRUPO_DIR && tar -xf - -C ~/$GRUPO_DIR"
 

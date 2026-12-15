@@ -17,6 +17,7 @@ const valido = {
   CONVOCA_DEMO: 'false',
   CORREO_MODO: 'consola',
   WEB_URL_PUBLICA: 'http://localhost:5173',
+  CORREO_CLAVE: Buffer.alloc(32, 7).toString('base64'),
 };
 
 describe('parsearEnv', () => {
@@ -55,12 +56,6 @@ describe('parsearEnv', () => {
       ...valido,
       NODE_ENV: 'production',
       CORREO_MODO: 'smtp',
-      SMTP_HOST: 'smtp.x.pe',
-      SMTP_PORT: '587',
-      SMTP_SECURE: 'false',
-      SMTP_USER: 'u',
-      SMTP_PASSWORD: 'p',
-      SMTP_REMITENTE: 'Convoca <c@x.pe>',
     };
     expect(() => parsearEnv({ ...produccion, WEB_URL_PUBLICA: 'http://convoca.pe' })).toThrow(
       EnvInvalidoError,
@@ -70,11 +65,28 @@ describe('parsearEnv', () => {
     ).toBe('https://convoca.pe');
   });
 
+  it('arranca con CORREO_MODO=smtp sin ningun dato del servidor de correo (va en el panel)', () => {
+    const env = parsearEnv({
+      ...valido,
+      NODE_ENV: 'production',
+      CORREO_MODO: 'smtp',
+      WEB_URL_PUBLICA: 'https://convoca.pe',
+    });
+    expect(env.CORREO_MODO).toBe('smtp');
+  });
+
+  it('CORREO_CLAVE: exactamente 32 bytes en base64', () => {
+    expect(() =>
+      parsearEnv({ ...valido, CORREO_CLAVE: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(EnvInvalidoError);
+  });
+
   it('la demo va sin correos, y sin correos solo la demo', () => {
     const demo = { ...valido, NODE_ENV: 'production', WEB_URL_PUBLICA: 'https://demo.pe' };
-    expect(
-      parsearEnv({ ...demo, CONVOCA_DEMO: 'true', CORREO_MODO: 'ninguno', SMTP_HOST: '' }),
-    ).toMatchObject({ CONVOCA_DEMO: true, CORREO_MODO: 'ninguno', SMTP_HOST: undefined });
+    expect(parsearEnv({ ...demo, CONVOCA_DEMO: 'true', CORREO_MODO: 'ninguno' })).toMatchObject({
+      CONVOCA_DEMO: true,
+      CORREO_MODO: 'ninguno',
+    });
     expect(() => parsearEnv({ ...demo, CONVOCA_DEMO: 'true', CORREO_MODO: 'smtp' })).toThrow(
       EnvInvalidoError,
     );

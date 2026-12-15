@@ -5,7 +5,7 @@
 #
 # - La primera vez crea .env.produccion con secretos nuevos (generar-secretos.sh), en modo
 #   demo, y despues de levantar carga la semilla demo (datos inventados). El piloto con datos
-#   reales (CONVOCA_DEMO=false) necesita el correo: grupo-correo.sh.
+#   reales (CONVOCA_DEMO=false) arranca sin correo: el ADMIN lo configura en /admin/correo.
 # - Deja la version de las imagenes en CONVOCA_VERSION y levanta Convoca con compose.grupo.yml.
 # - NUNCA reinicia ni recrea cloudflared: cada vez que arranca, el tunel rapido cambia de URL.
 #   Solo lo levanta si no esta corriendo (la primera vez).
@@ -33,9 +33,7 @@ if [[ ! -f "$ENV_PROD" ]]; then
     -e "s/^HTTPS_PUERTO=.*/HTTPS_PUERTO=$PUERTO/" \
     -e "s/^CONVOCA_DEMO=.*/CONVOCA_DEMO=true/" \
     -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
-    -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
     -e "s#^WEB_URL_PUBLICA=.*#WEB_URL_PUBLICA=https://$IP_LOCAL:$PUERTO#" \
-    -e "s/^AGREGADOR_CONTACTO=.*/AGREGADOR_CONTACTO=demo@convoca.test/" \
     -e "s/^\(DIRECTOR\|ADMIN\)_\(EMAIL\|NOMBRES\|APELLIDOS\)=.*/\1_\2=/" \
     -e "s#^RESPALDO_DIR=.*#RESPALDO_DIR=$RAIZ/respaldos#" \
     "$ENV_PROD"
@@ -44,12 +42,6 @@ if [[ ! -f "$ENV_PROD" ]]; then
 fi
 sed -i "s/^CONVOCA_VERSION=.*/CONVOCA_VERSION=$VERSION/" "$ENV_PROD"
 verificar_env
-if [[ "${CONVOCA_DEMO:-}" != true && -z "${SMTP_PASSWORD:-}" ]]; then
-  echo "El piloto (CONVOCA_DEMO=false) envia codigos por correo y falta configurarlo:" >&2
-  echo "  ssh -t ... '~/convoca/infra/scripts/grupo-correo.sh'" >&2
-  exit 1
-fi
-
 # Todo menos cloudflared (y sin --remove-orphans): up de un servicio no toca a los que
 # dependen de el, asi que el tunel sigue con su URL aunque nginx se recree.
 SERVICIOS=(postgres redis minio minio-init migraciones api nginx)

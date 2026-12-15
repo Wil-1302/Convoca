@@ -27,7 +27,6 @@ export default defineConfig({
     environment: 'node',
     env: {
       DATABASE_URL: urlBaseDePruebas(),
-      AGREGADOR_CONTACTO: 'pruebas@example.org',
     },
     projects: [
       { extends: true, test: { name: 'unitarios', include: ['test/*.test.ts'] } },

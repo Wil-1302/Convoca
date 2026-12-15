@@ -139,16 +139,11 @@ services:
       MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
       JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET}
-      # Demo o lanzamiento real (ver .env.produccion.ejemplo). Con CORREO_MODO=smtp la API
-      # exige todas las SMTP_*; en la demo (ninguno) pueden ir vacias.
+      # Demo o lanzamiento real (ver .env.produccion.ejemplo). El servidor de correo lo
+      # configura el ADMIN en el panel; aqui solo la clave que cifra su contrasena.
       CONVOCA_DEMO: ${CONVOCA_DEMO:?falta CONVOCA_DEMO (true o false)}
       CORREO_MODO: ${CORREO_MODO:?falta CORREO_MODO (smtp, o ninguno en la demo)}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-}
-      SMTP_SECURE: ${SMTP_SECURE:-}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_REMITENTE: ${SMTP_REMITENTE:-}
+      CORREO_CLAVE: ${CORREO_CLAVE:?falta CORREO_CLAVE}
       WEB_URL_PUBLICA: ${WEB_URL_PUBLICA:?falta WEB_URL_PUBLICA}
       # Una sola instancia: es la que omite los pasos opcionales vencidos.
       VENCER_PASOS_OPCIONALES: 'true'
@@ -218,7 +213,6 @@ services:
     profiles: ['tareas']
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
-      AGREGADOR_CONTACTO: ${AGREGADOR_CONTACTO:?falta AGREGADOR_CONTACTO}
       TZ: America/Lima
     depends_on:
       postgres:

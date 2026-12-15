@@ -31,8 +31,6 @@ if [[ ! -f "$CONVOCA_ENV" ]]; then
   sed -i \
     -e "s/^CONVOCA_DEMO=.*/CONVOCA_DEMO=true/" \
     -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
-    -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
-    -e "s/^AGREGADOR_CONTACTO=.*/AGREGADOR_CONTACTO=demo@convoca.test/" \
     -e "s/^\(DIRECTOR\|ADMIN\)_\(EMAIL\|NOMBRES\|APELLIDOS\)=.*/\1_\2=/" \
     -e "s#^RESPALDO_DIR=.*#RESPALDO_DIR=$RAIZ/.respaldos-demo#" \
     -e "s/^CONVOCA_VERSION=.*/CONVOCA_VERSION=demo/" \

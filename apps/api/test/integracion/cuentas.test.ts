@@ -7,6 +7,7 @@ import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
 import { COOKIE_REFRESH } from '../../src/modulos/auth/auth.schema.js';
 import {
   PASSWORD,
+  activarCorreo,
   appDePruebas,
   cookieDe,
   crearUsuario,
@@ -90,7 +91,10 @@ const envejecerCodigos = (correo: string) =>
     data: { creadoEn: new Date(Date.now() - 2 * 60 * 60 * 1000) },
   });
 
-beforeAll(limpiarBase);
+beforeAll(async () => {
+  await limpiarBase();
+  await activarCorreo();
+});
 beforeEach(() => {
   buzon.length = 0;
 });
