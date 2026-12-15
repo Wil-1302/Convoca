@@ -37,8 +37,15 @@ export const MENSAJES_ERROR: Record<CodigoError, string | null> = {
   ESPERA_REENVIO: null,
   DEMASIADOS_CODIGOS: null,
   CORREO_NO_ENVIADO: null,
+  // La API dice que revisar (cuenta, servidor o remitente).
+  CORREO_PRUEBA_FALLIDA: null,
+  CORREO_SIN_GUARDAR: 'Guarda los datos del correo antes de enviar la prueba.',
+  CUENTA_PENDIENTE: null,
+  SIN_CORREO: null,
   USUARIO_INVALIDO: 'Esa cuenta no existe o está desactivada.',
   CERRADO_EN_DEMO: null,
+  DEBE_CAMBIAR_CONTRASENA: 'Antes de seguir, cambia la contraseña que te asignaron.',
+  CONTRASENA_ACTUAL_INCORRECTA: 'Tu contraseña actual no es esa. Revísala y vuelve a intentar.',
   // Archivos
   ARCHIVO_INVALIDO: null,
   ARCHIVO_VACIO: 'Ese archivo está vacío.',

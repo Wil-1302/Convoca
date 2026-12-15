@@ -4,10 +4,14 @@ export {
   cambiarContrasenaSchema,
   completarRegistroSchema,
   pedirCodigoSchema,
+  solicitarCuentaSchema,
   verificarCodigoSchema,
   type CodigoEnviado,
   type CompletarRegistro,
+  type CuentaSolicitada,
   type DatosDelPadron,
+  type SolicitarCuenta,
+  type TipoParaRegistro,
 } from '@convoca/compartido';
 
 export interface PedirCodigo {

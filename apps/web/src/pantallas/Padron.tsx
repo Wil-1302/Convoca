@@ -1,4 +1,10 @@
-import { LIMITES_PADRON, type EstudiantePadron, type FilaPadron } from '@convoca/compartido';
+import {
+  LIMITES_PADRON,
+  TIPOS_PADRON,
+  type EstudiantePadron,
+  type FilaPadron,
+  type TipoPadron,
+} from '@convoca/compartido';
 import { Download, FileUp, Search, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -20,7 +26,12 @@ import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { SoltarArchivos } from '../ui/SoltarArchivos';
 import { Vacio } from '../ui/Vacio';
 import { mensajeDeError } from '../utils/errores';
-import { FilaEstudiante, FormularioEstudiante, VistaPrevia } from './padron/PiezasPadron';
+import {
+  ElegirTipo,
+  FilaEstudiante,
+  FormularioEstudiante,
+  VistaPrevia,
+} from './padron/PiezasPadron';
 
 /** Espera a que dejen de escribir antes de buscar. */
 function useDemorado<T>(valor: T, ms = 300): T {
@@ -50,8 +61,14 @@ async function descargarPlantilla(): Promise<void> {
 // Importar: elegir archivos -> vista previa -> confirmar
 // ---------------------------------------------------------------------------
 
+const AYUDA_IMPORTAR: Record<TipoPadron, string> = {
+  ESTUDIANTE: 'El PDF del cuadro de mérito de e-UNDAC, o la plantilla en Excel o CSV.',
+  DOCENTE: 'La plantilla en Excel o CSV, sin el año de ingreso.',
+};
+
 function ImportarPadron({ onListo }: { onListo: (importados: number) => void }) {
   const cliente = useQueryClient();
+  const [tipo, setTipo] = useState<TipoPadron>('ESTUDIANTE');
   const [filas, setFilas] = useState<FilaPadron[]>([]);
   const [revision, setRevision] = useState<Revision | null>(null);
   const [descartadas, setDescartadas] = useState<Set<number>>(new Set());
@@ -72,7 +89,7 @@ function ImportarPadron({ onListo }: { onListo: (importados: number) => void }) 
     const problemas: string[] = [];
     for (const archivo of archivos) {
       try {
-        nuevas.push(...(await padron.leer(archivo)).filas);
+        nuevas.push(...(await padron.leer(archivo, tipo)).filas);
       } catch (e) {
         problemas.push(`${archivo.name}: ${mensajeDeError(e)}`);
       }
@@ -109,10 +126,22 @@ function ImportarPadron({ onListo }: { onListo: (importados: number) => void }) 
 
   return (
     <div className="flex flex-col gap-4">
+      <ElegirTipo
+        etiqueta="Qué vas a importar"
+        valor={tipo}
+        desactivado={filas.length > 0}
+        onElegir={(t) => {
+          setTipo(t ?? 'ESTUDIANTE');
+        }}
+      />
       <SoltarArchivos
         titulo={filas.length ? 'Agregar más archivos' : 'Elige o suelta los archivos'}
-        ayuda={`El PDF del cuadro de mérito de e-UNDAC, o la plantilla en Excel o CSV. Varios a la vez, hasta ${LIMITES_PADRON.bytes / 1024 / 1024} MB cada uno. Solo se leen: no se guardan.`}
-        aceptar=".pdf,.xlsx,.csv,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ayuda={`${AYUDA_IMPORTAR[tipo]} Varios a la vez, hasta ${LIMITES_PADRON.bytes / 1024 / 1024} MB cada uno. Solo se leen: no se guardan.`}
+        aceptar={
+          tipo === 'DOCENTE'
+            ? '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : '.pdf,.xlsx,.csv,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }
         ocupado={ocupado}
         onElegir={(archivos) => void leer(archivos)}
       />
@@ -191,7 +220,7 @@ type Ventana =
   | null;
 
 /**
- * /admin/padron: los estudiantes que pueden crear su cuenta. ADMIN lo modifica (importar,
+ * /admin/padron: los estudiantes y docentes que pueden crear su cuenta. ADMIN lo modifica (importar,
  * agregar, editar, quitar, reincorporar); DIRECTOR solo lo ve.
  */
 export function Padron() {
@@ -200,10 +229,12 @@ export function Padron() {
   const esAdmin = tieneRol('ADMIN');
   const [texto, setTexto] = useState('');
   const q = useDemorado(texto.trim());
+  const [tipo, setTipo] = useState<TipoPadron | undefined>();
   const [anio, setAnio] = useState<number | undefined>();
   const [estado, setEstado] = useState<FiltrosPadron['estado']>();
   const filtros: FiltrosPadron = {
     ...(q ? { q } : {}),
+    ...(tipo ? { tipo } : {}),
     ...(anio ? { anio } : {}),
     ...(estado ? { estado } : {}),
   };
@@ -218,7 +249,7 @@ export function Padron() {
   if (!puedeVer) {
     return (
       <Vacio ilustracion="acceso" titulo="Esta pantalla es de dirección y administración">
-        El padrón de estudiantes solo lo ven la dirección y la administración de la escuela.
+        El padrón solo lo ven la dirección y la administración de la escuela.
       </Vacio>
     );
   }
@@ -233,8 +264,8 @@ export function Padron() {
     <>
       <Encabezado
         antetitulo="Administración"
-        titulo="Padrón de estudiantes"
-        bajada="Solo quien está aquí puede crear su cuenta, con su correo institucional."
+        titulo="Padrón"
+        bajada="Estudiantes y docentes de la escuela: solo quien está aquí puede crear su cuenta, con su correo institucional."
         accion={
           esAdmin && (
             <div className="flex flex-wrap gap-2">
@@ -269,7 +300,22 @@ export function Padron() {
         </p>
       )}
 
-      {lista.data && lista.data.porAnio.length > 0 && (
+      {lista.data && (
+        <div className="mb-4">
+          <ElegirTipo
+            etiqueta="De quiénes"
+            conTodos
+            valor={tipo}
+            cuenta={lista.data.porTipo}
+            onElegir={(t) => {
+              setTipo(t);
+              if (t === 'DOCENTE') setAnio(undefined);
+            }}
+          />
+        </div>
+      )}
+
+      {lista.data && tipo !== 'DOCENTE' && lista.data.porAnio.length > 0 && (
         <div className="mb-4">
           <ContadoresAnio porAnio={lista.data.porAnio} elegido={anio} onElegir={setAnio} />
         </div>
@@ -367,16 +413,23 @@ export function Padron() {
               )
             }
           >
-            Importa los cuadros de mérito de e-UNDAC o la plantilla en Excel.
+            Importa los cuadros de mérito de e-UNDAC y la plantilla de docentes en Excel o CSV.
           </Vacio>
         )
       ) : (
         <>
           <p className="mb-2 text-[13px] text-texto-2">
-            <span className="font-cifra">{lista.data.total}</span> estudiante
-            {lista.data.total === 1 ? '' : 's'}
+            <span className="font-cifra">{lista.data.total}</span>{' '}
+            {tipo
+              ? (lista.data.total === 1
+                  ? TIPOS_PADRON[tipo].singular
+                  : TIPOS_PADRON[tipo].plural
+                ).toLowerCase()
+              : lista.data.total === 1
+                ? 'persona'
+                : 'personas'}
           </p>
-          <ul className="flex flex-col gap-2" aria-label="Estudiantes del padrón">
+          <ul className="flex flex-col gap-2" aria-label="Personas del padrón">
             {estudiantes.map((e) =>
               esAdmin ? (
                 <FilaEstudiante
@@ -422,18 +475,26 @@ export function Padron() {
         <ImportarPadron
           onListo={(n) => {
             setVentana(null);
-            setAviso(`Se importaron ${n} estudiante${n === 1 ? '' : 's'} al padrón.`);
+            setAviso(
+              n === 1
+                ? 'Se importó 1 persona al padrón.'
+                : `Se importaron ${n} personas al padrón.`,
+            );
           }}
         />
       </Dialogo>
 
       <Dialogo
         abierto={ventana?.tipo === 'agregar' || ventana?.tipo === 'editar'}
-        titulo={ventana?.tipo === 'editar' ? 'Editar estudiante' : 'Agregar al padrón'}
+        titulo={
+          ventana?.tipo === 'editar'
+            ? `Editar ${TIPOS_PADRON[ventana.estudiante.tipo].singular.toLowerCase()}`
+            : 'Agregar al padrón'
+        }
         bajada={
           ventana?.tipo === 'editar'
             ? 'Si ya tiene cuenta, su nombre y su correo de acceso cambian también.'
-            : 'Para quien retoma la carrera o llega por traslado.'
+            : 'Para quien retoma la carrera, llega por traslado o un docente nuevo.'
         }
         onCerrar={cerrar}
       >
@@ -441,6 +502,7 @@ export function Padron() {
           {...(ventana?.tipo === 'editar'
             ? {
                 inicial: {
+                  tipo: ventana.estudiante.tipo,
                   apellidoPaterno: ventana.estudiante.apellidoPaterno,
                   apellidoMaterno: ventana.estudiante.apellidoMaterno,
                   nombres: ventana.estudiante.nombres,
@@ -463,7 +525,7 @@ export function Padron() {
         abierto={ventana?.tipo === 'quitar'}
         titulo={
           ventana?.tipo === 'quitar' && ventana.ids.length > 1
-            ? `Quitar a ${ventana.ids.length} estudiantes`
+            ? `Quitar a ${ventana.ids.length} personas`
             : 'Quitar del padrón'
         }
         onCerrar={cerrar}

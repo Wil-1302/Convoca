@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { crearApp } from '../../src/app.js';
 import type { RolUsuario } from '../../src/generated/prisma/client.js';
+import { cifrar } from '../../src/lib/cifrado.js';
 import { hashPassword } from '../../src/lib/password.js';
 import { prisma } from '../../src/lib/prisma.js';
 import { firmarAccessToken } from '../../src/lib/tokens.js';
@@ -84,4 +85,25 @@ export function cookieDe(setCookie: unknown, nombre: string): string | undefined
   const lista = Array.isArray(setCookie) ? (setCookie as string[]) : [];
   const linea = lista.find((c) => c.startsWith(`${nombre}=`));
   return linea?.split(';')[0]?.slice(nombre.length + 1);
+}
+
+/**
+ * Deja un servidor de correo guardado y probado, como si el ADMIN lo hubiera configurado en
+ * el panel: el registro y la recuperacion van con codigo. `false` lo deja sin probar.
+ */
+export async function activarCorreo(activo = true): Promise<void> {
+  const datos = {
+    smtpHost: 'smtp.pruebas.invalid',
+    smtpPuerto: 587,
+    smtpSeguro: false,
+    smtpUsuario: 'convoca@pruebas.invalid',
+    smtpPasswordCifrada: cifrar('clave-de-aplicacion'),
+    smtpRemitente: 'Convoca <convoca@pruebas.invalid>',
+    correoProbadoEn: activo ? new Date() : null,
+  };
+  await prisma.configuracion.upsert({
+    where: { id: 1 },
+    create: { id: 1, ...datos },
+    update: datos,
+  });
 }

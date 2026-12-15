@@ -26,4 +26,6 @@ export interface PerfilUsuario {
   telefono: string | null;
   fotoUrl: string | null;
   roles: RolVigente[];
+  /** La contrasena la asigno el admin: hasta cambiarla, la cuenta no puede hacer otra cosa. */
+  debeCambiarContrasena: boolean;
 }

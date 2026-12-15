@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type {
+  ConfigurarCorreo,
   EditarEventoEntrada,
   PeriodoEntrada,
   CrearPersonal,
@@ -54,6 +55,9 @@ export const claves = {
   tablero: (tablero: string) => ['tableros', tablero] as const,
   padron: (filtros: FiltrosPadron) => ['padron', filtros] as const,
   usuariosAdmin: (filtros: FiltrosUsuarios) => ['usuarios', 'admin', filtros] as const,
+  /** Bajo ['usuarios', 'admin']: lo que refresca la lista refresca el contador. */
+  cuentasPendientes: ['usuarios', 'admin', 'pendientes'] as const,
+  correo: ['ajustes', 'correo'] as const,
 };
 
 /** Si esta instalacion es la demo. Sin reintentos ni recarga: si falla, no es la demo. */
@@ -404,6 +408,60 @@ export function useCrearPersonal() {
   return useMutation({
     mutationFn: (datos: CrearPersonal) => administracion.crear(datos),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['usuarios', 'admin'] }),
+  });
+}
+
+/** Cuentas pedidas sin correo que esperan al ADMIN (y el contador de la navegacion). */
+export function useCuentasPendientes(habilitada = true) {
+  return useQuery({
+    queryKey: claves.cuentasPendientes,
+    queryFn: administracion.pendientes,
+    enabled: habilitada,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useDecidirCuenta() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, aprobar }: { id: number; aprobar: boolean }): Promise<void> => {
+      if (aprobar) await administracion.aprobar(id);
+      else await administracion.rechazar(id);
+    },
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['usuarios', 'admin'] }),
+  });
+}
+
+export function useRestablecerContrasena() {
+  return useMutation({
+    mutationFn: ({ id, password }: { id: number; password: string }) =>
+      administracion.restablecer(id, password),
+  });
+}
+
+/** ADMIN: el correo del panel. Al guardarlo o probarlo cambia /ajustes (registro con codigo o no). */
+export function useCorreo() {
+  return useQuery({ queryKey: claves.correo, queryFn: ajustes.correo });
+}
+
+export function useGuardarCorreo() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      accion:
+        | { que: 'guardar'; datos: ConfigurarCorreo }
+        | { que: 'probar'; para: string }
+        | { que: 'contacto'; contacto: string },
+    ) =>
+      accion.que === 'guardar'
+        ? ajustes.guardarCorreo(accion.datos)
+        : accion.que === 'probar'
+          ? ajustes.probarCorreo(accion.para)
+          : ajustes.guardarContacto(accion.contacto),
+    onSuccess: (configuracion) => {
+      cliente.setQueryData(claves.correo, configuracion);
+      void cliente.invalidateQueries({ queryKey: claves.ajustes, exact: true });
+    },
   });
 }
 

@@ -33,8 +33,9 @@ Con `make dev` corriendo y `make seed-demo` hecho (la semilla base mas un semest
 120 estudiantes y 40 tramites que llenan los tableros), entra en http://localhost:5173 con
 cualquiera de estas cuentas; la contraseña de todas es `Convoca2026!`. Con solo `make seed` no
 hay ningun estudiante: se registran en `/registro` desde el padron (`/admin/padron`, como
-`admin@`), y en desarrollo el codigo de 6 digitos sale en la consola de la API
-(`CORREO_MODO=consola`).
+`admin@`). Mientras no haya correo probado en `/admin/correo`, la cuenta queda pendiente y la
+aprueba `admin@` en «Cuentas»; con correo, en desarrollo el codigo de 6 digitos sale en la
+consola de la API (`CORREO_MODO=consola`).
 
 | Cuenta                                                                                         | Rol                                                                    |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

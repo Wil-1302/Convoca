@@ -4,7 +4,7 @@ import { desconectarSemilla, sembrarTramites } from '../../prisma/seed.js';
 import type * as ModuloCorreo from '../../src/lib/correo.js';
 import type { Correo } from '../../src/lib/correo.js';
 import { desconectarPrisma, prisma } from '../../src/lib/prisma.js';
-import { appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
+import { activarCorreo, appDePruebas, crearUsuario, limpiarBase, tokenPara } from './ayudantes.js';
 
 /**
  * Participantes que todavia no tienen cuenta: se agregan desde el padron, les llega un correo
@@ -75,6 +75,7 @@ async function enPadron(datos: { estado?: 'PENDIENTE' | 'RETIRADO'; nombres?: st
 
 beforeAll(async () => {
   await limpiarBase();
+  await activarCorreo();
   await sembrarTramites();
   docente = await crearUsuario(['DOCENTE']);
   estudiante = await crearUsuario(['ESTUDIANTE']);

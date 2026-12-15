@@ -1,12 +1,14 @@
-import {
-  ALCANCES_USUARIOS,
-  CODIGO_CORREO,
-  ROL_DE_PERSONA,
-  RolUsuario as Roles,
-} from '@convoca/compartido';
+import { ALCANCES_USUARIOS, ROL_DE_PERSONA, RolUsuario as Roles } from '@convoca/compartido';
 import { Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useCrearPersonal, useEditarUsuario, useUsuariosAdmin } from '../api/consultas';
+import {
+  useCrearPersonal,
+  useCuentasPendientes,
+  useDecidirCuenta,
+  useEditarUsuario,
+  useRestablecerContrasena,
+  useUsuariosAdmin,
+} from '../api/consultas';
 import { useSesion } from '../session/useSesion';
 import { Boton } from '../ui/Boton';
 import { EntradaTexto, Selector } from '../ui/Campos';
@@ -16,12 +18,20 @@ import { cx } from '../ui/cx';
 import { Cargando, EsqueletoFila } from '../ui/Esqueleto';
 import { ErrorEnLinea, MensajeError } from '../ui/MensajeError';
 import { Vacio } from '../ui/Vacio';
-import { FilaUsuario, FormularioPersonal } from './usuarios/PiezasUsuarios';
+import { Panel } from '../ui/Panel';
+import {
+  ContrasenaAsignada,
+  FilaPendiente,
+  FilaUsuario,
+  FormularioPersonal,
+  FormularioRestablecer,
+} from './usuarios/PiezasUsuarios';
 
 /**
  * /admin/usuarios (ADMIN): las cuentas de Convoca. El personal no se registra solo: se crea
  * aqui con su rol; despues se le agregan o quitan roles y se activa o desactiva. Los
- * estudiantes crean su cuenta desde el padron.
+ * estudiantes crean su cuenta desde el padron. Sin correo configurado, las cuentas que piden
+ * estudiantes y docentes esperan aqui su aprobacion; y aqui se restablece una contrasena.
  */
 export function Usuarios() {
   const { usuario: yo, tieneRol } = useSesion();
@@ -50,6 +60,15 @@ export function Usuarios() {
   const [creando, setCreando] = useState(false);
   // Lo que paso al crear la ultima cuenta; en «observado» si el correo no salio.
   const [aviso, setAviso] = useState<{ texto: string; bien: boolean } | null>(null);
+  const [asignada, setAsignada] = useState<{
+    email: string;
+    password: string;
+    restablecida: boolean;
+  } | null>(null);
+  const pendientes = useCuentasPendientes(esAdmin);
+  const decidir = useDecidirCuenta();
+  const restablecer = useRestablecerContrasena();
+  const [restableciendo, setRestableciendo] = useState<{ id: number; email: string } | null>(null);
 
   if (!esAdmin) {
     return (
@@ -64,7 +83,7 @@ export function Usuarios() {
       <Encabezado
         antetitulo="Administración"
         titulo="Cuentas"
-        bajada="Cuentas del personal y sus roles. Los estudiantes crean la suya desde el padrón."
+        bajada="Cuentas del personal y sus roles. Estudiantes y docentes del padrón crean la suya."
         accion={
           <Boton
             variante="principal"
@@ -77,6 +96,16 @@ export function Usuarios() {
           </Boton>
         }
       />
+      {asignada && (
+        <ContrasenaAsignada
+          email={asignada.email}
+          password={asignada.password}
+          restablecida={asignada.restablecida}
+          onListo={() => {
+            setAsignada(null);
+          }}
+        />
+      )}
       {aviso && (
         <p
           role="status"
@@ -89,6 +118,49 @@ export function Usuarios() {
         >
           {aviso.texto}
         </p>
+      )}
+      {pendientes.data && pendientes.data.length > 0 && (
+        <Panel
+          id="cuentas-pendientes"
+          className="mb-6"
+          titulo={
+            <>
+              Pendientes de aprobación{' '}
+              <span className="font-cifra text-texto-2">{pendientes.data.length}</span>
+            </>
+          }
+        >
+          <p className="mb-3 text-[14px] text-texto-2">
+            Las pidieron sin código por correo: aprueba solo a quien reconozcas. Si rechazas una,
+            ese correo puede pedirla de nuevo.
+          </p>
+          <ErrorEnLinea error={decidir.error} />
+          <ul className="flex flex-col gap-2" aria-label="Cuentas pendientes de aprobación">
+            {pendientes.data.map((c) => (
+              <FilaPendiente
+                key={c.id}
+                cuenta={c}
+                ocupado={decidir.isPending}
+                onDecidir={(aprobar) => {
+                  setAviso(null);
+                  decidir.mutate(
+                    { id: c.id, aprobar },
+                    {
+                      onSuccess: () => {
+                        setAviso({
+                          bien: true,
+                          texto: aprobar
+                            ? `Aprobaste la cuenta de ${c.email}: ya puede entrar.`
+                            : `Rechazaste la cuenta de ${c.email}: el correo quedó libre.`,
+                        });
+                      },
+                    },
+                  );
+                }}
+              />
+            ))}
+          </ul>
+        </Panel>
       )}
       <div role="search" className="mb-4 grid gap-2 sm:grid-cols-[1fr_12rem]">
         <div className="relative">
@@ -153,10 +225,37 @@ export function Usuarios() {
                 setAviso(null);
                 editar.mutate({ id: u.id, cambio });
               }}
+              onRestablecer={() => {
+                setRestableciendo({ id: u.id, email: u.email });
+              }}
             />
           ))}
         </ul>
       )}
+
+      <Dialogo
+        abierto={restableciendo !== null}
+        titulo="Restablecer contraseña"
+        bajada="Una contraseña temporal que se muestra una sola vez."
+        onCerrar={() => {
+          setRestableciendo(null);
+        }}
+      >
+        {restableciendo && (
+          <FormularioRestablecer
+            email={restableciendo.email}
+            onCancelar={() => {
+              setRestableciendo(null);
+            }}
+            onRestablecer={async (password) => {
+              await restablecer.mutateAsync({ id: restableciendo.id, password });
+              setAviso(null);
+              setAsignada({ email: restableciendo.email, password, restablecida: true });
+              setRestableciendo(null);
+            }}
+          />
+        )}
+      </Dialogo>
 
       <Dialogo
         abierto={creando}
@@ -173,17 +272,10 @@ export function Usuarios() {
           onCrear={async (datos) => {
             const nueva = await crear.mutateAsync(datos);
             setCreando(false);
-            setAviso(
-              nueva.bienvenidaEnviada
-                ? {
-                    bien: true,
-                    texto: `Cuenta creada. Enviamos a ${nueva.email} un código para elegir su contraseña; vale ${CODIGO_CORREO.horasBienvenida} horas.`,
-                  }
-                : {
-                    bien: false,
-                    texto: `Cuenta creada para ${nueva.email}, pero no pudimos enviarle el correo de bienvenida. Dile que entre con «Olvidé mi contraseña».`,
-                  },
-            );
+            setAviso(null);
+            // La contrasena se muestra una vez, desde lo que escribio el admin (la API no la
+            // devuelve), y se olvida al cerrar el aviso.
+            setAsignada({ email: nueva.email, password: datos.password, restablecida: false });
           }}
         />
       </Dialogo>

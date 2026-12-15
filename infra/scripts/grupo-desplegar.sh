@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Despliega la demo en el servidor del grupo DESDE LA LAPTOP. Guia: docs/despliegue.md,
-# "Demo en el servidor del grupo".
+# Despliega Convoca (la demo o el piloto) en el servidor del grupo DESDE LA LAPTOP. Guia: docs/despliegue.md,
+# "Piloto en el servidor del grupo".
 #
 #   1. Construye aqui las imagenes de Convoca (api, web, agregador, herramientas), etiquetadas
 #      con el commit actual. El servidor no construye nada: tiene la RAM justa.
@@ -8,7 +8,7 @@
 #      que todavia no tiene.
 #   3. Copia al servidor la configuracion y los scripts (nunca codigo, nunca .env ni datos).
 #   4. Corre alla infra/scripts/grupo-servidor.sh: crea .env.produccion la primera vez, levanta
-#      todo y muestra las URL.
+#      todo menos cloudflared (que nunca se reinicia: cambiaria la URL) y muestra las URL.
 #
 # Variables: GRUPO_SSH (will@192.168.254.23), GRUPO_LLAVE (~/.ssh/convoca_grupo),
 # GRUPO_DIR (convoca, relativo al home del servidor).

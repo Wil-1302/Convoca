@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CLASES_FILA,
+  TIPOS_PADRON,
   correoInstitucional,
   estudiantePadronSchema,
+  type TipoPadron,
   type ClaseFila,
   type DatosEstudiantePadron,
   type EstudiantePadron,
@@ -25,11 +27,77 @@ const nombreCompleto = (e: Pick<FilaPadron, 'apellidoPaterno' | 'apellidoMaterno
   `${[e.apellidoPaterno, e.apellidoMaterno].filter(Boolean).join(' ')}, ${e.nombres}`;
 
 // ---------------------------------------------------------------------------
+// Estudiantes o docentes
+// ---------------------------------------------------------------------------
+
+/**
+ * Botones para elegir entre estudiantes y docentes (y «Todos» si `conTodos`): filtran la lista
+ * o dicen de quienes es lo que se importa o se agrega. Con `cuenta`, la cifra de cada uno.
+ */
+export function ElegirTipo({
+  valor,
+  onElegir,
+  etiqueta,
+  conTodos = false,
+  cuenta,
+  desactivado = false,
+}: {
+  valor: TipoPadron | undefined;
+  onElegir: (tipo: TipoPadron | undefined) => void;
+  etiqueta: string;
+  conTodos?: boolean;
+  cuenta?: Record<TipoPadron, number>;
+  desactivado?: boolean;
+}) {
+  const opciones: { valor: TipoPadron | undefined; texto: string; cifra?: number }[] = [
+    ...(conTodos
+      ? [
+          {
+            valor: undefined,
+            texto: 'Todos',
+            ...(cuenta ? { cifra: cuenta.ESTUDIANTE + cuenta.DOCENTE } : {}),
+          },
+        ]
+      : []),
+    ...(['ESTUDIANTE', 'DOCENTE'] as const).map((t) => ({
+      valor: t,
+      texto: TIPOS_PADRON[t].plural,
+      ...(cuenta ? { cifra: cuenta[t] } : {}),
+    })),
+  ];
+  return (
+    <div role="radiogroup" aria-label={etiqueta} className="flex flex-wrap gap-1.5">
+      {opciones.map((o) => (
+        <button
+          key={o.texto}
+          type="button"
+          role="radio"
+          aria-checked={valor === o.valor}
+          disabled={desactivado}
+          onClick={() => {
+            onElegir(o.valor);
+          }}
+          className={cx(
+            'se-presiona inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-[14px] disabled:cursor-not-allowed disabled:opacity-60',
+            valor === o.valor
+              ? 'border-acento bg-acento/12 text-texto'
+              : 'border-borde-fuerte text-texto-2 hover:bg-texto/6',
+          )}
+        >
+          {o.texto}
+          {o.cifra !== undefined && <span className="font-cifra tabular-nums">{o.cifra}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Una fila de la lista
 // ---------------------------------------------------------------------------
 
 /**
- * Un estudiante del padron. Quien puede editar ve la casilla para elegirlo (quitar varios a
+ * Una persona del padron (estudiante o docente). Quien puede editar ve la casilla para elegirlo (quitar varios a
  * la vez) y sus acciones; quien solo mira (DIRECTOR), solo los datos.
  */
 export function FilaEstudiante({
@@ -71,9 +139,13 @@ export function FilaEstudiante({
         <p className={cx('font-medium', retirado && 'text-texto-2')}>{nombre}</p>
         <p className="truncate font-cifra text-[13px] text-texto-2">{estudiante.correo}</p>
       </div>
-      <span className="font-cifra text-[13px] text-texto-2" title="Año de ingreso">
-        {estudiante.anioIngreso}
-      </span>
+      {estudiante.anioIngreso === null ? (
+        <span className="text-[13px] text-texto-2">{TIPOS_PADRON[estudiante.tipo].singular}</span>
+      ) : (
+        <span className="font-cifra text-[13px] text-texto-2" title="Año de ingreso">
+          {estudiante.anioIngreso}
+        </span>
+      )}
       <ChipPadron estado={estudiante.estado} />
       {(onEditar ?? onQuitar ?? onReincorporar) && (
         <div className="flex gap-1">
@@ -111,8 +183,9 @@ export function FilaEstudiante({
 type Entrada = z.input<typeof estudiantePadronSchema>;
 
 /**
- * Datos de un estudiante. El correo puede quedar vacio: se genera con la regla de la UNDAC
- * (se muestra cual saldria). Sirve sobre todo para corregir correos.
+ * Datos de una persona del padron. El correo puede quedar vacio: se genera con la regla de la
+ * UNDAC (se muestra cual saldria). Sirve sobre todo para corregir correos. Al agregar se elige
+ * si es estudiante o docente; al editar el tipo no cambia (un docente no tiene año de ingreso).
  */
 export function FormularioEstudiante({
   inicial,
@@ -128,10 +201,12 @@ export function FormularioEstudiante({
     register,
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Entrada, unknown, DatosEstudiantePadron>({
     resolver: zodResolver(estudiantePadronSchema),
     defaultValues: inicial ?? {
+      tipo: 'ESTUDIANTE',
       apellidoPaterno: '',
       apellidoMaterno: '',
       nombres: '',
@@ -139,10 +214,11 @@ export function FormularioEstudiante({
       anioIngreso: new Date().getFullYear(),
     },
   });
-  const [paterno, materno, nombres] = useWatch({
+  const [paterno, materno, nombres, tipo] = useWatch({
     control,
-    name: ['apellidoPaterno', 'apellidoMaterno', 'nombres'],
+    name: ['apellidoPaterno', 'apellidoMaterno', 'nombres', 'tipo'],
   });
+  const docente = tipo === 'DOCENTE';
   const generado =
     paterno.trim() && nombres.trim()
       ? correoInstitucional({
@@ -163,6 +239,17 @@ export function FormularioEstudiante({
 
   return (
     <form onSubmit={(e) => void enviar(e)} className="flex flex-col gap-4" noValidate>
+      {!inicial && (
+        <ElegirTipo
+          etiqueta="Es"
+          valor={tipo ?? 'ESTUDIANTE'}
+          onElegir={(t) => {
+            setValue('tipo', t ?? 'ESTUDIANTE');
+            if (t === 'DOCENTE') setValue('anioIngreso', null);
+            else setValue('anioIngreso', new Date().getFullYear());
+          }}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Apellido paterno" obligatorio error={errors.apellidoPaterno?.message}>
           {({ id, describedBy, invalido }) => (
@@ -195,7 +282,7 @@ export function FormularioEstudiante({
           />
         )}
       </Campo>
-      <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+      <div className={cx('grid gap-4', !docente && 'sm:grid-cols-[1fr_9rem]')}>
         <Campo
           etiqueta="Correo institucional"
           ayuda={
@@ -218,22 +305,24 @@ export function FormularioEstudiante({
             />
           )}
         </Campo>
-        <Campo
-          etiqueta="Año de ingreso"
-          obligatorio
-          error={errors.anioIngreso && 'Un año de 4 dígitos'}
-        >
-          {({ id, describedBy, invalido }) => (
-            <EntradaTexto
-              id={id}
-              inputMode="numeric"
-              aria-describedby={describedBy}
-              invalido={invalido}
-              className="font-cifra"
-              {...register('anioIngreso', { valueAsNumber: true })}
-            />
-          )}
-        </Campo>
+        {!docente && (
+          <Campo
+            etiqueta="Año de ingreso"
+            obligatorio
+            error={errors.anioIngreso && 'Un año de 4 dígitos'}
+          >
+            {({ id, describedBy, invalido }) => (
+              <EntradaTexto
+                id={id}
+                inputMode="numeric"
+                aria-describedby={describedBy}
+                invalido={invalido}
+                className="font-cifra"
+                {...register('anioIngreso', { valueAsNumber: true })}
+              />
+            )}
+          </Campo>
+        )}
       </div>
       <ErrorEnLinea error={error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -295,7 +384,7 @@ function CorregirFila({
   return (
     <div className="mt-2 grid w-full gap-3 border-t border-borde pt-3 sm:grid-cols-2">
       {campo('correo', 'Correo institucional', true)}
-      {campo('anioIngreso', 'Año de ingreso', true)}
+      {fila.tipo === 'ESTUDIANTE' && campo('anioIngreso', 'Año de ingreso', true)}
       {campo('apellidoPaterno', 'Apellido paterno')}
       {campo('apellidoMaterno', 'Apellido materno')}
       <div className="sm:col-span-2">{campo('nombres', 'Nombres')}</div>
@@ -313,7 +402,9 @@ function CorregirFila({
               apellidoMaterno: datos.apellidoMaterno.trim() || null,
               nombres: datos.nombres,
               correo: datos.correo.trim().toLowerCase() || null,
-              anioIngreso: /^\d{4}$/.test(datos.anioIngreso) ? anio : null,
+              anioIngreso:
+                fila.tipo === 'ESTUDIANTE' && /^\d{4}$/.test(datos.anioIngreso) ? anio : null,
+              tipo: fila.tipo,
             });
           }}
         >

@@ -3,7 +3,7 @@
  * de personal por el admin. Los codigos por correo son de 6 digitos.
  */
 import { z } from 'zod';
-import { RolUsuario } from './enums.js';
+import { RolUsuario, type TipoPadron } from './enums.js';
 
 export const CODIGO_CORREO = {
   digitos: 6,
@@ -13,14 +13,12 @@ export const CODIGO_CORREO = {
   enviosPorHora: 5,
   /** Espera minima entre dos envios. */
   segundosEntreEnvios: 60,
-  /** El codigo del correo de bienvenida al personal: no lo pidio, puede leerlo mas tarde. */
-  horasBienvenida: 24,
 } as const;
 
 export const MINIMO_CONTRASENA = 10;
 
 export const MENSAJE_FUERA_DEL_PADRON =
-  'Este correo no está en el padrón de la EFPISC. Si eres estudiante de la escuela, pide a dirección que te agregue.';
+  'Este correo no está en el padrón de la EFPISC. Si eres estudiante o docente de la escuela, pide a dirección que te agregue.';
 
 const correo = z.string().trim().toLowerCase().min(3).max(150);
 const codigo = z
@@ -41,9 +39,12 @@ const etiquetas = z
   .max(15)
   .transform((lista) => [...new Set(lista)]);
 
-/** Lo que completa el estudiante (el nombre viene del padron y no se edita). */
+/**
+ * Lo que completa quien se registra (el nombre viene del padron y no se edita). El semestre
+ * solo lo pide a un estudiante: a un docente no se le pide (y si llega, se ignora).
+ */
 export const perfilEstudianteSchema = z.object({
-  ciclo: z.number().int().min(1).max(10),
+  ciclo: z.number().int().min(1).max(10).nullable().default(null),
   telefono: z
     .string()
     .trim()
@@ -58,15 +59,57 @@ export const completarRegistroSchema = verificarCodigoSchema
   .and(perfilEstudianteSchema);
 export type CompletarRegistro = z.infer<typeof completarRegistroSchema>;
 
+/**
+ * Registro sin correo configurado: el mismo formulario sin codigo. La cuenta nace pendiente
+ * y no entra hasta que un ADMIN la aprueba.
+ */
+export const solicitarCuentaSchema = pedirCodigoSchema
+  .extend({ password: contrasenaSchema })
+  .and(perfilEstudianteSchema);
+export type SolicitarCuenta = z.infer<typeof solicitarCuentaSchema>;
+
+/** Sin correo, lo unico que se dice de un correo del padron antes de pedir la cuenta. */
+export interface TipoParaRegistro {
+  tipo: TipoPadron;
+}
+
+export interface CuentaSolicitada {
+  pendiente: true;
+}
+
+export const MENSAJE_CUENTA_PENDIENTE =
+  'Tu cuenta está pendiente de aprobación. Podrás entrar cuando la administración la apruebe.';
+
 export const cambiarContrasenaSchema = verificarCodigoSchema.extend({ password: contrasenaSchema });
+
+/** «Cambiar mi contraseña» con sesion: la actual y la nueva (distinta). */
+export const cambiarMiContrasenaSchema = z
+  .object({
+    actual: z.string().min(1, 'Escribe tu contraseña actual').max(200),
+    nueva: contrasenaSchema,
+  })
+  .refine((d) => d.nueva !== d.actual, {
+    path: ['nueva'],
+    error: 'Elige una contraseña distinta de la actual',
+  });
+export type CambiarMiContrasena = z.infer<typeof cambiarMiContrasenaSchema>;
 
 /** Respuesta al verificar el codigo de registro: lo que el padron dice de esa persona. */
 export interface DatosDelPadron {
   nombres: string;
   apellidos: string;
   correo: string;
-  anioIngreso: number;
+  /** Estudiante o docente: decide que se le pide y con que roles nace la cuenta. */
+  tipo: TipoPadron;
+  /** Solo estudiantes. */
+  anioIngreso: number | null;
 }
+
+/** Los roles con que nace la cuenta de quien se registra desde el padron. */
+export const ROLES_AL_REGISTRARSE: Record<TipoPadron, readonly RolUsuario[]> = {
+  ESTUDIANTE: [RolUsuario.ESTUDIANTE],
+  DOCENTE: [RolUsuario.DOCENTE, RolUsuario.TUTOR],
+};
 
 export interface CodigoEnviado {
   /** Cuando vence (ISO). */
@@ -116,11 +159,20 @@ export const ROLES_DE_PERSONAL = [
 
 const rolDePersonal = z.enum(ROLES_DE_PERSONAL);
 
+/**
+ * Cuenta de personal: el admin le pone sus roles y una contrasena (la escribe o la genera la
+ * web), que la persona tiene que cambiar al entrar por primera vez. No sale ningun correo.
+ */
 export const crearPersonalSchema = z.object({
   email: z.email('Escribe un correo válido').trim().toLowerCase().max(150),
   nombres: z.string().trim().min(2).max(100),
   apellidos: z.string().trim().min(2).max(100),
-  rol: rolDePersonal,
+  roles: z
+    .array(rolDePersonal)
+    .min(1, 'Elige al menos un rol')
+    .max(ROLES_DE_PERSONAL.length)
+    .transform((roles) => [...new Set(roles)]),
+  password: contrasenaSchema,
 });
 export type CrearPersonal = z.infer<typeof crearPersonalSchema>;
 
@@ -170,8 +222,78 @@ export interface UsuarioAdmin {
   enPadron: boolean;
 }
 
-/** Respuesta al crear una cuenta de personal: la cuenta queda creada aunque el correo de
- * bienvenida no salga (entonces la persona usa «Olvidé mi contraseña»). */
-export interface PersonalCreado extends UsuarioAdmin {
-  bienvenidaEnviada: boolean;
+/** Respuesta al crear una cuenta de personal (la contrasena nunca vuelve en la respuesta). */
+export type PersonalCreado = UsuarioAdmin;
+
+/** Una cuenta que pidio alguien del padron sin correo configurado y espera al ADMIN. */
+export interface CuentaPendiente {
+  id: number;
+  nombres: string;
+  apellidos: string;
+  email: string;
+  tipo: TipoPadron;
+  /** Solo estudiantes. */
+  anioIngreso: number | null;
+  ciclo: number | null;
+  /** Cuando la pidio (ISO). */
+  pedidaEn: string;
+}
+
+/** El ADMIN restablece la contrasena de una cuenta: temporal, se cambia al entrar. */
+export const restablecerContrasenaSchema = z.object({ password: contrasenaSchema });
+export type RestablecerContrasena = z.infer<typeof restablecerContrasenaSchema>;
+
+// ---------------------------------------------------------------------------
+// Correo y agregador, configurados desde el panel (/admin/correo)
+// ---------------------------------------------------------------------------
+
+const correoValido = z.email('Escribe un correo válido').trim().toLowerCase().max(150);
+
+/**
+ * El servidor de correo. La contrasena de aplicacion se escribe solo para cambiarla: vacia,
+ * se conserva la guardada (nunca vuelve al navegador).
+ */
+export const configurarCorreoSchema = z.object({
+  host: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Escribe el servidor')
+    .max(200)
+    .regex(/^[a-z0-9.-]+$/, 'Solo el nombre del servidor, p. ej. smtp.gmail.com'),
+  puerto: z.coerce.number().int().min(1).max(65535),
+  /** true: TLS desde el inicio (465). false: STARTTLS (587). */
+  seguro: z.boolean(),
+  usuario: z.string().trim().min(3, 'Escribe la cuenta').max(150),
+  password: z
+    .string()
+    .max(200)
+    .transform((p) => p.replace(/\s+/g, ''))
+    .optional(),
+  remitente: z.string().trim().min(3, 'Escribe el remitente').max(200),
+});
+export type ConfigurarCorreo = z.infer<typeof configurarCorreoSchema>;
+
+export const probarCorreoSchema = z.object({ para: correoValido });
+export type ProbarCorreo = z.infer<typeof probarCorreoSchema>;
+
+/** Va en el User-Agent de cada peticion del agregador a otro sitio. Vacio: ninguno. */
+export const contactoAgregadorSchema = z.object({
+  contacto: z.union([correoValido, z.literal('').transform(() => null), z.null()]),
+});
+export type ContactoAgregador = z.infer<typeof contactoAgregadorSchema>;
+
+/** Lo que el panel muestra del correo (la contrasena nunca: solo si hay una guardada). */
+export interface ConfiguracionCorreo {
+  host: string | null;
+  puerto: number | null;
+  seguro: boolean;
+  usuario: string | null;
+  remitente: string | null;
+  tieneContrasena: boolean;
+  /** Cuando paso la ultima prueba (ISO); null si nunca o si se cambio despues. */
+  probadoEn: string | null;
+  /** Probado: el registro va con codigo por correo. */
+  activo: boolean;
+  contactoAgregador: string | null;
 }

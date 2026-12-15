@@ -89,6 +89,7 @@ const fila = (datos: Partial<FilaPadron>): FilaPadron => ({
   nombres: 'Rosa',
   correo: null,
   anioIngreso: 2023,
+  tipo: 'ESTUDIANTE',
   ...datos,
 });
 

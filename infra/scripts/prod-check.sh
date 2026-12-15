@@ -7,7 +7,7 @@
 # HTTPS, la carga inicial y que el DIRECTOR inicial entra, que la API rechaza peticiones sin
 # token, que la semilla de pruebas se niega a correr, que Postgres, Redis, MinIO y la API no
 # son alcanzables desde el host, un respaldo restaurado sobre una base limpia y, al final,
-# el modo demo (CONVOCA_DEMO=true): datos inventados, registro y padron cerrados, sin SMTP.
+# el modo demo (CONVOCA_DEMO=true): datos inventados, registro y padron cerrados, sin correos.
 #
 # Variables: PRODCHECK_HTTP (18080) y PRODCHECK_HTTPS (18443), puertos del host.
 #            PRODCHECK_CONSERVAR=1 no baja nada al terminar (para inspeccionar).
@@ -60,11 +60,6 @@ sed -i \
   -e "s/^SERVIDOR_NOMBRE=.*/SERVIDOR_NOMBRE=localhost/" \
   -e "s/^HTTP_PUERTO=.*/HTTP_PUERTO=$HTTP/" \
   -e "s/^HTTPS_PUERTO=.*/HTTPS_PUERTO=$HTTPS/" \
-  -e "s/^AGREGADOR_CONTACTO=.*/AGREGADOR_CONTACTO=prodcheck@example.org/" \
-  -e "s/^SMTP_HOST=.*/SMTP_HOST=smtp.prodcheck.invalid/" \
-  -e "s/^SMTP_USER=.*/SMTP_USER=prodcheck@example.org/" \
-  -e "s/^SMTP_PASSWORD=.*/SMTP_PASSWORD=$(openssl rand -hex 12)/" \
-  -e "s/^SMTP_REMITENTE=.*/SMTP_REMITENTE=Convoca <prodcheck@example.org>/" \
   -e "s#^WEB_URL_PUBLICA=.*#WEB_URL_PUBLICA=https://localhost:$HTTPS#" \
   -e "s/^DIRECTOR_EMAIL=.*/DIRECTOR_EMAIL=$DIRECTOR_EMAIL/" \
   -e "s/^DIRECTOR_NOMBRES=.*/DIRECTOR_NOMBRES=Directora/" \
@@ -187,7 +182,17 @@ semilla_demo_se_niega() {
   fi
   contiene "$salida" 'CONVOCA_DEMO=true'
 }
-ajustes_demo() { contiene "$(pedir "$URL/api/ajustes")" "^\{\"data\":\{\"demo\":$1\}\}$"; }
+ajustes_demo() { contiene "$(pedir "$URL/api/ajustes")" "^\{\"data\":\{\"demo\":$1,\"correo\":false\}\}$"; }
+# Sin correo en el panel: el registro con codigo no esta, el sin correo si (la cuenta queda
+# pendiente) y «Olvidé mi contraseña» dice que se lo pidas a la administracion.
+sin_correo_registro() {
+  contiene "$(pedir -H 'Content-Type: application/json' -d '{"correo":"nadie@undac.edu.pe"}' \
+    "$URL/api/auth/registro/sin-correo/verificar")" '"codigo":"FUERA_DEL_PADRON"'
+}
+sin_correo_recuperacion() {
+  contiene "$(pedir -H 'Content-Type: application/json' -d '{"correo":"nadie@undac.edu.pe"}' \
+    "$URL/api/auth/recuperacion/codigo")" '"codigo":"SIN_CORREO"'
+}
 no_root() { [[ "$(docker exec "$(dc ps -q "$1")" id -u)" != 0 ]]; }
 
 # Puerto abierto desde el host: true si se puede conectar.
@@ -233,7 +238,9 @@ comprobar "la API rechaza un token falso: GET /api/bandeja da 401" \
   test "$(http_estado -H 'Authorization: Bearer x.y.z' "$URL/api/bandeja")" = 401
 comprobar "la semilla de pruebas se niega a correr en produccion" semilla_se_niega
 comprobar "la semilla demo se niega a correr fuera de la demo" semilla_demo_se_niega
-comprobar "/api/ajustes dice que no es la demo" ajustes_demo false
+comprobar "/api/ajustes dice que no es la demo y que no hay correo" ajustes_demo false
+comprobar "sin correo: la API arranca y el registro va por aprobacion" sin_correo_registro
+comprobar "sin correo: «Olvidé mi contraseña» manda a la administracion" sin_correo_recuperacion
 comprobar "postgres no es alcanzable desde el host (5432)" inalcanzable postgres 5432
 comprobar "redis no es alcanzable desde el host (6379)" inalcanzable redis 6379
 comprobar "minio no es alcanzable desde el host (9000)" inalcanzable minio 9000
@@ -281,7 +288,6 @@ DEMO_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' "$CONVOCA_ENV")"
 sed -i \
   -e "s/^CONVOCA_DEMO=.*/CONVOCA_DEMO=true/" \
   -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
-  -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
   "$CONVOCA_ENV"
 # Las variables ya exportadas pisan el archivo al interpolar compose.prod.yml: se recargan.
 cargar_env
@@ -308,7 +314,7 @@ sin_datos_reales() {
   test "$(psql_c "select count(*) from usuarios where email like '%@undac.edu.pe'")/$(psql_c "select count(*) from padron_estudiantes where correo like '%@undac.edu.pe'")" = 0/0
 }
 comprobar "demo: /api/ajustes dice que es la demo (la web muestra la franja)" ajustes_demo true
-comprobar "demo: la API arranca sin SMTP (CORREO_MODO=ninguno)" salud_ok
+comprobar "demo: la API arranca sin correos (CORREO_MODO=ninguno)" salud_ok
 comprobar "demo: el estudiante entra con DEMO_PASSWORD" demo_entra estudiante ESTUDIANTE
 comprobar "demo: el admin entra con DEMO_PASSWORD" demo_entra admin ADMIN
 comprobar "demo: la contrasena del README no sirve" \

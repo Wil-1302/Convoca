@@ -1,12 +1,14 @@
-import { randomBytes } from 'node:crypto';
 import type { RolUsuario } from '@convoca/compartido';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import { hashPassword } from '../../lib/password.js';
 import { prisma, transaccion } from '../../lib/prisma.js';
+import { revocarSesionesDe } from '../auth/auth.service.js';
+import { vincularConPadron } from '../cuentas/cuentas.service.js';
 import type {
   BuscarUsuariosQuery,
+  CuentaPendiente,
   CrearPersonal,
   EditarUsuario,
   ListarUsuariosQuery,
@@ -14,7 +16,6 @@ import type {
   PersonalCreado,
   UsuarioAdmin,
 } from './usuarios.schema.js';
-import { enviarBienvenida } from '../cuentas/cuentas.service.js';
 import { cerradoEnDemo } from '../../lib/demo.js';
 
 /**
@@ -97,7 +98,8 @@ export async function listarUsuariosAdmin({
   alcance,
 }: ListarUsuariosQuery): Promise<UsuarioAdmin[]> {
   const hoy = hoyLima();
-  const condiciones: Prisma.UsuarioWhereInput[] = [];
+  // Las pendientes de aprobacion van aparte (listarPendientes).
+  const condiciones: Prisma.UsuarioWhereInput[] = [{ pendienteAprobacion: false }];
   const deEstudiante = { rol: 'ESTUDIANTE', ...vigentesHoy(hoy) } as const;
   if (rol) condiciones.push({ roles: { some: { rol, ...vigentesHoy(hoy) } } });
   else if (alcance === 'estudiantes') condiciones.push({ roles: { some: deEstudiante } });
@@ -130,51 +132,67 @@ export async function listarUsuariosAdmin({
 }
 
 /**
- * Crea una cuenta de personal con un rol. La contrasena no la pone el admin: la cuenta nace
- * con una contrasena aleatoria que nadie conoce, y la persona elige la suya con «Olvidé mi
- * contraseña» (le llega un codigo a su correo).
+ * Crea una cuenta de personal con sus roles y la contrasena que le asigno el admin. No sale
+ * ningun correo: el admin se la da en persona y la cuenta nace obligada a cambiarla al entrar
+ * (`debeCambiarContrasena`). Si su correo esta en el padron como docente todavia sin cuenta,
+ * esa fila queda REGISTRADO con esta cuenta (un docente que ademas es director: una sola
+ * cuenta). Un correo de estudiante del padron no: el estudiante crea la suya.
  */
 export async function crearPersonal(datos: CrearPersonal): Promise<PersonalCreado> {
-  cerradoEnDemo(
-    'En la demo no se crean cuentas: no sale el correo de bienvenida para elegir la contraseña.',
-  );
+  cerradoEnDemo('En la demo no se crean cuentas: entra con una de las cuentas de prueba.');
   const hoy = hoyLima();
-  const delPadron = await prisma.padronEstudiante.findUnique({
-    where: { correo: datos.email },
-    select: { id: true },
-  });
-  if (delPadron) {
-    throw AppError.conflicto(
-      'Ese correo es de un estudiante del padrón: crea su cuenta él mismo desde «Crear cuenta».',
-    );
-  }
-  let usuario;
+  const passwordHash = await hashPassword(datos.password);
   try {
-    usuario = await prisma.usuario.create({
-      data: {
-        email: datos.email,
-        nombres: datos.nombres,
-        apellidos: datos.apellidos,
-        // Inservible a proposito: la persona elige la suya con el codigo de bienvenida.
-        passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
-        activo: true,
-        roles: { create: { rol: datos.rol, vigenteDesde: hoy } },
-      },
+    const id = await transaccion(async (tx) => {
+      const delPadron = await tx.padronEstudiante.findUnique({
+        where: { correo: datos.email },
+        select: { id: true, tipo: true, estado: true },
+      });
+      if (delPadron?.tipo === 'ESTUDIANTE') {
+        throw AppError.conflicto(
+          'Ese correo es de un estudiante del padrón: crea su cuenta él mismo desde «Crear cuenta».',
+        );
+      }
+      if (delPadron && delPadron.estado !== 'PENDIENTE') {
+        throw AppError.conflicto(
+          delPadron.estado === 'RETIRADO'
+            ? 'Ese docente está retirado del padrón: reincorpóralo antes de crear su cuenta.'
+            : 'Ya hay una cuenta con ese correo',
+        );
+      }
+      const usuario = await tx.usuario.create({
+        data: {
+          email: datos.email,
+          nombres: datos.nombres,
+          apellidos: datos.apellidos,
+          passwordHash,
+          debeCambiarContrasena: true,
+          activo: true,
+          roles: { create: datos.roles.map((rol) => ({ rol, vigenteDesde: hoy })) },
+        },
+        select: { id: true },
+      });
+      if (delPadron) {
+        // Condicion en el WHERE: si el docente se registro solo en este instante, no se pisa.
+        const { count } = await tx.padronEstudiante.updateMany({
+          where: { id: delPadron.id, estado: 'PENDIENTE' },
+          data: { estado: 'REGISTRADO', usuarioId: usuario.id },
+        });
+        if (count === 0) throw AppError.conflicto('Ya hay una cuenta con ese correo');
+      }
+      return usuario.id;
+    });
+    const fila = await prisma.usuario.findUniqueOrThrow({
+      where: { id },
       select: camposAdmin(hoy),
     });
+    return aUsuarioAdmin(fila);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       throw AppError.conflicto('Ya hay una cuenta con ese correo');
     }
     throw error;
   }
-  // Despues de crearla (fuera de una transaccion: el correo no se deshace).
-  const bienvenidaEnviada = await enviarBienvenida({
-    email: usuario.email,
-    nombres: usuario.nombres,
-    rol: datos.rol,
-  });
-  return { ...aUsuarioAdmin(usuario), bienvenidaEnviada };
 }
 
 /**
@@ -195,9 +213,10 @@ export async function editarUsuario(
   await transaccion(async (tx) => {
     const usuario = await tx.usuario.findUnique({
       where: { id },
-      select: { activo: true, padron: { select: { estado: true } } },
+      select: { activo: true, pendienteAprobacion: true, padron: { select: { estado: true } } },
     });
     if (!usuario) throw AppError.noEncontrado('Usuario no encontrado');
+    if (usuario.pendienteAprobacion) throw pendienteSinDecidir();
 
     if (cambio.agregarRol) {
       const vigente = await tx.rolAsignado.count({
@@ -241,5 +260,131 @@ export async function editarUsuario(
     }
   });
   const fila = await prisma.usuario.findUniqueOrThrow({ where: { id }, select: camposAdmin(hoy) });
+  return aUsuarioAdmin(fila);
+}
+
+// ---------------------------------------------------------------------------
+// Cuentas pendientes (registro sin correo) y contrasenas restablecidas por el ADMIN
+// ---------------------------------------------------------------------------
+
+const pendienteSinDecidir = (): AppError =>
+  AppError.conflicto('Esa cuenta está pendiente de aprobación: apruébala o recházala primero');
+
+/** Las cuentas que pidieron estudiantes y docentes del padron sin correo, la mas antigua primero. */
+export async function listarPendientes(): Promise<CuentaPendiente[]> {
+  const cuentas = await prisma.usuario.findMany({
+    where: { pendienteAprobacion: true },
+    orderBy: { creadoEn: 'asc' },
+    take: 500,
+    select: {
+      id: true,
+      nombres: true,
+      apellidos: true,
+      email: true,
+      ciclo: true,
+      creadoEn: true,
+    },
+  });
+  const padron = await prisma.padronEstudiante.findMany({
+    where: { correo: { in: cuentas.map((c) => c.email) } },
+    select: { correo: true, tipo: true, anioIngreso: true },
+  });
+  const porCorreo = new Map(padron.map((f) => [f.correo, f]));
+  return cuentas.map(({ creadoEn, ...c }) => {
+    const fila = porCorreo.get(c.email);
+    return {
+      ...c,
+      tipo: fila?.tipo ?? 'ESTUDIANTE',
+      anioIngreso: fila?.anioIngreso ?? null,
+      pedidaEn: creadoEn.toISOString(),
+    };
+  });
+}
+
+/** La cuenta pendiente con ese id, dentro de la transaccion (404 si no hay ninguna asi). */
+async function pendiente(tx: Prisma.TransactionClient, id: number) {
+  const cuenta = await tx.usuario.findUnique({
+    where: { id },
+    select: { email: true, pendienteAprobacion: true },
+  });
+  if (!cuenta?.pendienteAprobacion) {
+    throw AppError.noEncontrado('No hay una cuenta pendiente con ese número');
+  }
+  return cuenta;
+}
+
+/**
+ * Aprueba una cuenta pendiente: queda activa, su fila del padron pasa a REGISTRADO y le
+ * llegan las solicitudes en las que ya figuraba.
+ */
+export async function aprobarCuenta(id: number): Promise<UsuarioAdmin> {
+  await transaccion(async (tx) => {
+    const cuenta = await pendiente(tx, id);
+    const fila = await tx.padronEstudiante.findUnique({
+      where: { correo: cuenta.email },
+      select: { id: true, estado: true },
+    });
+    if (fila?.estado !== 'PENDIENTE') {
+      throw AppError.conflicto(
+        'Esa persona ya no está pendiente en el padrón (la retiraron o ya tiene cuenta): recházala.',
+      );
+    }
+    await tx.usuario.update({
+      where: { id },
+      data: { activo: true, pendienteAprobacion: false },
+    });
+    await vincularConPadron(tx, fila.id, id);
+  });
+  const fila = await prisma.usuario.findUniqueOrThrow({
+    where: { id },
+    select: camposAdmin(hoyLima()),
+  });
+  return aUsuarioAdmin(fila);
+}
+
+/**
+ * Rechaza una cuenta pendiente: se borra (nunca entro ni hizo nada) y su correo queda libre
+ * para volver a registrarse.
+ */
+export async function rechazarCuenta(id: number): Promise<{ rechazada: true }> {
+  await transaccion(async (tx) => {
+    await pendiente(tx, id);
+    await tx.rolAsignado.deleteMany({ where: { usuarioId: id } });
+    await tx.usuario.delete({ where: { id } });
+  });
+  return { rechazada: true };
+}
+
+/**
+ * El ADMIN le pone a una cuenta una contrasena temporal (la escribe o la genera la web y se
+ * muestra una sola vez): cierra sus sesiones y al entrar tiene que cambiarla. La suya la
+ * cambia cada quien desde «Mi cuenta».
+ */
+export async function restablecerContrasena(
+  id: number,
+  password: string,
+  actor: { id: number },
+): Promise<UsuarioAdmin> {
+  const passwordHash = await hashPassword(password);
+  await transaccion(async (tx) => {
+    const cuenta = await tx.usuario.findUnique({
+      where: { id },
+      select: { pendienteAprobacion: true },
+    });
+    if (!cuenta) throw AppError.noEncontrado('Usuario no encontrado');
+    if (id === actor.id) {
+      throw AppError.prohibido('Tu contraseña la cambias tú desde «Mi cuenta»');
+    }
+    if (cuenta.pendienteAprobacion) throw pendienteSinDecidir();
+    await tx.usuario.update({
+      where: { id },
+      data: { passwordHash, debeCambiarContrasena: true },
+    });
+  });
+  await revocarSesionesDe(id);
+  const fila = await prisma.usuario.findUniqueOrThrow({
+    where: { id },
+    select: camposAdmin(hoyLima()),
+  });
   return aUsuarioAdmin(fila);
 }

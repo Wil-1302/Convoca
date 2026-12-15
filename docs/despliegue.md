@@ -123,21 +123,42 @@ Cada variable esta explicada en `.env.produccion.ejemplo`. Las que se completan 
   - Sin dominio: `TLS_MODO=autofirmado` y `SERVIDOR_NOMBRE` con la IP (`10.10.4.20`) o el
     nombre con el que se entra. El navegador mostrara una advertencia la primera vez; el
     trafico va cifrado igual.
-- `AGREGADOR_CONTACTO`: un correo institucional que alguien lea. Va en el User-Agent de cada
-  peticion del agregador a sitios externos.
 - `DIRECTOR_EMAIL`, `DIRECTOR_NOMBRES`, `DIRECTOR_APELLIDOS`: el primer DIRECTOR (paso 6).
 - `ADMIN_EMAIL`, `ADMIN_NOMBRES`, `ADMIN_APELLIDOS`: la primera cuenta ADMIN (paso 6), la que
   carga el padrón y crea al resto del personal. Puede ser el mismo correo que el del DIRECTOR:
   entonces es una sola cuenta con los dos roles.
-- **Correo** (`SMTP_*`): la cuenta que envía los códigos de registro, de «Olvidé mi contraseña»
-  y la bienvenida al personal. Sin correo nadie puede crear su cuenta.
-  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`: con Google Workspace (`@undac.edu.pe`),
-    `smtp.gmail.com`, `587` y `false` (STARTTLS, que la API exige). Con `465`, `SMTP_SECURE=true`.
-  - `SMTP_USER` y `SMTP_PASSWORD`: el buzón que envía (uno institucional, p. ej.
-    `convoca@undac.edu.pe`) y una **contraseña de aplicación** de esa cuenta (Cuenta de Google →
-    Seguridad → Verificación en dos pasos → Contraseñas de aplicación), no su contraseña normal.
-  - `SMTP_REMITENTE`: lo que ve quien recibe, `Convoca EFPISC <convoca@undac.edu.pe>`. Con Gmail
-    tiene que ser el mismo buzón de `SMTP_USER` (o un alias verificado de él).
+- `CORREO_CLAVE`: 32 bytes en base64 (`openssl rand -base64 32`; `generar-secretos.sh` ya la
+  pone). Cifra la contraseña de aplicación del correo guardada desde el panel. Vive solo en
+  `.env.produccion`: si se pierde, hay que volver a escribir esa contraseña en `/admin/correo`.
+- **El correo no va en este archivo.** La API arranca sin correo. Lo configura el ADMIN en
+  `/admin/correo` (ver «Correo desde el panel»).
+
+### Correo desde el panel
+
+En `/admin/correo` el ADMIN escribe el servidor, el puerto, la cuenta, la **contraseña de
+aplicación** y el remitente, y pulsa «Enviar correo de prueba».
+
+- Con Gmail o Google Workspace: `smtp.gmail.com`, `587` y STARTTLS. La contraseña de aplicación
+  se crea en Cuenta de Google → Seguridad → Verificación en dos pasos → Contraseñas de
+  aplicación; no es la contraseña normal.
+- La contraseña se guarda cifrada con `CORREO_CLAVE` (AES-256-GCM). Nunca vuelve al navegador
+  y la auditoría la reemplaza por `[oculto]`. De un error del servidor de correo solo se
+  registra su código.
+- El correo queda **activo** cuando la prueba pasa. Cambiar cualquier dato lo vuelve a dejar
+  sin probar.
+- **Sin correo activo:**
+  - Estudiantes y docentes del padrón piden su cuenta en `/registro`, con su correo
+    institucional y una contraseña. La cuenta queda **pendiente**, y quien la pidió ve «Tu
+    cuenta está pendiente de aprobación».
+  - El ADMIN las aprueba o rechaza en «Cuentas», donde aparece un contador. Si rechaza una,
+    ese correo queda libre para volver a pedirla.
+  - «Olvidé mi contraseña» dice que se la pidas a la administración. El ADMIN la restablece
+    desde «Cuentas» con una contraseña temporal: se muestra una sola vez y hay que cambiarla
+    al entrar.
+- **Con correo activo,** el registro y «Olvidé mi contraseña» vuelven solos al código por
+  correo.
+- En la misma pantalla se guarda el **contacto del agregador**: el correo que va en el
+  User-Agent de cada petición a sitios externos. Vacío, no va ninguno.
 
 - `WEB_URL_PUBLICA`: la dirección con la que se entra a Convoca, con `https://` y sin `/` al
   final (`https://convoca.undac.edu.pe`, o `https://<SERVIDOR_NOMBRE>` sin dominio). Todos los
@@ -215,7 +236,7 @@ La primera instalacion es una demo para revisar Convoca, no el lanzamiento. En
 
 ```bash
 CONVOCA_DEMO=true
-CORREO_MODO=ninguno     # la demo no envia correos; las SMTP_* pueden quedar vacias
+CORREO_MODO=ninguno     # la demo no envia correos
 DEMO_PASSWORD=...       # generar-secretos.sh ya la puso: 16 letras y cifras
 ```
 
@@ -239,7 +260,8 @@ a correr. En la demo:
 
 Para pasar al lanzamiento real se borra la demo entera (`make prod-down` y despues
 `docker volume rm` de los volumenes `convoca-prod_*`, o un servidor limpio), se pone
-`CONVOCA_DEMO=false`, `CORREO_MODO=smtp` con el SMTP real, y se sigue desde el paso 5.
+`CONVOCA_DEMO=false`, `CORREO_MODO=smtp` (el correo se configura despues en `/admin/correo`), y
+se sigue desde el paso 5.
 
 Para verla en una laptop antes, `make demo-local` la levanta igual (proyecto `convoca-demo`,
 variables en `.env.demo`, `https://<IP de la laptop>:8443`) y la deja corriendo;
@@ -337,10 +359,12 @@ make prod-logs               # logs de todo
 make prod-down               # detiene todo (conserva los datos)
 ```
 
-## Demo en el servidor del grupo
+## Piloto en el servidor del grupo
 
-La demo corre en el servidor del curso (`192.168.254.23`, usuario `will`). Ese servidor no es
-como el de esta guia, y por eso tiene su propio camino:
+El servidor del curso (`192.168.254.23`, usuario `will`) empezo con la demo de datos inventados
+y desde diciembre de 2026 lleva **el piloto con los estudiantes y docentes reales de la
+EFPISC** (`CONVOCA_DEMO=false`, registro abierto, codigos por correo con Gmail), en la misma
+URL del tunel. Ese servidor no es como el de esta guia, y por eso tiene su propio camino:
 
 - **Docker sin root** (rootless, socket `/run/user/<uid>/docker.sock`; `comun.sh` lo detecta),
   sin `sudo`, y solo los **puertos 8100 a 8199**.
@@ -349,9 +373,14 @@ como el de esta guia, y por eso tiene su propio camino:
 - Sin dominio. La URL publica la da un **tunel rapido de Cloudflare**
   (`https://<algo>.trycloudflare.com`), que cambia cada vez que el contenedor del tunel arranca.
 - Politicas del servidor: prohibido escanear la red (los puertos se revisan con `docker ps`,
-  nunca desde afuera) y prohibido publicar datos personales ajenos. Solo va la demo con datos
-  inventados: nada del padron real (`Padrón_Estudiantes/` tampoco entra a ninguna imagen,
-  `.dockerignore`).
+  nunca desde afuera) y prohibido publicar datos personales ajenos. El padron real del piloto
+  se carga **llamando a la API como ADMIN** desde la laptop: los archivos no se copian al
+  servidor y nunca entran al repositorio ni a una imagen (`Padrón_Estudiantes/` esta en
+  `.gitignore` y `.dockerignore`). Solo lo ven las cuentas ADMIN y DIRECTOR.
+- **cloudflared no se reinicia ni se recrea nunca**: cada arranque del tunel rapido da otra
+  URL. `grupo-servidor.sh` levanta todo lo demas por nombre (`up` de un servicio no toca a los
+  que dependen de el) y comprueba al final que el contenedor del tunel sigue siendo el mismo y
+  arrancado a la misma hora. Nunca `dcg down`, `dcg up` sin servicios ni `--remove-orphans`.
 
 ### Desplegar o actualizar (desde la laptop)
 
@@ -369,9 +398,40 @@ variables y `infra/scripts`) y corre alla `infra/scripts/grupo-servidor.sh`, que
   y, ya levantado, carga la semilla demo;
 - habilita el Docker del usuario al arranque (`systemctl --user enable docker`; linger ya esta
   activo), para que la demo vuelva sola tras un reinicio;
-- levanta todo y muestra las URL (`grupo-tunel.sh`).
+- levanta todo menos cloudflared (solo lo arranca si no estaba corriendo) y muestra las URL
+  (`grupo-tunel.sh`).
 
-La contrasena de las cuentas demo es `DEMO_PASSWORD` de `~/convoca/.env.produccion`.
+### Correo del piloto
+
+Hasta ahora el piloto no tiene correo, y `.env.produccion` no lleva ningún dato SMTP. Las cuentas
+de estudiantes y docentes esperan la aprobación del ADMIN. Cuando haya una cuenta de Gmail con
+contraseña de aplicación, se configura en `/admin/correo` (ver «Correo desde el panel»).
+
+### Como se paso de la demo al piloto (una vez)
+
+1. En `.env.produccion`: `CONVOCA_DEMO=false`, `CORREO_MODO=smtp`, `CORREO_CLAVE` nueva,
+   `ADMIN_EMAIL=admin@convoca.test` (con nombre y apellidos), `DIRECTOR_EMAIL` vacío, y sin
+   `SMTP_*` ni `AGREGADOR_CONTACTO`.
+2. Borrar los datos de la demo, **solo los volumenes de Convoca** y despues de leer sus
+   nombres (`docker volume ls`): se paran y quitan los contenedores `postgres`, `redis` y
+   `minio` (`dcg stop` + `dcg rm -f` con esos nombres) y se borran
+   `convoca-prod_postgres_datos`, `convoca-prod_redis_datos` y `convoca-prod_minio_datos`. La
+   red `tunel` y cloudflared no se tocan.
+3. `make grupo-desplegar` (migraciones en la base vacia, API y nginx).
+4. Carga inicial sin DIRECTOR: `dcg run --rm -T herramientas npm run --silent db:inicial`, con la
+   contrasena del ADMIN por stdin. El ADMIN conservo la que tenia en la demo (`DEMO_PASSWORD`).
+5. `dcg run --rm agregador` para que la cartelera tenga eventos reales.
+6. Padron: desde la laptop, como ADMIN, `POST /api/padron/leer` con cada archivo y
+   `POST /api/padron/importar` con las filas de la vista previa (los cinco cuadros de merito y
+   `Padrón_Estudiantes/docentes.csv` con `tipo=DOCENTE`). Dos correos repetidos se resolvieron
+   a mano en la vista previa: el mas antiguo conserva el correo base y el mas reciente suma una
+   letra mas del apellido materno.
+7. El DIRECTOR se crea desde «Cuentas» (personal administrativo, roles DIRECTOR, DOCENTE y
+   TUTOR) con una contrasena asignada que cambia al entrar; su fila del padron de docentes
+   queda «Con cuenta». Decanato, secretaria y promotores se crean igual cuando haga falta.
+
+Nadie más tiene cuenta al empezar: estudiantes y docentes la piden en `/registro`, y el ADMIN
+la aprueba mientras no haya correo.
 
 ### Que cambia `compose.grupo.yml`
 
@@ -403,10 +463,12 @@ docker stats --no-stream       # memoria de cada contenedor
 dcg run --rm agregador         # importar convocatorias externas a mano
 ```
 
-`WEB_URL_PUBLICA` solo arma los enlaces de los correos, y la demo no envia correos: si queda
-vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
+`WEB_URL_PUBLICA` arma los enlaces de los correos: `grupo-tunel.sh` la mantiene al dia (y
+recrea solo la API si cambio).
 
-### Pendiente en el servidor del grupo (puede esperar)
+### Pendiente en el servidor del grupo
+
+- **Respaldos**: con datos reales ya no puede esperar mucho (ver abajo).
 
 - **Adelgazar la imagen `herramientas`**: hoy es la etapa `build` completa (todas las
   dependencias de desarrollo y el codigo), la mas pesada de cargar por SSH. Bastaria con el
@@ -415,8 +477,6 @@ vieja no se rompe nada, pero `grupo-tunel.sh` la mantiene al dia.
   `RESPALDO_DIR=~/convoca/respaldos`) y **traerlos a la laptop** (`rsync` desde la laptop).
   `instalar-cron.sh` escribe en `/etc/cron.d` y necesita root: aqui no sirve tal cual.
 - **El agregador en el crontab del usuario** (cada 6 horas, `dcg run --rm agregador`).
-  `AGREGADOR_CONTACTO` es `demo@convoca.test`: antes de agendarlo, poner un correo
-  institucional que alguien lea.
 - **Tunel con nombre y URL fija**: necesita una cuenta de Cloudflare y un dominio en ella
   (`cloudflared tunnel create`, el token en `.env.produccion` y `tunnel run`). Mientras tanto la
   URL cambia cada vez que cloudflared se reinicia (incluido un reinicio del servidor):

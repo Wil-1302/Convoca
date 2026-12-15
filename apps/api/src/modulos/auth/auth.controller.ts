@@ -3,8 +3,19 @@ import { AppError } from '../../lib/app-error.js';
 import { borrarRefresh, fijarRefresh } from '../../lib/cookies.js';
 import { responder } from '../../lib/respuesta.js';
 import { DURACION_ACCESS_S } from '../../lib/tokens.js';
-import { COOKIE_REFRESH, type CookiesRefresh, type Login } from './auth.schema.js';
-import { cerrarSesion, iniciarSesion, obtenerPerfil, renovarSesion } from './auth.service.js';
+import {
+  COOKIE_REFRESH,
+  type CambiarMiContrasena,
+  type CookiesRefresh,
+  type Login,
+} from './auth.schema.js';
+import {
+  cambiarMiContrasena,
+  cerrarSesion,
+  iniciarSesion,
+  obtenerPerfil,
+  renovarSesion,
+} from './auth.service.js';
 
 const refreshDe = (req: Request): string | undefined =>
   (req.cookies as CookiesRefresh)[COOKIE_REFRESH];
@@ -31,6 +42,17 @@ export async function postLogout(req: Request, res: Response): Promise<void> {
   await cerrarSesion(refreshDe(req));
   borrarRefresh(res);
   responder(res, { sesionCerrada: true });
+}
+
+/** La sesion cambia (las demas se cierran): como un login, con su cookie nueva. */
+export async function postMiContrasena(req: Request, res: Response): Promise<void> {
+  if (!req.usuario) throw AppError.noAutenticado();
+  const { accessToken, refreshToken, usuario } = await cambiarMiContrasena(
+    req.usuario.id,
+    req.body as CambiarMiContrasena,
+  );
+  fijarRefresh(res, refreshToken);
+  responder(res, { accessToken, tipo: 'Bearer', expiraEnSegundos: DURACION_ACCESS_S, usuario });
 }
 
 export async function getYo(req: Request, res: Response): Promise<void> {

@@ -110,6 +110,7 @@ for (const escritorio of [false, true]) {
     await revisar(estudiante, '/eventos/nuevo', 'Publicar evento', fallas);
     await revisar(estudiante, '/tramites', 'Mis trámites', fallas);
     await revisar(estudiante, '/tramites/nuevo', 'Nuevo trámite', fallas);
+    await revisar(estudiante, '/mi-cuenta', 'Mi cuenta', fallas);
     await revisarPrimero(estudiante, '/tramites', /^\/tramites\/\d+$/, 'Trámite', fallas);
     await revisar(estudiante, '/no-existe', 'Página no encontrada', fallas);
     // Los avisos abiertos encima de la pantalla.
@@ -160,6 +161,7 @@ for (const escritorio of [false, true]) {
     const admin = await nuevaPagina(browser, escritorio);
     await entrar(admin, 'admin');
     await revisar(admin, '/admin/usuarios', 'Cuentas', fallas);
+    await revisar(admin, '/admin/correo', 'Correo', fallas);
     await admin.context().close();
 
     expect(fallas, `Fallas serias de axe:\n${informe(fallas)}`).toEqual([]);

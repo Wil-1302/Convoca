@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { RolUsuario } from '@convoca/compartido';
+import { MENSAJE_CUENTA_PENDIENTE, type RolUsuario } from '@convoca/compartido';
 import { AppError } from '../../lib/app-error.js';
 import { obtenerContexto } from '../../lib/contexto.js';
 import { hashPassword, verificarPassword } from '../../lib/password.js';
@@ -15,6 +15,7 @@ import {
   verificarAccessToken,
 } from '../../lib/tokens.js';
 import type {
+  CambiarMiContrasena,
   Login,
   PerfilUsuario,
   RolVigente,
@@ -67,15 +68,46 @@ export async function rolesVigentesDe(
   return [...new Set((await consultarRolesVigentes(usuarioId, cliente)).map((r) => r.rol))];
 }
 
-/** Para middleware/auth.ts: el usuario debe existir, estar activo; solo roles vigentes. */
+/**
+ * Para middleware/auth.ts: el usuario debe existir, estar activo; solo roles vigentes. Dice
+ * tambien si todavia tiene la contrasena que le asigno el admin (el middleware lo frena).
+ */
 export async function usuarioAutenticado(usuarioId: number): Promise<UsuarioAutenticado> {
   const usuario = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { activo: true },
+    select: { activo: true, debeCambiarContrasena: true },
   });
   if (!usuario?.activo) throw AppError.noAutenticado('La cuenta no existe o esta desactivada');
 
-  return { id: usuarioId, roles: await rolesVigentesDe(usuarioId) };
+  return {
+    id: usuarioId,
+    roles: await rolesVigentesDe(usuarioId),
+    debeCambiarContrasena: usuario.debeCambiarContrasena,
+  };
+}
+
+/**
+ * «Cambiar mi contraseña» (con sesion): exige la actual. Quita la obligacion de cambiar la
+ * contrasena asignada, cierra todas las sesiones de la cuenta (otro dispositivo con la
+ * contrasena vieja queda fuera) y abre una nueva en este.
+ */
+export async function cambiarMiContrasena(
+  usuarioId: number,
+  { actual, nueva }: CambiarMiContrasena,
+): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { passwordHash: true },
+  });
+  if (!usuario || !(await verificarPassword(actual, usuario.passwordHash))) {
+    throw new AppError(400, 'CONTRASENA_ACTUAL_INCORRECTA', 'La contrasena actual no es esa');
+  }
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { passwordHash: await hashPassword(nueva), debeCambiarContrasena: false },
+  });
+  await revocarSesionesDe(usuarioId);
+  return abrirSesion(usuarioId);
 }
 
 export async function obtenerPerfil(usuarioId: number): Promise<PerfilUsuario> {
@@ -90,6 +122,7 @@ export async function obtenerPerfil(usuarioId: number): Promise<PerfilUsuario> {
       ciclo: true,
       telefono: true,
       fotoUrl: true,
+      debeCambiarContrasena: true,
     },
   });
   if (!usuario) throw AppError.noEncontrado('Usuario no encontrado');
@@ -155,9 +188,13 @@ export async function iniciarSesion({
 }: Login): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
   const usuario = await prisma.usuario.findUnique({
     where: { email },
-    select: { id: true, passwordHash: true, activo: true },
+    select: { id: true, passwordHash: true, activo: true, pendienteAprobacion: true },
   });
   const valida = await verificarPassword(password, usuario?.passwordHash ?? (await hashFicticio));
+  // Con la contrasena correcta, quien pidio su cuenta sin correo sabe que espera al ADMIN.
+  if (usuario && valida && usuario.pendienteAprobacion) {
+    throw new AppError(403, 'CUENTA_PENDIENTE', MENSAJE_CUENTA_PENDIENTE);
+  }
   // Cuenta desactivada (p. ej. un estudiante RETIRADO del padron): el mismo error que una
   // contrasena incorrecta, para no revelar que cuentas existen.
   if (!usuario || !valida || !usuario.activo) throw credencialesInvalidas();

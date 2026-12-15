@@ -31,11 +31,11 @@ Tamaños: **chico** = horas, **mediano** = uno o dos días, **grande** = una sem
 
 Sin esto, el lanzamiento real no funciona o no se debe hacer.
 
-1. **SMTP institucional.** _Por qué:_ sin correo nadie se registra, nadie recupera su
-   contraseña y el personal no puede elegir la suya. _Qué hacer:_ una cuenta
-   `convoca@undac.edu.pe` (o similar) con verificación en dos pasos y contraseña de aplicación,
-   en `.env.produccion` con `CORREO_MODO=smtp`. _Tamaño:_ chico (depende de quien administra el
-   correo de la UNDAC).
+1. **Correo institucional.** _Por qué:_ sin correo, cada cuenta de estudiante o docente espera
+   la aprobación del ADMIN y cada contraseña olvidada la restablece él; con cientos de
+   estudiantes no escala. _Qué hacer:_ una cuenta `convoca@undac.edu.pe` (o similar) con
+   verificación en dos pasos y contraseña de aplicación, configurada en `/admin/correo` y con
+   la prueba enviada. _Tamaño:_ chico (depende de quien administra el correo de la UNDAC).
 2. **Dominio con certificado válido.** _Por qué:_ con el certificado autofirmado, cada
    celular muestra «La conexión no es privada»: un estudiante no debería aprender a saltarse
    esa advertencia, y la app no se puede instalar. _Qué hacer:_ un subdominio

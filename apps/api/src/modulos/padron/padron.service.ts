@@ -8,6 +8,7 @@ import {
   nombrePropio,
   type ClaseFila,
   type ExistenteEnPadron,
+  type TipoPadron,
 } from '@convoca/compartido';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -31,12 +32,14 @@ const SIN_PADRON_REAL =
   'En la demo no se carga el padrón: tiene solo estudiantes inventados. Puedes agregar uno a mano.';
 
 /**
- * Padron de estudiantes: solo quien esta aqui puede crear su cuenta. Del padron se guarda
- * apellidos, nombres, correo institucional, año de ingreso y estado; nada mas.
+ * Padron de estudiantes y docentes: solo quien esta aqui puede crear su cuenta. Del padron se
+ * guarda tipo, apellidos, nombres, correo institucional, año de ingreso (estudiantes) y estado;
+ * nada mas.
  */
 
 const CAMPOS = {
   id: true,
+  tipo: true,
   apellidoPaterno: true,
   apellidoMaterno: true,
   nombres: true,
@@ -47,14 +50,20 @@ const CAMPOS = {
 
 const anioActual = (): number => Number(fechaLima(new Date()).slice(0, 4));
 
-const noEncontrado = (): AppError => AppError.noEncontrado('Ese estudiante no está en el padrón');
+const noEncontrado = (): AppError => AppError.noEncontrado('Esa persona no está en el padrón');
 
 // ---------------------------------------------------------------------------
 // Lista
 // ---------------------------------------------------------------------------
 
-export async function listarPadron({ q, anio, estado }: ListarPadronQuery): Promise<ListadoPadron> {
+export async function listarPadron({
+  q,
+  tipo,
+  anio,
+  estado,
+}: ListarPadronQuery): Promise<ListadoPadron> {
   const condiciones: Prisma.PadronEstudianteWhereInput[] = [];
+  if (tipo) condiciones.push({ tipo });
   if (anio) condiciones.push({ anioIngreso: anio });
   if (estado) condiciones.push({ estado });
   for (const palabra of (q ?? '').split(/\s+/).filter(Boolean)) {
@@ -67,22 +76,33 @@ export async function listarPadron({ q, anio, estado }: ListarPadronQuery): Prom
       ],
     });
   }
-  const [estudiantes, grupos] = await Promise.all([
+  const [estudiantes, grupos, tipos] = await Promise.all([
     prisma.padronEstudiante.findMany({
       where: { AND: condiciones },
       orderBy: [
-        { anioIngreso: 'desc' },
+        { tipo: 'asc' },
+        { anioIngreso: { sort: 'desc', nulls: 'last' } },
         { apellidoPaterno: 'asc' },
         { apellidoMaterno: 'asc' },
         { nombres: 'asc' },
       ],
       select: CAMPOS,
     }),
-    prisma.padronEstudiante.groupBy({ by: ['anioIngreso', 'estado'], _count: true }),
+    prisma.padronEstudiante.groupBy({
+      by: ['anioIngreso', 'estado'],
+      where: { tipo: 'ESTUDIANTE' },
+      _count: true,
+    }),
+    prisma.padronEstudiante.groupBy({
+      by: ['tipo'],
+      where: { estado: { not: 'RETIRADO' } },
+      _count: true,
+    }),
   ]);
 
   const porAnio = new Map<number, ListadoPadron['porAnio'][number]>();
   for (const g of grupos) {
+    if (g.anioIngreso === null) continue;
     const fila = porAnio.get(g.anioIngreso) ?? {
       anio: g.anioIngreso,
       pendientes: 0,
@@ -98,6 +118,10 @@ export async function listarPadron({ q, anio, estado }: ListarPadronQuery): Prom
     estudiantes,
     total: estudiantes.length,
     porAnio: [...porAnio.values()].sort((a, b) => b.anio - a.anio),
+    porTipo: {
+      ESTUDIANTE: tipos.find((t) => t.tipo === 'ESTUDIANTE')?._count ?? 0,
+      DOCENTE: tipos.find((t) => t.tipo === 'DOCENTE')?._count ?? 0,
+    },
   };
 }
 
@@ -106,9 +130,13 @@ export async function listarPadron({ q, anio, estado }: ListarPadronQuery): Prom
 // ---------------------------------------------------------------------------
 
 /** Lee un archivo (PDF de e-UNDAC, .xlsx o .csv) en memoria; no lo guarda. */
-export async function leerArchivo(datos: Buffer, nombre: string): Promise<FilaPadron[]> {
+export async function leerArchivo(
+  datos: Buffer,
+  nombre: string,
+  tipo: TipoPadron,
+): Promise<FilaPadron[]> {
   cerradoEnDemo(SIN_PADRON_REAL);
-  return leerArchivoPadron(datos, nombre);
+  return leerArchivoPadron(datos, nombre, tipo);
 }
 
 async function padronPorCorreo(
@@ -175,11 +203,13 @@ export async function importarFilas(filas: FilaPadron[]): Promise<ResultadoImpor
       }
       const { count } = await tx.padronEstudiante.createMany({
         data: revisadas.map((f) => ({
+          tipo: f.tipo,
           apellidoPaterno: f.apellidoPaterno,
           apellidoMaterno: f.apellidoMaterno,
           nombres: f.nombres,
           correo: f.correo ?? '',
-          anioIngreso: f.anioIngreso ?? 0,
+          // clasificarFilas ya dejo el año solo en los estudiantes (y les exige uno).
+          anioIngreso: f.tipo === 'ESTUDIANTE' ? f.anioIngreso : null,
         })),
       });
       return { importados: count };
@@ -206,16 +236,17 @@ export function plantilla(): Promise<Buffer> {
 
 function normalizar(datos: DatosEstudiantePadron): Omit<EstudiantePadron, 'id' | 'estado'> {
   const persona = {
+    tipo: datos.tipo,
     apellidoPaterno: nombrePropio(datos.apellidoPaterno),
     apellidoMaterno: datos.apellidoMaterno ? nombrePropio(datos.apellidoMaterno) : null,
     nombres: nombrePropio(datos.nombres),
-    anioIngreso: datos.anioIngreso,
+    anioIngreso: datos.tipo === 'ESTUDIANTE' ? datos.anioIngreso : null,
   };
   const correo = datos.correo?.trim().toLowerCase() || correoInstitucional(persona);
   if (!esCorreoInstitucional(correo) || !/^[a-z0-9._-]+@/.test(correo)) {
     throw AppError.solicitudInvalida(`El correo debe ser @${DOMINIO_INSTITUCIONAL}`);
   }
-  if (datos.anioIngreso > anioActual()) {
+  if (persona.anioIngreso !== null && persona.anioIngreso > anioActual()) {
     throw AppError.solicitudInvalida('El año de ingreso no puede ser futuro');
   }
   return { ...persona, correo };
@@ -254,9 +285,15 @@ export async function editarEstudiante(
     return await transaccion(async (tx) => {
       const actual = await tx.padronEstudiante.findUnique({
         where: { id },
-        select: { usuarioId: true },
+        select: { usuarioId: true, tipo: true },
       });
       if (!actual) throw noEncontrado();
+      // Su cuenta nacio con los roles de su tipo: cambiarlo dejaria roles que no le tocan.
+      if (actual.tipo !== fila.tipo) {
+        throw AppError.conflicto(
+          'No se cambia de estudiante a docente (ni al revés): quítalo del padrón y agrégalo de nuevo.',
+        );
+      }
       const actualizado = await tx.padronEstudiante.update({
         where: { id },
         data: fila,

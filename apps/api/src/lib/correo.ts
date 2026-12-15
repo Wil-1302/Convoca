@@ -55,57 +55,122 @@ export function htmlDelCorreo(correo: Correo): string {
   ].join('');
 }
 
-let transporte: Transporter | undefined;
+/** El servidor de correo que el ADMIN guardo y probo en el panel (contrasena ya descifrada). */
+export interface ServidorSmtp {
+  host: string;
+  puerto: number;
+  seguro: boolean;
+  usuario: string;
+  password: string;
+  remitente: string;
+}
 
-function transporteSmtp(): Transporter {
-  transporte ??= nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_SECURE,
+/**
+ * De donde sale el servidor activo: lo registra el servicio de configuracion (solo los
+ * servicios leen la base). Sin registrar, o sin servidor probado, no hay correo.
+ */
+let servidorActivo: () => Promise<ServidorSmtp | null> = () => Promise.resolve(null);
+
+export function registrarServidorSmtp(obtener: () => Promise<ServidorSmtp | null>): void {
+  servidorActivo = obtener;
+}
+
+function transporteSmtp(smtp: ServidorSmtp): Transporter {
+  return nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.puerto,
+    secure: smtp.seguro,
     // Sin TLS directo, STARTTLS obligatorio: las credenciales nunca viajan en claro.
-    requireTLS: !env.SMTP_SECURE,
-    auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+    requireTLS: !smtp.seguro,
+    auth: { user: smtp.usuario, pass: smtp.password },
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
-  return transporte;
 }
 
-/**
- * Envia un correo. Con CORREO_MODO=consola (solo desarrollo y tests) lo escribe en la consola
- * de la API; con "ninguno" (la demo) no hace nada. Si el servidor SMTP falla responde 503: el usuario puede pedir otro codigo.
- */
-export async function enviarCorreo(correo: Correo): Promise<void> {
+const mensajeSmtp = (smtp: ServidorSmtp, correo: Correo) => ({
+  from: smtp.remitente,
+  to: correo.para,
+  subject: correo.asunto,
+  text: textoPlano(correo),
+  html: htmlDelCorreo(correo),
+});
+
+/** Anota el correo en el buzon de pruebas (solo e2e) y, con "consola", en la consola. */
+async function alBuzon(correo: Correo): Promise<void> {
   if (env.CORREO_BUZON) {
     await appendFile(env.CORREO_BUZON, `${JSON.stringify({ ...correo, en: new Date() })}\n`);
   }
+  if (env.CORREO_MODO === 'consola' && env.NODE_ENV !== 'test') {
+    console.log(`[correo] para ${correo.para} · ${correo.asunto}\n${textoPlano(correo)}`);
+  }
+}
+
+/**
+ * Envia un correo con el servidor del panel. Con CORREO_MODO=consola (solo desarrollo y
+ * tests) lo escribe en la consola de la API; con "ninguno" (la demo) no hace nada; sin un
+ * servidor probado tampoco (los avisos se pierden; los codigos no se piden sin correo). Si
+ * el servidor falla responde 503: el usuario puede pedir otro codigo.
+ */
+export async function enviarCorreo(correo: Correo): Promise<void> {
   if (env.CORREO_MODO === 'ninguno') {
     // La demo: no sale nada, y no se anota a quien ni que (podria llevar un codigo).
     console.log('[correo] la demo no envia correos: omitido');
     return;
   }
   if (env.CORREO_MODO === 'consola') {
-    if (env.NODE_ENV !== 'test') {
-      console.log(`[correo] para ${correo.para} · ${correo.asunto}\n${textoPlano(correo)}`);
-    }
+    await alBuzon(correo);
+    return;
+  }
+  const smtp = await servidorActivo();
+  if (!smtp) {
+    console.log('[correo] sin servidor de correo configurado: omitido');
     return;
   }
   try {
-    await transporteSmtp().sendMail({
-      from: env.SMTP_REMITENTE,
-      to: correo.para,
-      subject: correo.asunto,
-      text: textoPlano(correo),
-      html: htmlDelCorreo(correo),
-    });
+    await transporteSmtp(smtp).sendMail(mensajeSmtp(smtp, correo));
   } catch (error) {
     // Sin el mensaje del servidor (puede repetir la direccion o datos de la cuenta).
-    console.error('[correo] no se pudo enviar:', error instanceof Error ? error.name : 'error');
+    console.error('[correo] no se pudo enviar:', codigoDeError(error));
     throw new AppError(
       503,
       'CORREO_NO_ENVIADO',
       'No pudimos enviar el correo. Intenta de nuevo en unos minutos.',
     );
+  }
+}
+
+/** El codigo de nodemailer (EAUTH, ECONNECTION...), nunca su mensaje. */
+function codigoDeError(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return typeof error.code === 'string' ? error.code : 'error';
+  }
+  return error instanceof Error ? error.name : 'error';
+}
+
+/**
+ * El correo de prueba del panel, con el servidor que se acaba de guardar (aunque todavia no
+ * este probado). Si falla, dice que revisar sin repetir lo que respondio el servidor.
+ */
+export async function probarServidorSmtp(smtp: ServidorSmtp, correo: Correo): Promise<void> {
+  if (env.CORREO_MODO !== 'smtp') {
+    await alBuzon(correo);
+    return;
+  }
+  try {
+    await transporteSmtp(smtp).sendMail(mensajeSmtp(smtp, correo));
+  } catch (error) {
+    const codigo = codigoDeError(error);
+    console.error('[correo] fallo el correo de prueba:', codigo);
+    const que =
+      codigo === 'EAUTH'
+        ? 'El servidor no aceptó la cuenta o la contraseña de aplicación: revísalas.'
+        : ['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ETLS'].includes(codigo)
+          ? `No pudimos conectar con ${smtp.host}:${smtp.puerto}: revisa el servidor, el puerto y el cifrado.`
+          : codigo === 'EENVELOPE'
+            ? 'El servidor rechazó el remitente o el destinatario: revisa el remitente.'
+            : 'El servidor de correo rechazó el envío: revisa los datos.';
+    throw new AppError(502, 'CORREO_PRUEBA_FALLIDA', que);
   }
 }

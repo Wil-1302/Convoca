@@ -5,6 +5,13 @@
  */
 import type {
   Ajustes,
+  ConfiguracionCorreo,
+  ConfigurarCorreo,
+  CuentaPendiente,
+  CuentaSolicitada,
+  SolicitarCuenta,
+  TipoParaRegistro,
+  TipoPadron,
   Bandeja,
   EditarEventoEntrada,
   PendientesBandeja,
@@ -87,6 +94,14 @@ function consulta(parametros: Record<string, string | number | boolean | undefin
 /** Lo que la web sabe de esta instalacion antes de entrar (p. ej. si es la demo). */
 export const ajustes = {
   leer: () => api<Ajustes>('/ajustes'),
+  /** ADMIN: el correo del panel (sin la contrasena) y el contacto del agregador. */
+  correo: () => api<ConfiguracionCorreo>('/ajustes/correo'),
+  guardarCorreo: (datos: ConfigurarCorreo) =>
+    api<ConfiguracionCorreo>('/ajustes/correo', json('PUT', datos)),
+  probarCorreo: (para: string) =>
+    api<ConfiguracionCorreo>('/ajustes/correo/prueba', json('POST', { para })),
+  guardarContacto: (contacto: string) =>
+    api<ConfiguracionCorreo>('/ajustes/agregador', json('PUT', { contacto })),
 };
 
 export const auth = {
@@ -94,6 +109,12 @@ export const auth = {
     api<{ accessToken: string; usuario: PerfilUsuario }>('/auth/login', json('POST', credenciales)),
   logout: () => api<{ sesionCerrada: boolean }>('/auth/logout', json('POST')),
   yo: () => api<PerfilUsuario>('/auth/yo'),
+  /** Con sesion: cierra las demas y devuelve la nueva (con su cookie). */
+  cambiarContrasena: (actual: string, nueva: string) =>
+    api<{ accessToken: string; usuario: PerfilUsuario }>(
+      '/auth/contrasena',
+      json('POST', { actual, nueva }),
+    ),
 };
 
 /** Sesion recien abierta (login o registro). */
@@ -109,6 +130,11 @@ export const cuentas = {
   verificarRegistro: (correo: string, codigo: string) =>
     api<DatosDelPadron>('/auth/registro/verificar', json('POST', { correo, codigo })),
   registrar: (datos: CompletarRegistro) => api<SesionNueva>('/auth/registro', json('POST', datos)),
+  /** Sin correo configurado: la cuenta queda pendiente de la aprobacion del admin. */
+  verificarSinCorreo: (correo: string) =>
+    api<TipoParaRegistro>('/auth/registro/sin-correo/verificar', json('POST', { correo })),
+  solicitar: (datos: SolicitarCuenta) =>
+    api<CuentaSolicitada>('/auth/registro/sin-correo', json('POST', datos)),
   codigoRecuperacion: (correo: string) =>
     api<CodigoEnviado>('/auth/recuperacion/codigo', json('POST', { correo })),
   recuperar: (correo: string, codigo: string, password: string) =>
@@ -120,6 +146,7 @@ export const cuentas = {
 
 export interface FiltrosPadron {
   q?: string;
+  tipo?: TipoPadron;
   anio?: number;
   estado?: EstudiantePadron['estado'];
 }
@@ -131,8 +158,8 @@ export interface Revision {
 
 export const padron = {
   listar: (filtros: FiltrosPadron) => api<ListadoPadron>(`/padron${consulta({ ...filtros })}`),
-  leer: (archivo: File) =>
-    api<{ filas: FilaPadron[] }>(`/padron/leer${consulta({ nombre: archivo.name })}`, {
+  leer: (archivo: File, tipo: TipoPadron) =>
+    api<{ filas: FilaPadron[] }>(`/padron/leer${consulta({ nombre: archivo.name, tipo })}`, {
       method: 'POST',
       body: archivo,
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -160,6 +187,12 @@ export const administracion = {
   crear: (datos: CrearPersonal) => api<PersonalCreado>('/usuarios', json('POST', datos)),
   editar: (id: number, cambio: EditarUsuario) =>
     api<UsuarioAdmin>(`/usuarios/${id}`, json('PATCH', cambio)),
+  pendientes: () => api<CuentaPendiente[]>('/usuarios/pendientes'),
+  aprobar: (id: number) => api<UsuarioAdmin>(`/usuarios/${id}/aprobar`, json('POST')),
+  rechazar: (id: number) => api<{ rechazada: true }>(`/usuarios/${id}/rechazar`, json('POST')),
+  /** Contrasena temporal (la escribe o genera el admin; la API no la devuelve). */
+  restablecer: (id: number, password: string) =>
+    api<UsuarioAdmin>(`/usuarios/${id}/contrasena`, json('POST', { password })),
 };
 
 export const eventos = {

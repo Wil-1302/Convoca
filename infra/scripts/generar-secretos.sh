@@ -29,6 +29,9 @@ while IFS= read -r linea; do
     if [[ "$nombre" == DEMO_PASSWORD ]]; then
       # La escribe una persona: 16 letras y cifras (unos 95 bits), sin simbolos que confundan.
       printf '%s=%s\n' "$nombre" "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-16)"
+    elif [[ "$nombre" == CORREO_CLAVE ]]; then
+      # La clave AES-256 del correo: exactamente 32 bytes en base64.
+      printf '%s=%s\n' "$nombre" "$(openssl rand -base64 32)"
     elif [[ "$nombre" == JWT_SECRET ]]; then
       printf '%s=%s\n' "$nombre" "$(openssl rand -hex 48)"
     else

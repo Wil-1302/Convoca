@@ -6,6 +6,7 @@ import type {
   CambiarContrasena,
   CompletarRegistro,
   PedirCodigo,
+  SolicitarCuenta,
   VerificarCodigo,
 } from './cuentas.schema.js';
 import {
@@ -13,7 +14,9 @@ import {
   completarRegistro,
   pedirCodigoRecuperacion,
   pedirCodigoRegistro,
+  solicitarCuenta,
   verificarCodigoRegistro,
+  verificarSinCorreo,
 } from './cuentas.service.js';
 
 // Cuerpos ya validados con zod en la ruta.
@@ -36,6 +39,14 @@ export async function postRegistro(req: Request, res: Response): Promise<void> {
     { accessToken, tipo: 'Bearer', expiraEnSegundos: DURACION_ACCESS_S, usuario },
     201,
   );
+}
+
+export async function postVerificarSinCorreo(req: Request, res: Response): Promise<void> {
+  responder(res, await verificarSinCorreo((req.body as PedirCodigo).correo));
+}
+
+export async function postSolicitud(req: Request, res: Response): Promise<void> {
+  responder(res, await solicitarCuenta(req.body as SolicitarCuenta), 201);
 }
 
 export async function postCodigoRecuperacion(req: Request, res: Response): Promise<void> {

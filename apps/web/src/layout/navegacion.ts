@@ -5,6 +5,7 @@ import {
   FileText,
   Gauge,
   Inbox,
+  Mail,
   UsersRound,
   ListChecks,
   type LucideIcon,
@@ -38,6 +39,13 @@ export const NAVEGACION: ItemNavegacion[] = [
   { a: '/bandeja', texto: 'Bandeja', icono: Inbox, roles: ROLES_FIRMANTES },
   { a: '/admin/padron', texto: 'Padrón', icono: ListChecks, roles: ['ADMIN', 'DIRECTOR'] },
   { a: '/admin/usuarios', texto: 'Cuentas', icono: UsersRound, roles: ['ADMIN'] },
+  {
+    a: '/admin/correo',
+    texto: 'Correo',
+    icono: Mail,
+    roles: ['ADMIN'],
+    soloLateral: true,
+  },
   {
     a: '/admin/periodos',
     texto: 'Periodos',

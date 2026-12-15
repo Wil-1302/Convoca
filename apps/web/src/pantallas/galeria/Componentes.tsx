@@ -2,7 +2,13 @@ import type { PerfilUsuario } from '@convoca/compartido';
 import { ArrowRight, Check, Inbox, MessageSquareWarning, Plus, Send, X } from 'lucide-react';
 import { ErrorApi } from '../../api/cliente';
 import { Marca, Logos } from '../../layout/Marca';
-import { BotonSalir, NavInferior, NavLateral, Persona } from '../../layout/Navegacion';
+import {
+  BotonMiCuenta,
+  BotonSalir,
+  NavInferior,
+  NavLateral,
+  Persona,
+} from '../../layout/Navegacion';
 import { NAVEGACION } from '../../layout/navegacion';
 import { Pie } from '../../layout/Pie';
 import { Boton, BotonEnlace } from '../../ui/Boton';
@@ -43,6 +49,7 @@ const PERSONA: PerfilUsuario = {
   ciclo: 7,
   telefono: null,
   fotoUrl: null,
+  debeCambiarContrasena: false,
   roles: [{ rol: 'ESTUDIANTE', vigenteDesde: '2023-03-01', vigenteHasta: null }],
 };
 
@@ -76,11 +83,17 @@ export function Estructura() {
             <NavInferior items={NAVEGACION} grupo="galeria-inferior" />
           </div>
         </Muestra>
-        <Muestra nombre="Persona · BotonSalir" nota="Pie de la navegación lateral.">
+        <Muestra
+          nombre="Persona · BotonMiCuenta · BotonSalir"
+          nota="Pie de la navegación lateral (lleva a Mi cuenta) y botones de la barra del celular."
+        >
           <div className="max-w-64">
             <Persona usuario={PERSONA} onSalir={() => undefined} />
           </div>
-          <BotonSalir onSalir={() => undefined} />
+          <div className="flex gap-1">
+            <BotonMiCuenta />
+            <BotonSalir onSalir={() => undefined} />
+          </div>
         </Muestra>
         <Muestra nombre="Encabezado" nota="Título de pantalla, bajada y acción principal.">
           <Encabezado

@@ -3,9 +3,7 @@ import { z } from 'zod';
 /** Variables del agregador. Si falta una, no arranca. */
 const esquemaEnv = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  // Va en el User-Agent de cada peticion, para que un sitio pueda escribirnos.
-  // Debe ser un buzon institucional que alguien lea.
-  AGREGADOR_CONTACTO: z.email(),
+  // El correo de contacto del User-Agent lo configura el ADMIN en el panel (/admin/correo).
 });
 
 export type EnvAgregador = z.infer<typeof esquemaEnv>;

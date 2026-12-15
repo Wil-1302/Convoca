@@ -3,16 +3,17 @@ import {
   apellidosDelPadron,
   esCorreoInstitucional,
   ESCUELA,
-  ROL_DE_PERSONA,
+  ROLES_AL_REGISTRARSE,
 } from '@convoca/compartido';
 import { env } from '../../config/env.js';
 import { fechaLima } from '../../dominio/tiempo-lima.js';
-import type { PropositoCodigo, RolUsuario } from '../../generated/prisma/client.js';
+import type { Prisma, PropositoCodigo } from '../../generated/prisma/client.js';
 import { AppError } from '../../lib/app-error.js';
 import { enlaceWeb, enviarCorreo } from '../../lib/correo.js';
 import { hashPassword } from '../../lib/password.js';
 import { prisma, transaccion } from '../../lib/prisma.js';
 import type { PerfilUsuario, SesionEmitida } from '../auth/auth.schema.js';
+import { correoActivo } from '../ajustes/ajustes.service.js';
 import { abrirSesion, revocarSesionesDe } from '../auth/auth.service.js';
 import {
   CODIGO_CORREO,
@@ -20,7 +21,10 @@ import {
   type CambiarContrasena,
   type CodigoEnviado,
   type CompletarRegistro,
+  type CuentaSolicitada,
   type DatosDelPadron,
+  type SolicitarCuenta,
+  type TipoParaRegistro,
   type VerificarCodigo,
 } from './cuentas.schema.js';
 import { cerradoEnDemo } from '../../lib/demo.js';
@@ -62,6 +66,24 @@ const yaRegistrado = (): AppError =>
     'YA_REGISTRADO',
     'Este correo ya tiene una cuenta. Entra con tu contraseña o usa «Olvidé mi contraseña».',
   );
+
+const cuentaPendiente = (): AppError =>
+  new AppError(
+    409,
+    'CUENTA_PENDIENTE',
+    'Ya pediste una cuenta con este correo: está pendiente de aprobación.',
+  );
+
+/** Con codigo solo si hay correo; sin correo, la cuenta se pide y la aprueba un ADMIN. */
+async function exigirCorreo(): Promise<void> {
+  if (!(await correoActivo())) {
+    throw new AppError(
+      409,
+      'SIN_CORREO',
+      'Por ahora no enviamos códigos: crea tu cuenta y la administración la aprueba.',
+    );
+  }
+}
 
 const ASUNTOS: Record<PropositoCodigo, string> = {
   REGISTRO: 'Tu código para crear tu cuenta en Convoca',
@@ -223,20 +245,26 @@ async function filaParaRegistro(correo: string) {
       apellidoMaterno: true,
       anioIngreso: true,
       correo: true,
+      tipo: true,
     },
   });
   if (!fila || fila.estado === 'RETIRADO') throw fueraDelPadron();
   if (fila.estado === 'REGISTRADO') throw yaRegistrado();
-  // Una cuenta con ese correo creada por otra via (p. ej. personal) tambien lo bloquea.
-  if (await prisma.usuario.findUnique({ where: { email: correo }, select: { id: true } })) {
-    throw yaRegistrado();
-  }
+  // Una cuenta con ese correo creada por otra via (p. ej. personal) tambien lo bloquea, y una
+  // pedida sin correo que todavia espera al ADMIN lo dice.
+  const cuenta = await prisma.usuario.findUnique({
+    where: { email: correo },
+    select: { pendienteAprobacion: true },
+  });
+  if (cuenta?.pendienteAprobacion) throw cuentaPendiente();
+  if (cuenta) throw yaRegistrado();
   return fila;
 }
 
 export async function pedirCodigoRegistro(correo: string): Promise<CodigoEnviado> {
   cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   await filaParaRegistro(correo);
+  await exigirCorreo();
   return emitirCodigo(correo, 'REGISTRO');
 }
 
@@ -244,6 +272,7 @@ const datosDelPadron = (fila: Awaited<ReturnType<typeof filaParaRegistro>>): Dat
   nombres: fila.nombres,
   apellidos: apellidosDelPadron(fila),
   correo: fila.correo,
+  tipo: fila.tipo,
   anioIngreso: fila.anioIngreso,
 });
 
@@ -251,6 +280,7 @@ const datosDelPadron = (fila: Awaited<ReturnType<typeof filaParaRegistro>>): Dat
 export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<DatosDelPadron> {
   cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   const fila = await filaParaRegistro(datos.correo);
+  await exigirCorreo();
   await comprobarCodigo(datos, 'REGISTRO');
   await prisma.codigoVerificacion.updateMany({
     where: { correo: datos.correo, proposito: 'REGISTRO', usadoEn: null, verificadoEn: null },
@@ -259,19 +289,95 @@ export async function verificarCodigoRegistro(datos: VerificarCodigo): Promise<D
   return datosDelPadron(fila);
 }
 
+type FilaRegistro = Awaited<ReturnType<typeof filaParaRegistro>>;
+type Perfil = Pick<CompletarRegistro, 'ciclo' | 'telefono' | 'intereses' | 'tecnologias'>;
+
+/** El semestre se exige a un estudiante; a un docente no se le pide. */
+function exigirSemestre(fila: FilaRegistro, perfil: Perfil): void {
+  if (fila.tipo === 'ESTUDIANTE' && perfil.ciclo === null) {
+    throw AppError.solicitudInvalida('Elige el semestre que cursas');
+  }
+}
+
 /**
- * Paso 3: crea la cuenta (rol ESTUDIANTE, nombre del padron, perfil que completa el
- * estudiante), pasa su fila del padron a REGISTRADO, le pone la cuenta a las solicitudes en
- * las que ya figuraba (participantes con su padron_id) y consume el codigo; todo o nada.
+ * Crea la cuenta de quien esta en el padron: ESTUDIANTE, o DOCENTE y TUTOR si es docente;
+ * nombre del padron y el perfil que completa. Pendiente: inactiva hasta que la apruebe un
+ * ADMIN (y su fila del padron sigue PENDIENTE hasta entonces).
+ */
+async function crearCuentaDelPadron(
+  tx: Prisma.TransactionClient,
+  fila: FilaRegistro,
+  perfil: Perfil,
+  passwordHash: string,
+  pendiente: boolean,
+): Promise<number> {
+  const estudiante = fila.tipo === 'ESTUDIANTE';
+  const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
+  const { nombres, apellidos } = datosDelPadron(fila);
+  const usuario = await tx.usuario.create({
+    data: {
+      email: fila.correo,
+      nombres,
+      apellidos,
+      passwordHash,
+      activo: !pendiente,
+      pendienteAprobacion: pendiente,
+      // A un docente solo se le piden celular e intereses.
+      ciclo: estudiante ? perfil.ciclo : null,
+      telefono: perfil.telefono,
+      intereses: perfil.intereses,
+      tecnologias: estudiante ? perfil.tecnologias : [],
+      roles: {
+        create: ROLES_AL_REGISTRARSE[fila.tipo].map((rol) => ({ rol, vigenteDesde: hoy })),
+      },
+    },
+    select: { id: true },
+  });
+  return usuario.id;
+}
+
+/**
+ * Une la cuenta con su fila del padron (REGISTRADO) y le pasa las solicitudes en las que ya
+ * figuraba (participantes con su padron_id). La usa el registro con codigo y la aprobacion
+ * del ADMIN. Falla con YA_REGISTRADO si la fila ya no esta pendiente.
+ */
+export async function vincularConPadron(
+  tx: Prisma.TransactionClient,
+  padronId: number,
+  usuarioId: number,
+): Promise<void> {
+  // Condicion en el WHERE: dos registros a la vez con el mismo correo no crean dos cuentas.
+  const marcada = await tx.padronEstudiante.updateMany({
+    where: { id: padronId, estado: 'PENDIENTE' },
+    data: { estado: 'REGISTRADO', usuarioId },
+  });
+  if (marcada.count === 0) throw yaRegistrado();
+  await tx.participante.updateMany({
+    where: { padronId, usuarioId: null },
+    data: { usuarioId },
+  });
+}
+
+/** Carrera contra otro registro con el mismo correo: el unico de usuarios.email. */
+function traducirRepetido(error: unknown): never {
+  if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+    throw yaRegistrado();
+  }
+  throw error;
+}
+
+/**
+ * Paso 3 con correo: crea la cuenta, la une al padron y consume el codigo; todo o nada.
  */
 export async function completarRegistro(
   datos: CompletarRegistro,
 ): Promise<SesionEmitida & { usuario: PerfilUsuario }> {
   cerradoEnDemo(SIN_CUENTAS_NUEVAS);
   const fila = await filaParaRegistro(datos.correo);
+  exigirSemestre(fila, datos);
+  await exigirCorreo();
   const codigo = await comprobarCodigo(datos, 'REGISTRO');
   const passwordHash = await hashPassword(datos.password);
-  const hoy = new Date(`${fechaLima(new Date())}T00:00:00Z`);
 
   const usuarioId = await transaccion(async (tx) => {
     const { count } = await tx.codigoVerificacion.updateMany({
@@ -280,44 +386,47 @@ export async function completarRegistro(
     });
     if (count === 0)
       throw new AppError(400, 'CODIGO_INVALIDO', 'Ese código ya no sirve: pide uno nuevo.');
-    const { nombres, apellidos } = datosDelPadron(fila);
-    const usuario = await tx.usuario.create({
-      data: {
-        email: fila.correo,
-        nombres,
-        apellidos,
-        passwordHash,
-        activo: true,
-        ciclo: datos.ciclo,
-        telefono: datos.telefono,
-        intereses: datos.intereses,
-        tecnologias: datos.tecnologias,
-        roles: { create: { rol: 'ESTUDIANTE', vigenteDesde: hoy } },
-      },
-      select: { id: true },
-    });
-    // Condicion en el WHERE: dos registros a la vez con el mismo correo no crean dos cuentas.
-    const marcada = await tx.padronEstudiante.updateMany({
-      where: { id: fila.id, estado: 'PENDIENTE' },
-      data: { estado: 'REGISTRADO', usuarioId: usuario.id },
-    });
-    if (marcada.count === 0) throw yaRegistrado();
-    // Las solicitudes a las que la agregaron antes de tener cuenta pasan a ser suyas: ya las
-    // ve en sus tramites.
-    await tx.participante.updateMany({
-      where: { padronId: fila.id, usuarioId: null },
-      data: { usuarioId: usuario.id },
-    });
-    return usuario.id;
-  }).catch((error: unknown) => {
-    // Carrera contra otro registro con el mismo correo: el unico de usuarios.email.
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
-      throw yaRegistrado();
-    }
-    throw error;
-  });
+    const id = await crearCuentaDelPadron(tx, fila, datos, passwordHash, false);
+    await vincularConPadron(tx, fila.id, id);
+    return id;
+  }).catch(traducirRepetido);
 
   return abrirSesion(usuarioId);
+}
+
+// ---------------------------------------------------------------------------
+// Registro sin correo: la cuenta queda pendiente de aprobacion
+// ---------------------------------------------------------------------------
+
+const hayCorreo = (): AppError =>
+  AppError.conflicto('Ya enviamos códigos por correo: pide el tuyo para crear tu cuenta.');
+
+/**
+ * Sin correo, paso 1: el correo esta en el padron y sin cuenta. Solo dice si es estudiante o
+ * docente (para pedirle lo que corresponde); el nombre no, porque nadie probo que el correo
+ * sea suyo.
+ */
+export async function verificarSinCorreo(correo: string): Promise<TipoParaRegistro> {
+  cerradoEnDemo(SIN_CUENTAS_NUEVAS);
+  const fila = await filaParaRegistro(correo);
+  if (await correoActivo()) throw hayCorreo();
+  return { tipo: fila.tipo };
+}
+
+/**
+ * Sin correo, paso 2: crea la cuenta pendiente (inactiva). No abre sesion: entra cuando un
+ * ADMIN la aprueba, y si la rechaza el correo queda libre otra vez.
+ */
+export async function solicitarCuenta(datos: SolicitarCuenta): Promise<CuentaSolicitada> {
+  cerradoEnDemo(SIN_CUENTAS_NUEVAS);
+  const fila = await filaParaRegistro(datos.correo);
+  exigirSemestre(fila, datos);
+  if (await correoActivo()) throw hayCorreo();
+  const passwordHash = await hashPassword(datos.password);
+  await transaccion((tx) => crearCuentaDelPadron(tx, fila, datos, passwordHash, true)).catch(
+    traducirRepetido,
+  );
+  return { pendiente: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -330,6 +439,13 @@ export async function completarRegistro(
  */
 export async function pedirCodigoRecuperacion(correo: string): Promise<CodigoEnviado> {
   cerradoEnDemo(SIN_RECUPERACION);
+  if (!(await correoActivo())) {
+    throw new AppError(
+      409,
+      'SIN_CORREO',
+      'Por ahora no enviamos códigos por correo: pide a la administración que restablezca tu contraseña.',
+    );
+  }
   const usuario = await prisma.usuario.findUnique({
     where: { email: correo },
     select: { activo: true },
@@ -340,46 +456,6 @@ export async function pedirCodigoRecuperacion(correo: string): Promise<CodigoEnv
     venceEn: new Date(ahora + CODIGO_CORREO.minutosVigencia * MINUTO).toISOString(),
     reenviarDesde: new Date(ahora + CODIGO_CORREO.segundosEntreEnvios * 1000).toISOString(),
   };
-}
-
-/**
- * Correo de bienvenida a una cuenta de personal recien creada: lleva un codigo de
- * RECUPERACION (vale CODIGO_CORREO.horasBienvenida) con el que la persona elige su
- * contrasena desde «Olvidé mi contraseña» → «Ya tengo un código». Devuelve si salio: si el
- * correo falla, la cuenta ya existe y basta con pedir otro codigo desde esa misma pantalla.
- */
-export async function enviarBienvenida(persona: {
-  email: string;
-  nombres: string;
-  rol: RolUsuario;
-}): Promise<boolean> {
-  const horas = CODIGO_CORREO.horasBienvenida;
-  try {
-    await emitirCodigo(persona.email, 'RECUPERACION', {
-      minutos: horas * 60,
-      asunto: 'Tu cuenta en Convoca: elige tu contraseña',
-      boton: 'Elegir mi contraseña',
-      texto: (codigo) => [
-        `Hola, ${persona.nombres}:`,
-        '',
-        `La administración de Convoca te creó una cuenta como ${ROL_DE_PERSONA[persona.rol]}.`,
-        'Para elegir tu contraseña:',
-        '',
-        '  1. Entra a Convoca y pulsa «Olvidé mi contraseña».',
-        `  2. Escribe tu correo (${persona.email}) y pulsa «Ya tengo un código».`,
-        '  3. Escribe este código y tu contraseña nueva.',
-        '',
-        `Tu código es: ${codigo}`,
-        '',
-        `Vence en ${horas} horas. Si vence, en esa misma pantalla pulsa «Enviarme un código» y`,
-        'te llega otro.',
-      ],
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof AppError && error.codigo === 'CORREO_NO_ENVIADO') return false;
-    throw error;
-  }
 }
 
 /** Cambia la contrasena con el codigo y cierra todas las sesiones abiertas de esa cuenta. */

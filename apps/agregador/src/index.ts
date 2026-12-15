@@ -50,9 +50,16 @@ async function main(): Promise<number> {
   const prisma = crearPrisma(env.DATABASE_URL);
 
   try {
+    // El contacto del User-Agent: el que el ADMIN puso en el panel, si puso uno.
+    const ajustes = await prisma.configuracion.findUnique({
+      where: { id: 1 },
+      select: { contactoAgregador: true },
+    });
+    const contacto = ajustes?.contactoAgregador ?? null;
+    if (!contacto) console.log('Sin correo de contacto en el panel: el User-Agent va sin el.');
     const resumenes = await correr({
       prisma,
-      http: crearClienteHttp({ contacto: env.AGREGADOR_CONTACTO }),
+      http: crearClienteHttp({ contacto }),
       fuentes: FUENTES,
       ...(values.fuente ? { soloCodigo: values.fuente } : {}),
       dryRun,

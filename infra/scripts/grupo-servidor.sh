@@ -4,8 +4,11 @@
 #   grupo-servidor.sh <version>
 #
 # - La primera vez crea .env.produccion con secretos nuevos (generar-secretos.sh), en modo
-#   demo, y despues de levantar carga la semilla demo (datos inventados).
-# - Deja la version de las imagenes en CONVOCA_VERSION y levanta todo con compose.grupo.yml.
+#   demo, y despues de levantar carga la semilla demo (datos inventados). El piloto con datos
+#   reales (CONVOCA_DEMO=false) arranca sin correo: el ADMIN lo configura en /admin/correo.
+# - Deja la version de las imagenes en CONVOCA_VERSION y levanta Convoca con compose.grupo.yml.
+# - NUNCA reinicia ni recrea cloudflared: cada vez que arranca, el tunel rapido cambia de URL.
+#   Solo lo levanta si no esta corriendo (la primera vez).
 # - Muestra la URL del tunel y la de la red local (grupo-tunel.sh).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comun.sh"
@@ -30,9 +33,7 @@ if [[ ! -f "$ENV_PROD" ]]; then
     -e "s/^HTTPS_PUERTO=.*/HTTPS_PUERTO=$PUERTO/" \
     -e "s/^CONVOCA_DEMO=.*/CONVOCA_DEMO=true/" \
     -e "s/^CORREO_MODO=.*/CORREO_MODO=ninguno/" \
-    -e "s/^SMTP_\(HOST\|USER\|PASSWORD\|REMITENTE\)=.*/SMTP_\1=/" \
     -e "s#^WEB_URL_PUBLICA=.*#WEB_URL_PUBLICA=https://$IP_LOCAL:$PUERTO#" \
-    -e "s/^AGREGADOR_CONTACTO=.*/AGREGADOR_CONTACTO=demo@convoca.test/" \
     -e "s/^\(DIRECTOR\|ADMIN\)_\(EMAIL\|NOMBRES\|APELLIDOS\)=.*/\1_\2=/" \
     -e "s#^RESPALDO_DIR=.*#RESPALDO_DIR=$RAIZ/respaldos#" \
     "$ENV_PROD"
@@ -41,16 +42,31 @@ if [[ ! -f "$ENV_PROD" ]]; then
 fi
 sed -i "s/^CONVOCA_VERSION=.*/CONVOCA_VERSION=$VERSION/" "$ENV_PROD"
 verificar_env
-if [[ "${CONVOCA_DEMO:-}" != true ]]; then
-  echo "Este servidor solo lleva la demo: CONVOCA_DEMO tiene que ser true." >&2
-  exit 1
+# Todo menos cloudflared (y sin --remove-orphans): up de un servicio no toca a los que
+# dependen de el, asi que el tunel sigue con su URL aunque nginx se recree.
+SERVICIOS=(postgres redis minio minio-init migraciones api nginx)
+# Id y hora de arranque: un reinicio conserva el Id pero cambia la hora (y la URL).
+huella_tunel() {
+  local id
+  id="$(dc ps -q cloudflared 2>/dev/null || true)"
+  [[ -n "$id" ]] && docker inspect -f '{{.Id}} {{.State.StartedAt}}' "$id"
+}
+tunel_antes="$(huella_tunel || true)"
+
+paso "Levantando la version $VERSION (sin tocar cloudflared)"
+dc pull -q postgres redis minio minio-init
+dc up -d --wait "${SERVICIOS[@]}"
+if [[ -z "$tunel_antes" ]]; then
+  dc up -d --no-deps cloudflared
+else
+  [[ "$(huella_tunel || true)" == "$tunel_antes" ]] || {
+    echo "cloudflared cambio durante el despliegue: revisa la URL." >&2
+    exit 1
+  }
+  echo "cloudflared intacto (${tunel_antes:0:12}, arriba desde ${tunel_antes#* })"
 fi
 
-paso "Levantando la version $VERSION"
-dc pull -q postgres redis minio minio-init cloudflared
-dc up -d --wait --remove-orphans
-
-if [[ "$nuevo" == true ]]; then
+if [[ "$nuevo" == true && "${CONVOCA_DEMO:-}" == true ]]; then
   "$RAIZ/infra/scripts/demo.sh"
 fi
 

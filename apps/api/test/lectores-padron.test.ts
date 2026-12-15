@@ -32,6 +32,7 @@ describe('PDF de cuadro de merito de e-UNDAC', () => {
         nombres: 'Rosa Elena',
         correo: null,
         anioIngreso: 2023,
+        tipo: 'ESTUDIANTE',
       },
       {
         origen: 'Merito-99Z Primer Semestre.pdf · fila 2',
@@ -40,6 +41,7 @@ describe('PDF de cuadro de merito de e-UNDAC', () => {
         nombres: 'Iñigo',
         correo: null,
         anioIngreso: 2021,
+        tipo: 'ESTUDIANTE',
       },
       {
         origen: 'Merito-99Z Primer Semestre.pdf · fila 3',
@@ -48,6 +50,7 @@ describe('PDF de cuadro de merito de e-UNDAC', () => {
         nombres: 'Marco Antonio',
         correo: null,
         anioIngreso: 2024,
+        tipo: 'ESTUDIANTE',
       },
     ]);
     // Nada del codigo ni de las notas sale del lector.
@@ -114,6 +117,7 @@ describe('Excel (.xlsx)', () => {
         nombres: 'Rosa',
         correo: 'rquispem@undac.edu.pe',
         anioIngreso: 2022,
+        tipo: 'ESTUDIANTE',
       },
       {
         origen: 'padron.xlsx · fila 4',
@@ -122,6 +126,7 @@ describe('Excel (.xlsx)', () => {
         nombres: 'Ana',
         correo: null,
         anioIngreso: 2020,
+        tipo: 'ESTUDIANTE',
       },
     ]);
   });

@@ -2,13 +2,23 @@ import { Router, type RequestHandler } from 'express';
 import { autenticar } from '../../middleware/auth.js';
 import { exige } from '../../middleware/rbac.js';
 import { validar } from '../../middleware/validacion.js';
-import { getUsuarios, getUsuariosAdmin, patchUsuario, postUsuario } from './usuarios.controller.js';
+import {
+  getPendientes,
+  getUsuarios,
+  getUsuariosAdmin,
+  patchUsuario,
+  postAprobar,
+  postContrasena,
+  postRechazar,
+  postUsuario,
+} from './usuarios.controller.js';
 import {
   buscarUsuariosQuerySchema,
   crearPersonalSchema,
   editarUsuarioSchema,
   idUsuarioParamsSchema,
   listarUsuariosSchema,
+  restablecerContrasenaSchema,
   type BuscarUsuariosQuery,
 } from './usuarios.schema.js';
 
@@ -47,6 +57,30 @@ export function crearUsuariosRouter(limiteBusqueda: RequestHandler): Router {
     exige('ADMIN'),
     validar({ params: idUsuarioParamsSchema, body: editarUsuarioSchema }),
     patchUsuario,
+  );
+  // Registro sin correo: cuentas pendientes de aprobacion.
+  router.get('/pendientes', autenticar, exige('ADMIN'), getPendientes);
+  router.post(
+    '/:id/aprobar',
+    autenticar,
+    exige('ADMIN'),
+    validar({ params: idUsuarioParamsSchema }),
+    postAprobar,
+  );
+  router.post(
+    '/:id/rechazar',
+    autenticar,
+    exige('ADMIN'),
+    validar({ params: idUsuarioParamsSchema }),
+    postRechazar,
+  );
+  // Contrasena temporal: se muestra una vez y se cambia al entrar.
+  router.post(
+    '/:id/contrasena',
+    autenticar,
+    exige('ADMIN'),
+    validar({ params: idUsuarioParamsSchema, body: restablecerContrasenaSchema }),
+    postContrasena,
   );
   return router;
 }
